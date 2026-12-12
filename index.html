@@ -110,6 +110,17 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .apps a { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--rule); color: var(--text); text-decoration: none; }
 .apps b { display: block; font-weight: 600; font-size: 14px; } .apps small { display: block; color: var(--grey); font-size: 12.5px; line-height: 1.3; }
 .re-bmc { margin: 12px auto 4px; display: flex; justify-content: center; }
+.row3 #place { flex: 1.3; min-width: 0; width: auto; min-height: 38px; }
+.row3 .btn { white-space: nowrap; }
+.fold { flex-shrink: 0; margin-bottom: 8px; }
+.fold > summary, .pos > summary { cursor: pointer; list-style: none; font-weight: 600; padding: 4px 0; }
+.fold > summary::-webkit-details-marker, .pos > summary::-webkit-details-marker { display: none; }
+.fold > summary::before, .pos > summary::before { content: '\25B8'; display: inline-block; width: 14px; color: var(--grey); transition: transform .15s; }
+.fold[open] > summary::before, .pos[open] > summary::before { transform: rotate(90deg); }
+.fold > summary span { font-weight: 400; color: var(--grey); font-size: 12.5px; margin-left: 4px; }
+.fold #coForm { margin: 6px 0 0; }
+.pos { margin-top: 8px; font-size: 13.5px; } .pos > summary { font-size: 13.5px; } .pos dl { margin-top: 6px; } .pos .hint { margin-top: 4px; }
+.short { display: none; }
 @media (max-width: 760px) {
   .panel { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 52dvh; padding-bottom: calc(var(--safe-b) + 8px); }
   .leaflet-top.leaflet-left { left: 0; }
@@ -117,6 +128,18 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   .leaflet-bottom .leaflet-control-zoom { display: none; } .leaflet-bottom { bottom: var(--panel-h, 0px); }
   .cursor { display: none; } .busy { bottom: auto; top: calc(var(--safe-t) + 68px); }
   #chart { height: 130px; }
+  .panel { padding: 8px 10px calc(var(--safe-b) + 4px); }
+  .row3 { order: -1; margin-top: 0; }
+  .btns { gap: 6px; }
+  .btn { font-size: 13.5px; padding: 0 8px; }
+  .row3 #place { font-size: 13.5px; }
+  .fold { border-top: 1px solid var(--rule); margin: 8px 0 0; padding-top: 6px; }
+  .fold > summary { font-size: 14px; }
+  .hint { margin-top: 6px; font-size: 13.5px; }
+  .long { display: none; } .short { display: inline; }
+  .navline { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--rule); margin-top: 6px; padding-top: 5px; }
+  .navline .nav { border: 0; margin: 0; padding: 0; font-size: 11.5px; flex: 1; }
+  .navline .foot { padding: 0; gap: 0; } .navline .bmc { padding: 4px; } .bmc .lbl { display: none; }
 }
 </style>
 </head>
@@ -128,6 +151,8 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 </div>
 
 <div class="panel" id="panel">
+  <details class="fold" id="fold">
+  <summary>Your points <span>type, paste or open a file</span></summary>
   <form id="coForm">
     <textarea id="coText" rows="2" aria-label="Coordinates" placeholder="Type or paste points, one a line:&#10;38 38.45 S 178 10.08 E"></textarea>
     <div class="btns">
@@ -138,13 +163,14 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     <input type="file" id="file" accept=".gpx,.kml,.csv,.txt" hidden>
     <p class="msg" id="coMsg" role="status"></p>
   </form>
-  <select id="place" aria-label="Go to a surveyed place"><option value="">Go to a surveyed place…</option></select>
-  <div class="btns">
+  </details>
+  <div class="btns row3">
+    <select id="place" aria-label="Go to a surveyed place"><option value="">Go to a place…</option></select>
     <button class="btn" type="button" id="profBtn">Draw a profile</button>
     <button class="btn ghost" type="button" id="shareBtn">Copy link</button>
   </div>
   <div class="scroll">
-    <div id="spot"><p class="hint">Click the sea for its depth, or put in your points. Draw a profile to see the seabed side on.</p></div>
+    <div id="spot"><p class="hint"><span class="long">Click the sea for its depth, or put in your points. Draw a profile to see the seabed side on.</span><span class="short">Tap the sea for its depth.</span></p></div>
     <div id="profile" hidden>
       <div class="big"><b id="pDeep"></b><span id="pWhat"></span></div>
       <svg id="chart" role="img" aria-label="Seabed profile"></svg>
@@ -158,8 +184,10 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     <div class="btns"><button class="btn ghost" type="button" id="ptCsv">CSV</button><button class="btn ghost" type="button" id="ptGpx">GPX</button><button class="btn ghost" type="button" id="ptClear">Remove all</button></div>
     <p class="msg">Kept in this browser only.</p>
   </details>
-  <p class="nav"><strong>Not for navigation.</strong> Depths are from roughly mean sea level: add or take off the tide.</p>
-  <div class="foot"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog"><span data-icon="info" data-icon-size="15"></span>About</button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener"><span data-icon="coffee" data-icon-size="15"></span>Buy me a coffee</a></div>
+  <div class="navline">
+  <p class="nav"><strong>Not for navigation.</strong> <span class="long">Depths are from roughly mean sea level: add or take off the tide.</span><span class="short">Mean sea level: allow for tide.</span></p>
+  <div class="foot"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog" aria-label="About"><span data-icon="info" data-icon-size="15"></span><span class="lbl">About</span></button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener" aria-label="Buy me a coffee"><span data-icon="coffee" data-icon-size="15"></span><span class="lbl">Buy me a coffee</span></a></div>
+  </div>
 </div>
 
 <details class="layers" id="layers" open>
@@ -581,6 +609,8 @@ async function surveyAt(x, y) { // the sheet's record lists the survey behind ea
 const ddm = (v, pos, neg) => { const a = Math.abs(v); let d = Math.floor(a), m = ((a - d) * 60).toFixed(3); if (m === '60.000') { d++; m = '0.000'; } return d + '° ' + m + '′ ' + (v < 0 ? neg : pos); };
 const west = (lon) => lon > 180 ? lon - 360 : lon;
 const depthText = (p) => !(p.h === p.h) ? 'no depth' : (p.src === 'gebco' ? 'about ' + Math.abs(Math.round(p.h)) : Math.abs(p.h).toFixed(1)) + ' m' + (p.h < 0 ? '' : ' above');
+const wide = () => matchMedia('(min-width: 761px)').matches;
+if (wide()) $('fold').open = true;
 async function readSpot(ll, name) {
   spot = ll; setHash();
   if (!spotMark) spotMark = L.circleMarker(ll, { radius: 6, color: '#111', weight: 2, fillColor: '#ffd23f', fillOpacity: 1, interactive: false }).addTo(map);
@@ -593,9 +623,10 @@ async function readSpot(ll, name) {
     $('spot').innerHTML = (name ? '<p class="spot-name">' + esc(name) + '</p>' : '') + (p.src
       ? '<div class="big"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? 'deep, from roughly<br>mean sea level' : 'above roughly mean sea level:<br>land, or shore that dries') + '</span></div>'
       : '<p class="hint">No depth here: it’s outside the area covered.</p>') +
+      '<details class="pos"' + (wide() ? ' open' : '') + '><summary>Details</summary>' +
       (sea ? '<p class="hint">Offshore grid, one depth every 400 m or so. ' + (p.h < 0 ? 'Here: ' + seaHow(p.type) + '. ' : '') + 'A reef or pin smaller than that won’t show.</p>' : '') +
       '<dl><dt>Plotter</dt><dd>' + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + '</dd><dt>Decimal</dt><dd>' + ll.lat.toFixed(6) + ', ' + lon.toFixed(6) + '</dd><dt>NZTM2000</dt><dd>' + Math.round(p.x) + ' E, ' + Math.round(p.y) + ' N</dd>' +
-      (sv.length ? '<dt>Survey</dt><dd>LINZ LiDAR, ' + sv.map(q => esc(q.name) + ', ' + esc(q.when)).join('<br>') + '</dd>' : '') + '</dl>' +
+      (sv.length ? '<dt>Survey</dt><dd>LINZ LiDAR, ' + sv.map(q => esc(q.name) + ', ' + esc(q.when)).join('<br>') + '</dd>' : '') + '</dl></details>' +
       (saved ? '' : '<form class="btns" id="saveForm"><input id="saveName" placeholder="Name this point" aria-label="Name" maxlength="60"><button class="btn ghost" type="submit">Save point</button></form>');
     if (!saved) $('saveForm').onsubmit = (e) => { e.preventDefault(); addPoints([{ n: $('saveName').value.trim(), lat: ll.lat, lon }]); readSpot(ll, $('saveName').value.trim()); };
   } catch (e) {
