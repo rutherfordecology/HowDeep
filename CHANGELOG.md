@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+- Gisborne: LINZ's Tairāwhiti / Gisborne 2 m Depth Model (2022, multibeam sonar, CC BY 4.0) is now used wherever the coastal LiDAR has no reading, from Poverty Bay to Pouawa. It's baked into surveys/gisborne-2022/ as Topo50-sheet COGs (34 MB), laid out like LINZ's LiDAR so the same reader loads it.
+- Its depths are moved from chart datum to NZVD2016 by 1.39 m (LINZ: Gisborne's zero is 4.091 m below GB 01, which is 2.699 m NZVD2016); the LiDAR where both overlap agrees to about 0.1–0.2 m.
+- Tapping a spot there names the survey.
+
 ## 1.4.1
 - Fix: since 1.3.0, low land away from the LiDAR (the Hutt Valley, Petone) showed as sea, because NIWA's grids put some low land below sea level (the Hutt Valley at -18 m). GEBCO's coastline now decides what's land, and NIWA's depths are only used on its sea.
 

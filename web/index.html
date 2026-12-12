@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.4.1">
+<link rel="stylesheet" href="../howdeep.css?v=1.5.0">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -106,7 +106,7 @@
     <h3>How far to trust it</h3>
     <p><strong>Not for navigation.</strong> Rocks, wrecks and structures can be missing, and sand moves. Use the official charts. LiDAR depths are from New Zealand Vertical Datum 2016 (NZVD2016), New Zealand’s height datum: a gravity-based surface close to mean sea level, though not the same as the actual mean sea level at any one beach; charts measure from about the lowest tide, so they give smaller numbers.</p>
     <h3>Sources</h3>
-    <p><a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">New Zealand Coastal Elevation</a>, Toitū Te Whenua Land Information New Zealand, CC BY 4.0. GEBCO Bathymetric Compilation Group 2026, <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">The GEBCO_2026 Grid</a>; GEBCO does not endorse this app. Round New Zealand, offshore depths are NIWA’s New Zealand Region Bathymetry (2016, 250 m; Mitchell et al.), read from GNS Science’s image service, and in the Bay of Plenty NIWA’s Bay of Plenty bathymetry (2018, 25 m; Lamarche et al.), read from NIWA’s image service, both under the <a href="https://niwa.co.nz/environmental-information/licences/niwa-open-data-licence-by-nn-nc-sa-version-1" target="_blank" rel="noopener">NIWA Open Data Licence BY-NN-NC-SA</a>: not for navigation, not for commercial use. Imagery © Esri and its data providers; © OpenStreetMap contributors. Species in an area: iNaturalist and its observers, and GBIF.org and its publishers (chiefly eBird, museums and herbaria); each photo and record under its own licence. The 3D view uses three.js.</p>
+    <p><a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">New Zealand Coastal Elevation</a>, Toitū Te Whenua Land Information New Zealand, CC BY 4.0. GEBCO Bathymetric Compilation Group 2026, <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">The GEBCO_2026 Grid</a>; GEBCO does not endorse this app. Off Gisborne, LINZ’s Tairāwhiti / Gisborne 2 m Depth Model (2022, multibeam sonar; CC BY 4.0) fills in where the LiDAR has no reading, moved from chart datum to NZVD2016 by 1.39 m. Round New Zealand, offshore depths are NIWA’s New Zealand Region Bathymetry (2016, 250 m; Mitchell et al.), read from GNS Science’s image service, and in the Bay of Plenty NIWA’s Bay of Plenty bathymetry (2018, 25 m; Lamarche et al.), read from NIWA’s image service, both under the <a href="https://niwa.co.nz/environmental-information/licences/niwa-open-data-licence-by-nn-nc-sa-version-1" target="_blank" rel="noopener">NIWA Open Data Licence BY-NN-NC-SA</a>: not for navigation, not for commercial use. Imagery © Esri and its data providers; © OpenStreetMap contributors. Species in an area: iNaturalist and its observers, and GBIF.org and its publishers (chiefly eBird, museums and herbaria); each photo and record under its own licence. The 3D view uses three.js.</p>
     <p id="aboutVer" style="color:var(--grey);font-size:12px"></p>
   </div>
   <div class="about-foot"><button class="btn" type="button" id="aboutClose">Close</button></div>
@@ -118,14 +118,14 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=1.4.1"></script>
-<script src="photos.js?v=1.4.1"></script>
-<script src="reserves/reserves.js?v=1.4.1"></script>
-<script src="place3d.js?v=1.4.1"></script>
-<script src="species.js?v=1.4.1"></script>
-<script src="view3d.js?v=1.4.1"></script>
+<script src="../depth-core.js?v=1.5.0"></script>
+<script src="photos.js?v=1.5.0"></script>
+<script src="reserves/reserves.js?v=1.5.0"></script>
+<script src="place3d.js?v=1.5.0"></script>
+<script src="species.js?v=1.5.0"></script>
+<script src="view3d.js?v=1.5.0"></script>
 <script>
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -152,7 +152,7 @@ async function readSpot(ll) {
   spotMark.setLatLng(ll).addTo(map);
   $('spot').innerHTML = '<p class="hint">Reading…</p>';
   try {
-    const p = await depthOf(ll), sv = p.src === 'linz' ? await surveyAt(p.x, p.y).catch(() => []) : [];
+    const p = await depthOf(ll), sv = p.src === 'linz' && !p.survey ? await surveyAt(p.x, p.y).catch(() => []) : [];
     if (spot !== ll) return;
     const lon = west(ll.lng), sea = p.src === 'gebco';
     $('spot').innerHTML = '<div class="sub">This spot</div>' + (p.src
@@ -161,7 +161,7 @@ async function readSpot(ll) {
       : '<p class="none">No bathymetric data here</p>' + (p.why === 'gap' ? '<p class="hint">The LiDAR survey got no reading here. Murky water, kelp or breaking waves can stop the laser.</p>' : p.why === 'outside' ? '<p class="hint">This is outside the area HowDeep covers.</p>' : '')) +
       (sea ? '<p class="hint">' + (p.type >= 98 ? 'Offshore grid: ' + seaHow(p.type) : 'Offshore grid (GEBCO), one depth every 400 m or so' + (p.h < 0 ? ', here ' + seaHow(p.type) : '')) + (p.blend ? ', eased to meet the LiDAR nearby' : '') + '. A reef or pin smaller than that won’t show.</p>' : '') +
       '<dl><dt>Plotter</dt><dd>' + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + '</dd><dt>Decimal</dt><dd>' + ll.lat.toFixed(6) + ', ' + lon.toFixed(6) + '</dd><dt>NZTM2000</dt><dd>' + Math.round(p.x) + ' E, ' + Math.round(p.y) + ' N</dd>' +
-      (sv.length ? '<dt>Survey</dt><dd>LINZ LiDAR, ' + sv.map(q => esc(q.name) + ', ' + esc(q.when)).join('<br>') + '</dd>' : '') + '</dl>';
+      (p.survey ? '<dt>Survey</dt><dd>' + esc(p.survey.name) + ', from chart datum (Gisborne) to NZVD2016</dd>' : sv.length ? '<dt>Survey</dt><dd>LINZ LiDAR, ' + sv.map(q => esc(q.name) + ', ' + esc(q.when)).join('<br>') + '</dd>' : '') + '</dl>';
     const inR = MR.length ? mrAt(MR, ll.lng, ll.lat) : null;
     if (inR && !(area && area.sh.kind === 'reserve' && area.sh.r.slug === inR.slug)) {
       $('spot').insertAdjacentHTML('beforeend', '<p class="hint">In <strong>' + esc(inR.name) + '</strong>. <a href="#" id="spotR">Show this reserve</a></p>');

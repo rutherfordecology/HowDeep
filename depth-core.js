@@ -51,7 +51,14 @@ const tiffs = new Map(), blocks = new Map(), BLOCKS_MAX = 260; // a block is up 
 const sheets = (grid = GRID) => keep(tiffs, grid + 'list', () => getJson(grid + 'collection.json').then(c =>
   new Set(c.links.filter(l => l.rel === 'item').map(l => l.href.replace(/^.*\//, '').replace('.json', '')))));
 const levelImage = (sheet, k, grid = GRID) => keep(tiffs, grid + sheet + '/' + k, () =>
-  keep(tiffs, grid + sheet, () => GeoTIFF.fromUrl(grid + sheet + '.tiff')).then(f => f.getImage(k)));
+  keep(tiffs, grid + sheet, () => GeoTIFF.fromUrl(grid + sheet + '.tiff')).then(f => f.getImage(k - (K0[grid] || 0))));
+/* LINZ seafloor surveys (multibeam sonar), reprojected to NZTM, shifted from chart datum to NZVD2016 and cut into Topo50 sheets
+   laid out as LINZ's own grids are, by tools/bake-survey.py; used where the coastal LiDAR has no reading. k0: the finest level. */
+const SURVEYS = [
+  { grid: HD_ROOT + 'surveys/gisborne-2022/', k0: 1, name: 'LINZ multibeam (sonar) survey, Tairāwhiti / Gisborne 2 m Depth Model, 2022',
+    box: [2026944, 5691584, 2062784, 5720384] },
+];
+const K0 = Object.fromEntries(SURVEYS.map(s => [s.grid, s.k0]));
 function block(sheet, k, bx, by, grid = GRID) {
   const key = grid + sheet + '/' + k + '/' + bx + '/' + by, hit = blocks.get(key);
   if (hit) { blocks.delete(key); blocks.set(key, hit); return hit; }
@@ -100,6 +107,17 @@ function fillTile(raw, ox, oy, R) { // raw(ix, iy): the reading in cell ix, iy (
   return { out, est };
 }
 async function reader(k, xMin, yMin, xMax, yMax, grid = GRID) {
+  if (grid !== GRID) return gridRead(k, xMin, yMin, xMax, yMax, grid);
+  // The coastal LiDAR, and where it has no reading, any LINZ survey under the box
+  const use = SURVEYS.filter(v => xMax > v.box[0] && xMin < v.box[2] && yMax > v.box[1] && yMin < v.box[3]);
+  const [li, ...sv] = await Promise.all([gridRead(k, xMin, yMin, xMax, yMax, GRID), ...use.map(v => gridRead(k, xMin, yMin, xMax, yMax, v.grid).catch(() => ({ any: false })))]);
+  const have = sv.map((r, i) => [r, use[i]]).filter(([r]) => r.any);
+  if (!have.length) return li;
+  const from = (x, y) => { const h = li.any ? li.at(x, y) : NaN; if (h === h) return [h, li, null]; for (const [r, v] of have) { const g = r.at(x, y); if (g === g) return [g, r, v]; } return [NaN, null, null]; };
+  return { any: true, at: (x, y) => from(x, y)[0], est: (x, y) => { const f = from(x, y); return f[1] ? f[1].est(x, y) : false; }, survey: (x, y) => from(x, y)[2] };
+}
+async function gridRead(k, xMin, yMin, xMax, yMax, grid) {
+  k = Math.max(k, K0[grid] || 0);
   const res = 2 ** k, R = Math.floor(FILL_M / res);
   if (R) { xMin -= R * res; yMin -= R * res; xMax += R * res; yMax += R * res; } // the readings round any hole in the box
   const have = await sheets(grid), got = new Map(), jobs = [];
@@ -311,7 +329,7 @@ async function nearLidar(x, y) {
 // src is 'linz' or 'gebco' when there's a depth; otherwise why says 'gap' (a hole in the LiDAR), 'none' (GEBCO has land here) or 'outside'.
 async function depthOf(ll) {
   const [x, y] = toNztm(ll.lng, ll.lat), r = await reader(0, x - 1, y - 1, x + 1, y + 1), h = r.at(x, y);
-  if (h === h) return { h, x, y, src: 'linz', est: r.est(x, y) };
+  if (h === h) return { h, x, y, src: 'linz', est: r.est(x, y), survey: r.survey ? r.survey(x, y) : null };
   if (await nearLidar(x, y)) return { h: NaN, x, y, src: '', why: 'gap' };
   const lon = east(ll.lng), [sea, adj] = await Promise.all([seaReader(lon - SEA_PAD, ll.lat - SEA_PAD, lon + SEA_PAD, ll.lat + SEA_PAD), seaEdge(x, y, x, y)]), g = sea.at(lon, ll.lat);
   if (g < 0) return { h: adj(x, y, g), x, y, src: 'gebco', type: sea.type(lon, ll.lat), blend: adj.w(x, y) > .05 };
@@ -550,7 +568,7 @@ async function surveyAt(x, y) { // the sheet's record lists the survey behind ea
 const ddm = (v, pos, neg) => { const a = Math.abs(v); let d = Math.floor(a), m = ((a - d) * 60).toFixed(3); if (m === '60.000') { d++; m = '0.000'; } return d + '° ' + m + '′ ' + (v < 0 ? neg : pos); };
 const west = (lon) => lon > 180 ? lon - 360 : lon;
 const depthText = (p) => !(p.h === p.h) ? 'no data' : (p.src === 'gebco' ? 'about ' + Math.abs(Math.round(p.h)) : (p.est ? 'about ' : '') + Math.abs(p.h).toFixed(1)) + ' m' + (p.h < 0 ? '' : ' above');
-const EST_NOTE = 'Filled in: the LiDAR got no reading here (murky water, kelp or breaking waves can stop the laser), so this is worked out from the readings round it, within 50 m.';
+const EST_NOTE = 'Filled in: the survey got no reading here (murky water, kelp or breaking waves can stop the laser), so this is worked out from the readings round it, within 50 m.';
 const wide = () => matchMedia('(min-width: 761px)').matches;
 
 /* ---------- sharing the view: the phone's share sheet where there is one, else the link is copied ---------- */

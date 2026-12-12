@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=1.4.1">
+<link rel="stylesheet" href="howdeep.css?v=1.5.0">
 </head>
 <body>
 <div id="map"></div>
@@ -118,7 +118,7 @@
     <p><strong>LiDAR depths</strong> (shown to 0.1 m) are measured down from New Zealand Vertical Datum 2016 (NZVD2016), New Zealand’s height datum: a gravity-based surface close to mean sea level, though not the same as the actual mean sea level at any one beach. Charts measure from about the lowest tide, so they give smaller numbers for the same spot. LINZ doesn't state the datum with these files; heights on land were compared with LINZ's land LiDAR, which is in NZVD2016, and typically agreed to within about 0.1 m. The laser stops where water is too deep or murky.</p>
     <p><strong>Offshore depths</strong> (≈, to the metre) are good for the shape of the shelf, banks and canyons, not for a single rock: a pin smaller than a cell won't show. Only about half the sea here has been measured; the rest is estimated from satellite gravity or between measurements. Each reading says which. Close to shore this grid is at its roughest and can overlap the land.</p>
     <h3>Sources</h3>
-    <p>Near shore: <a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">New Zealand Coastal Elevation</a>, Toitū Te Whenua Land Information New Zealand, CC BY 4.0, read straight from LINZ's open files. Offshore: GEBCO Bathymetric Compilation Group 2026, <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">The GEBCO_2026 Grid</a>, NERC EDS British Oceanographic Data Centre NOC. GEBCO doesn't endorse this app. Round New Zealand, offshore depths are NIWA’s New Zealand Region Bathymetry (2016, 250 m; Mitchell et al.), read from GNS Science’s image service, and in the Bay of Plenty NIWA’s Bay of Plenty bathymetry (2018, 25 m; Lamarche et al.), read from NIWA’s image service, both under the <a href="https://niwa.co.nz/environmental-information/licences/niwa-open-data-licence-by-nn-nc-sa-version-1" target="_blank" rel="noopener">NIWA Open Data Licence BY-NN-NC-SA</a>: not for navigation, not for commercial use. Maps: Esri World Imagery; © OpenStreetMap contributors. HowDeep's code is PolyForm Strict 1.0.0, its words and images CC BY-NC-ND 4.0.</p>
+    <p>Near shore: <a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">New Zealand Coastal Elevation</a>, Toitū Te Whenua Land Information New Zealand, CC BY 4.0, read straight from LINZ's open files. Offshore: GEBCO Bathymetric Compilation Group 2026, <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">The GEBCO_2026 Grid</a>, NERC EDS British Oceanographic Data Centre NOC. GEBCO doesn't endorse this app. Off Gisborne, LINZ’s Tairāwhiti / Gisborne 2 m Depth Model (2022, multibeam sonar; CC BY 4.0) fills in where the LiDAR has no reading, moved from chart datum to NZVD2016 by 1.39 m. Round New Zealand, offshore depths are NIWA’s New Zealand Region Bathymetry (2016, 250 m; Mitchell et al.), read from GNS Science’s image service, and in the Bay of Plenty NIWA’s Bay of Plenty bathymetry (2018, 25 m; Lamarche et al.), read from NIWA’s image service, both under the <a href="https://niwa.co.nz/environmental-information/licences/niwa-open-data-licence-by-nn-nc-sa-version-1" target="_blank" rel="noopener">NIWA Open Data Licence BY-NN-NC-SA</a>: not for navigation, not for commercial use. Maps: Esri World Imagery; © OpenStreetMap contributors. HowDeep's code is PolyForm Strict 1.0.0, its words and images CC BY-NC-ND 4.0.</p>
     <p id="aboutVer" style="color:var(--grey);font-size:12px"></p>
   </div>
   <div class="about-foot"><button class="btn" type="button" id="aboutClose">Close</button></div>
@@ -130,9 +130,9 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-core.js?v=1.4.1"></script>
+<script src="depth-core.js?v=1.5.0"></script>
 <script>
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 $('ver').textContent = 'v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 /* ---------- the map ---------- */
 // Two fingers twist the map on a phone; right-drag (or Ctrl-drag, or Shift-wheel) turns it on a computer. The compass puts north back up.
@@ -198,7 +198,7 @@ async function readSpot(ll, name) {
   spotMark.setLatLng(ll);
   $('spot').innerHTML = '<p class="hint">Reading…</p>';
   try {
-    const p = await depthOf(ll), sv = p.src === 'linz' ? await surveyAt(p.x, p.y).catch(() => []) : [], saved = points.some(q => Math.abs(q.lat - ll.lat) < 1e-6 && Math.abs(q.lon - west(ll.lng)) < 1e-6);
+    const p = await depthOf(ll), sv = p.src === 'linz' && !p.survey ? await surveyAt(p.x, p.y).catch(() => []) : [], saved = points.some(q => Math.abs(q.lat - ll.lat) < 1e-6 && Math.abs(q.lon - west(ll.lng)) < 1e-6);
     if (spot !== ll) return;
     const lon = west(ll.lng), sea = p.src === 'gebco';
     $('spot').innerHTML = (name ? '<p class="spot-name">' + esc(name) + '</p>' : '') + (p.src
@@ -208,7 +208,7 @@ async function readSpot(ll, name) {
       '<details class="pos"' + (wide() ? ' open' : '') + '><summary>Details</summary>' +
       (sea ? '<p class="hint">' + (p.type >= 98 ? 'Offshore grid: ' + seaHow(p.type) : 'Offshore grid (GEBCO), one depth every 400 m or so' + (p.h < 0 ? ', here ' + seaHow(p.type) : '')) + (p.blend ? ', eased to meet the LiDAR nearby' : '') + '. A reef or pin smaller than that won’t show.</p>' : '') +
       '<dl><dt>Plotter</dt><dd>' + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + '</dd><dt>Decimal</dt><dd>' + ll.lat.toFixed(6) + ', ' + lon.toFixed(6) + '</dd><dt>NZTM2000</dt><dd>' + Math.round(p.x) + ' E, ' + Math.round(p.y) + ' N</dd>' +
-      (sv.length ? '<dt>Survey</dt><dd>LINZ LiDAR, ' + sv.map(q => esc(q.name) + ', ' + esc(q.when)).join('<br>') + '</dd>' : '') + '</dl></details>' +
+      (p.survey ? '<dt>Survey</dt><dd>' + esc(p.survey.name) + ', from chart datum (Gisborne) to NZVD2016</dd>' : sv.length ? '<dt>Survey</dt><dd>LINZ LiDAR, ' + sv.map(q => esc(q.name) + ', ' + esc(q.when)).join('<br>') + '</dd>' : '') + '</dl></details>' +
       (saved ? '' : '<form class="btns" id="saveForm"><input id="saveName" placeholder="Name this point" aria-label="Name" maxlength="60"><button class="btn ghost" type="submit">Save point</button></form>');
     if (!saved) $('saveForm').onsubmit = (e) => { e.preventDefault(); addPoints([{ n: $('saveName').value.trim(), lat: ll.lat, lon }]); readSpot(ll, $('saveName').value.trim()); };
   } catch (e) {
