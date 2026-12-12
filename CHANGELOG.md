@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.8 (2026-12-12)
+
+- Te Tapuwae o Rongokako: a kind with no licensed photo gets the first licensed one from its iNaturalist species page (goldfinch's main photo there is all rights reserved).
+
 ## 0.6.7 (2026-12-12)
 
 - Te Tapuwae o Rongokako: no "ref" label on reference photos in the gallery (hovering still says it's a reference photo; so does the popup).

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.6.7">
+<link rel="stylesheet" href="../../howdeep.css?v=0.6.8">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -120,10 +120,10 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.6.7"></script>
-<script src="../view3d.js?v=0.6.7"></script>
+<script src="../../depth-core.js?v=0.6.8"></script>
+<script src="../view3d.js?v=0.6.8"></script>
 <script>
-const VERSION = '0.6.7';
+const VERSION = '0.6.8';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -383,6 +383,19 @@ async function readGbif() {
     }
   };
   await Promise.all([one(), one(), one()]);
+  // Still no photo (the species page's main photo is all rights reserved, or no sighting here had a licensed one):
+  // the first licensed photo on iNaturalist's page for the species
+  const bare = species.filter(q => !q.photo && (q.inat || /^\d+$/.test(q.id)));
+  const two = async () => {
+    for (let q; (q = bare.shift());) {
+      try {
+        const j = await fetch('https://api.inaturalist.org/v1/taxa/' + (q.inat || q.id), { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : { results: [] });
+        const t = (j.results || [])[0], tp = t && (t.taxon_photos || []).map(x => x.photo).find(x => x && x.license_code && x.square_url);
+        if (tp) { q.photo = { url: tp.square_url, by: tp.attribution, ref: true }; if (!q.inat) q.inat = t.id; }
+      } catch (e) {}
+    }
+  };
+  await Promise.all([two(), two()]);
   showChips(); showGallery();
 }
 function showChips() {
@@ -408,7 +421,7 @@ function popup(s, o) {
       '<br><a href="https://www.gbif.org/occurrence/' + o.id + '" target="_blank" rel="noopener">On GBIF</a></div>';
   }
   return '<div class="obs-pop">' + (o.ph ? '<img src="' + esc(photoUrl(o.ph.url, 'small')) + '" alt="' + esc(s.common || s.name) + '" title="Click for a bigger photo" data-big="' + esc(photoUrl(o.ph.url, 'large')) + '" data-by="' + esc(o.ph.by) + '" data-obs="' + o.id + '">' : '') + '<b>' + esc(s.common || s.name) + '</b>' + (s.common ? ' <em>' + esc(s.name) + '</em>' : '') +
-    '<br>' + esc(o.when) + (o.who ? ', ' + esc(o.who) : '') + (o.ph ? '<br><small>' + esc(o.ph.by) + '</small>' : '<br><small>Photo not licensed for reuse: see it on iNaturalist.</small>') +
+    '<br>' + esc(o.when) + (o.who ? ', ' + esc(o.who) : '') + (o.ph ? '<br><small>' + esc(o.ph.by) + '</small>' : '<br><small>This sighting’s photo isn’t licensed for reuse: see it on iNaturalist.</small>') +
     '<br><a href="https://www.inaturalist.org/observations/' + o.id + '" target="_blank" rel="noopener">On iNaturalist</a></div>';
 }
 const dotR = (r) => map.getZoom() >= 16 ? r * 1.5 : r; // half as big again when you're close in, easier to click
