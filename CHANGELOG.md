@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.4 (2026-12-12)
+
+- Fix: 0.6.3's version bump also changed the leaflet-rotate link to a version that doesn't exist, so the maps didn't start. Versions are now bumped with tools/bump.py, which touches only HowDeep's own.
+
 ## 0.6.3 (2026-12-12)
 
 - Te Tapuwae o Rongokako: drag the left column's right edge to widen it; the species gallery fits more to a row (remembered; double-click the edge to reset).
