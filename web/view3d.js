@@ -7,7 +7,7 @@
      w, h:  the width and height of the area, metres, for the sea surface and the camera
      title, foot: text for the bar and the foot
      extent (optional): [x0, y0, x1, y1] NZTM, how far you can go: with refine, panning loads more round where you look,
-            in tiles at the model's own cell; covered (optional, NZTM) is the part the model already holds
+            in tiles at tileCell metres (default the model's own cell); covered (optional, NZTM) is the part the model already holds
      marks (optional): [{ lat, lon, label }], little flags stood on the ground there
      refine (optional): async (x0, y0, x1, y1, cell) => d, the same kind of points for an NZTM box at a finer cell (a power of 2).
             With it the view opens coarse and, as you zoom in, loads a finer patch round where you're looking, down to 1 m.
@@ -121,16 +121,17 @@
     for (const t of v.tiles.values()) if (t.sheet) for (const o of [t.pts, t.sheet]) { v.group.remove(o); o.geometry.dispose(); o.material.dispose(); }
     v.tiles = new Map(); v.tileQ = [];
   }
+  const covered = () => { const m = model, b = view.base; return m.covered || [b.x0 + m.d.ox, b.y0 + m.d.oy, b.x1 + m.d.ox, b.y1 + m.d.oy]; };
   function wantTiles(tx, ty, r) { // tx, ty, r in the view's frame
     const v = view, m = model, b = v.base;
     if (!m.refine || !m.extent) return;
-    const T = b.cell * TILE_CELLS, ox = m.d.ox, oy = m.d.oy, e = m.extent, cov = m.covered || [b.x0 + ox, b.y0 + oy, b.x1 + ox, b.y1 + oy];
+    const tc = m.tileCell || b.cell, T = tc * TILE_CELLS, ox = m.d.ox, oy = m.d.oy, e = m.extent, cov = covered();
     const X0 = Math.max(e[0], tx + ox - r - T / 2), X1 = Math.min(e[2], tx + ox + r + T / 2), Y0 = Math.max(e[1], ty + oy - r - T / 2), Y1 = Math.min(e[3], ty + oy + r + T / 2);
     const want = [];
     for (let cy = Math.floor(Y0 / T); cy * T < Y1; cy++) for (let cx = Math.floor(X0 / T); cx * T < X1; cx++) {
       const key = cx + ',' + cy, x0 = cx * T, y0 = cy * T;
       if (v.tiles.has(key) || (x0 >= cov[0] && x0 + T <= cov[2] && y0 >= cov[1] && y0 + T <= cov[3])) continue;
-      want.push({ key, box: [x0 - b.cell, y0 - b.cell, x0 + T + b.cell, y0 + T + b.cell], far: Math.hypot(x0 + T / 2 - tx - ox, y0 + T / 2 - ty - oy) });
+      want.push({ key, box: [x0 - tc, y0 - tc, x0 + T + tc, y0 + T + tc], far: Math.hypot(x0 + T / 2 - tx - ox, y0 + T / 2 - ty - oy) });
     }
     v.tileQ = want.sort((a, c) => a.far - c.far);
     if (!v.tileBusy) loadTiles();
@@ -142,11 +143,12 @@
         const t = v.tileQ.shift(); if (v.tiles.has(t.key)) continue;
         v.tiles.set(t.key, {});
         $('v3dLod').textContent = 'Loading more of the area…'; $('v3dLod').hidden = false;
-        let d; try { d = await m.refine(t.box[0], t.box[1], t.box[2], t.box[3], v.base.cell); } catch (e) { console.warn(e); v.tiles.delete(t.key); break; }
+        const tc = m.tileCell || v.base.cell;
+        let d; try { d = await m.refine(t.box[0], t.box[1], t.box[2], t.box[3], tc); } catch (e) { console.warn(e); v.tiles.delete(t.key); break; }
         if (m !== model || !view.base) return;
         if (!d || !d.n) continue;
-        const b = v.base, dx = d.ox - m.d.ox, dy = d.oy - m.d.oy, sh = shapes(d, b.cell, b.mid, b.deep, dx, dy);
-        const tl = { pts: sh.pts, sheet: sh.sheet, d, dx, dy }; v.tiles.set(t.key, tl);
+        const b = v.base, dx = d.ox - m.d.ox, dy = d.oy - m.d.oy, sh = shapes(d, tc, b.mid, b.deep, dx, dy);
+        const tl = { pts: sh.pts, sheet: sh.sheet, d, dx, dy, cell: tc }; v.tiles.set(t.key, tl);
         v.group.add(sh.pts); v.group.add(sh.sheet); if (v.skip) skipIn(tl, v.skip); show();
         if (v.tiles.size > TILES_MAX) { // let the furthest go
           let worst = null, wf = -1; const tx = v.controls.target.x + m.d.ox, ty = -v.controls.target.z + m.d.oy;
@@ -157,7 +159,7 @@
     } finally { v.tileBusy = false; if (view && !view.patchBusy) $('v3dLod').hidden = !view.patch; if (view && view.patch) $('v3dLod').textContent = view.patch.cell + ' m detail here'; }
   }
   function skipIn(t, skip) { // a tile's squares under the patch left out (skip in the view's frame)
-    t.sheet.geometry.setIndex(new THREE.BufferAttribute(sheetIndex(t.d, view.base.cell, skip && [skip[0] - t.dx, skip[1] - t.dy, skip[2] - t.dx, skip[3] - t.dy]).idx, 1));
+    t.sheet.geometry.setIndex(new THREE.BufferAttribute(sheetIndex(t.d, t.cell, skip && [skip[0] - t.dx, skip[1] - t.dy, skip[2] - t.dx, skip[3] - t.dy]).idx, 1));
   }
   function dropPatch() {
     const v = view; if (!v || !v.patch) return;
@@ -232,7 +234,8 @@
     while (2 * r / cell > PATCH_MAX) cell *= 2;
     const b = v.base, tx = v.controls.target.x, ty = -v.controls.target.z;
     wantTiles(tx, ty, r);
-    if (cell >= b.cell) { if (v.patch) { lodRun++; dropPatch(); setBaseSkip(null); } $('v3dLod').hidden = true; return; }
+    const cv = covered(), X = tx + m.d.ox, Y = ty + m.d.oy, here = m.extent && m.tileCell && !(X >= cv[0] && X <= cv[2] && Y >= cv[1] && Y <= cv[3]) ? m.tileCell : b.cell; // the detail already shown there
+    if (cell >= here) { if (v.patch) { lodRun++; dropPatch(); setBaseSkip(null); } $('v3dLod').hidden = true; return; }
     const e = m.extent ? [m.extent[0] - m.d.ox, m.extent[1] - m.d.oy, m.extent[2] - m.d.ox, m.extent[3] - m.d.oy] : [b.x0, b.y0, b.x1, b.y1];
     const box = [Math.max(e[0], tx - r), Math.max(e[1], ty - r), Math.min(e[2], tx + r), Math.min(e[3], ty + r)];
     if (box[2] <= box[0] || box[3] <= box[1]) return;

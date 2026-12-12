@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.9 (2026-12-12)
+
+- Te Tapuwae o Rongokako: on opening, the sightings load first, then the snorkel area's 3D (4 m) in the background, then the whole reserve at 8 m for the seabed figures (was 4 m). In 3D, the rest of the reserve loads at 8 m as you move, sharpening where you zoom in.
+
 ## 0.5.8 (2026-12-12)
 
 - Te Tapuwae o Rongokako 3D: the land LiDAR is read at 4 m at most, so sharpening downloads only the seabed at 1 m.

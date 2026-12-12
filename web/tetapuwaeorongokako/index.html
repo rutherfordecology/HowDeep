@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.5.8">
+<link rel="stylesheet" href="../../howdeep.css?v=0.5.9">
 <style>
 .panel { width: 430px; }
 .leaflet-top.leaflet-left { left: 454px; }
@@ -113,10 +113,10 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.5.8"></script>
-<script src="../view3d.js?v=0.5.8"></script>
+<script src="../../depth-core.js?v=0.5.9"></script>
+<script src="../view3d.js?v=0.5.9"></script>
 <script>
-const VERSION = '0.5.8';
+const VERSION = '0.5.9';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -174,7 +174,7 @@ map.on('mousemove', (e) => {
 map.on('mouseout', () => { if (!failTimer) $('cursor').hidden = true; });
 
 /* ---------- the reserve's seabed and shore: a point every 4 m ---------- */
-const CELL = 4, LEVEL = 2; // LINZ's overview with 4 m cells
+const CELL = 8, LEVEL = 3; // the whole reserve, for the seabed figures: LINZ's overview with 8 m cells
 const BANDS = [[0, 5], [5, 10], [10, 15], [15, 20], [20, 25], [25, Infinity]];
 let terrain = null;
 async function readTerrain() {
@@ -253,7 +253,7 @@ $('b3d').onclick = async () => {
   const xs = q.map(p => p[0]), ys = q.map(p => p[1]), m2 = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)), level = Math.max(0, Math.min(5, Math.ceil(Math.log2(Math.sqrt(m2 / 2.5e5))))), key = xs.concat(ys).map(Math.round).join() + level;
   if (key !== viewKey) { viewModel = await busyBtn($('b3d'), () => buildModel(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), level)); viewKey = key; }
   if (!viewModel.d.n) { $('spot').innerHTML = '<p class="note">Nothing of the reserve or its shore is on the map here.</p>'; return; }
-  open3d({ d: viewModel.d, cell: viewModel.cell, w: viewModel.w, h: viewModel.h, marks: MARKS, extent: EXTENT, refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(m => m.d), title: 'Te Tapuwae o Rongokako in 3D · this view', foot: FOOT('What was on the map, in the reserve and its shore: a point every ' + viewModel.cell + ' m, down to every metre where you zoom in.') });
+  open3d({ d: viewModel.d, cell: viewModel.cell, w: viewModel.w, h: viewModel.h, marks: MARKS, extent: EXTENT, tileCell: Math.max(8, viewModel.cell), refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(m => m.d), title: 'Te Tapuwae o Rongokako in 3D · this view', foot: FOOT('What was on the map, in the reserve and its shore: a point every ' + viewModel.cell + ' m, down to every metre where you zoom in.') });
 };
 /* Where people snorkel: the Pouawa end, where most of the reserve's sea-life sightings are. The area is the cluster of those sightings,
    with 100 m round them; until the sightings are in, 800 by 600 m round where they were in December 2026. */
@@ -269,15 +269,22 @@ function snorkelBox() {
   const w = Math.min(1400, Math.max(700, Math.max(...xs) - Math.min(...xs) + 200)), h = Math.min(1000, Math.max(500, Math.max(...ys) - Math.min(...ys) + 200));
   return [mx - w / 2, my - h / 2, mx + w / 2, my + h / 2];
 }
-let snork = null, snorkKey = '';
+let snork = null, snorkKey = '', snorkP = null;
+function prepSnorkel(btn) { // the snorkel area's 3D, built once (on opening the page, as soon as the sightings are in)
+  const box = snorkelBox(), key = box.map(Math.round).join();
+  if (key === snorkKey && snorkP) return snorkP;
+  snorkKey = key;
+  const job = () => buildModel(box[0] - 200, box[1] - 200, box[2] + 200, box[3] + 200, SNORKEL_LEVEL, box).then(m => { m.box = box; snork = m; return m; }); // 200 m more, inland only
+  return snorkP = (btn ? busyBtn(btn, job) : job()).catch(e => { snorkP = null; snorkKey = ''; throw e; });
+}
 const MARKS = [{ lat: -(38 + 36.412 / 60), lon: 178 + 11.474 / 60, label: 'Car park' }]; // flags in the 3D
 const LAND_LEVEL = 2; // the land is read at 4 m at most (smoothed between), so a 1 m patch downloads only the seabed at 1 m
 const SNORKEL_LEVEL = 2; // opens at 4 m; the viewer loads finer patches as you zoom in
 const EXTENT = (() => { const xs = RING.map(p => p[0]), ys = RING.map(p => p[1]); return [Math.min(...xs) - LAND_STRIP, Math.min(...ys) - LAND_STRIP, Math.max(...xs) + LAND_STRIP, Math.max(...ys) + LAND_STRIP]; })(); // how far the 3D can go
 async function snorkel3d() {
   const box = snorkelBox(), key = box.map(Math.round).join();
-  if (key !== snorkKey) { snork = await busyBtn($('b3d'), () => buildModel(box[0] - 200, box[1] - 200, box[2] + 200, box[3] + 200, SNORKEL_LEVEL, box)); snork.box = box; snorkKey = key; } // 200 m more, inland only
-  open3d({ d: snork.d, cell: snork.cell, w: snork.w, h: snork.h, marks: MARKS, extent: EXTENT, covered: snork.box, refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(m => m.d), title: 'Te Tapuwae o Rongokako in 3D · where people snorkel, Pouawa', foot: FOOT('Round the sightings at the Pouawa end, with the land 200 m further back: a point every ' + snork.cell + ' m, down to every metre where you zoom in.') });
+  if (!snork || snork.box.map(Math.round).join() !== key) await (snorkKey === key && snorkP ? busyBtn($('b3d'), () => snorkP) : prepSnorkel($('b3d')));
+  open3d({ d: snork.d, cell: snork.cell, w: snork.w, h: snork.h, marks: MARKS, extent: EXTENT, tileCell: 8, covered: snork.box, refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(m => m.d), title: 'Te Tapuwae o Rongokako in 3D · where people snorkel, Pouawa', foot: FOOT('Round the sightings at the Pouawa end, with the land 200 m further back: a point every ' + snork.cell + ' m, down to every metre where you zoom in.') });
 }
 
 /* ---------- what's been photographed here: iNaturalist ---------- */
@@ -384,8 +391,8 @@ $('aboutBtn').onclick = () => $('about').showModal();
 $('aboutClose').onclick = () => $('about').close();
 $('about').onclick = (e) => { if (e.target === $('about')) $('about').close(); };
 
-readTerrain();
-readSightings();
+// First the sightings, then the snorkel area's 3D at 4 m, then the whole reserve at 8 m for the seabed figures
+readSightings().catch(() => {}).then(() => prepSnorkel().catch(() => {})).then(readTerrain);
 </script>
 </body>
 </html>
