@@ -102,7 +102,9 @@
     }
     function card() {
       const s = chosen && species.find(x => x.id === chosen), c = q('.hsp-card');
-      if (!s) { c.hidden = true; c.innerHTML = ''; return; }
+      if (!s) { c.hidden = true; c.innerHTML = ''; c.dataset.id = ''; return; }
+      if (c.dataset.id === s.id && !c.hidden) return; // already showing it (more records coming in don't restart its photos)
+      c.dataset.id = s.id;
       const taxon = s.inat || (/^\d+$/.test(s.id) ? s.id : null), nI = s.obs.filter(x => !x.gbif).length, nG = s.obs.length - nI;
       c.innerHTML = '<button type="button" class="x" aria-label="Close" title="Close">✕</button>' +
         '<div class="spv"></div>' +
@@ -151,19 +153,9 @@
 
     (async () => {
       // iNaturalist: sightings with photos in the box round the area, kept if inside it
-      const all = [];
-      try {
-        const bq = 'swlat=' + box.s + '&swlng=' + box.w + '&nelat=' + box.n + '&nelng=' + box.e;
-        for (let page = 1, idAbove = 0; page <= 15 && alive; page++) {
-          note('Getting iNaturalist’s sightings… ' + (all.length ? all.length + ' so far' : ''));
-          const j = await tries('https://api.inaturalist.org/v1/observations?' + bq + '&photos=true&verifiable=true&per_page=200&order_by=id&order=asc' + (idAbove ? '&id_above=' + idAbove : ''),
-            () => note('iNaturalist is slow to answer; still trying… (' + all.length + ' sightings so far)'));
-          all.push(...j.results); if (j.results.length < 200) break; idAbove = j.results[j.results.length - 1].id;
-        }
-      } catch (e) { note('Couldn’t get iNaturalist’s sightings (' + e.message + '). Draw or pick it again to retry.'); }
-      if (!alive) return;
-      const by = new Map();
-      for (const x of all) {
+      // A page of 200 at a time, newest first, each shown as it comes in
+      const by = new Map(); let got = 0, nI = 0;
+      const ingest = (results) => { for (const x of results) {
         const t = x.taxon, g = x.geojson && x.geojson.coordinates;
         if (!t || !g || !o.inside(g[1], g[0])) continue;
         const key = String(t.id);
@@ -172,10 +164,25 @@
         if (o.core && o.core(g[1], g[0])) s.inCore++;
         s.obs.push({ id: x.id, ll: [g[1], east(g[0])], when: x.observed_on || '', who: (x.user && (x.user.name || x.user.login)) || '', ph: ph ? { url: ph.url, by: ph.attribution } : null });
         if (!s.photo && ph) s.photo = { url: ph.url, by: ph.attribution };
-      }
+        nI++;
+      } };
+      try {
+        const bq = 'swlat=' + box.s + '&swlng=' + box.w + '&nelat=' + box.n + '&nelng=' + box.e;
+        for (let page = 1, idBelow = 0; page <= 15 && alive; page++) {
+          note('Getting iNaturalist’s sightings… ' + (got ? got + ' so far, still coming' : ''));
+          const j = await tries('https://api.inaturalist.org/v1/observations?' + bq + '&photos=true&verifiable=true&per_page=200&order_by=id&order=desc' + (idBelow ? '&id_below=' + idBelow : ''),
+            () => note('iNaturalist is slow to answer; still trying… (' + got + ' sightings so far)'));
+          if (!alive) return;
+          got += j.results.length; ingest(j.results);
+          species = [...by.values()]; sort();
+          q('.hsp-n').textContent = '· ' + species.length + ' kinds, ' + nI + ' sightings' + (j.results.length === 200 ? ' so far' : '');
+          show();
+          if (j.results.length < 200) break; idBelow = j.results[j.results.length - 1].id;
+        }
+      } catch (e) { note('Couldn’t get all of iNaturalist’s sightings (' + e.message + '). Draw or pick it again to retry.'); }
+      if (!alive) return;
       species = [...by.values()]; sort();
       if (o.onSightings) o.onSightings();
-      const nI = all.length ? species.reduce((a, s) => a + s.obs.length, 0) : 0;
       q('.hsp-n').textContent = '· ' + species.length + ' kinds, ' + nI + ' sightings';
       note('iNaturalist’s sightings ' + where + '. Getting other records from GBIF…');
       show();
@@ -197,6 +204,7 @@
             s.obs.push({ id: x.key, gbif: true, ll: [x.decimalLatitude, east(x.decimalLongitude)], when: (x.eventDate || '').slice(0, 10) || (x.year ? String(x.year) : ''), who: x.datasetName || '' });
             nG++;
           }
+          sort(); show(); q('.hsp-n').textContent = '· ' + species.length + ' kinds, ' + (nI + nG) + ' records so far';
           if (j.endOfRecords) break;
         }
       } catch (e) { note('iNaturalist’s sightings ' + where + '. (Couldn’t get GBIF’s records: ' + e.message + '.)'); }
