@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3 (2026-12-13)
+
+- Phone version: a "Web" button (Web version on bigger screens) at the bottom of the panel, now shown on phones too, keeping the map's view.
+
 ## 1.0.2 (2026-12-13)
 
 - HowDeep web: the Marine reserves button zooms out to them on the same map; the key sits above the bottom bar on narrower screens.

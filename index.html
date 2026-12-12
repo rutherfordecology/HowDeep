@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=1.0.2">
+<link rel="stylesheet" href="howdeep.css?v=1.0.3">
 </head>
 <body>
 <div id="map"></div>
@@ -56,7 +56,7 @@
   </details>
   <div class="navline">
   <p class="nav"><strong>Not for navigation.</strong> <span class="long">Depths are from roughly mean sea level: add or take off the tide.</span><span class="short">Mean sea level: allow for tide.</span></p>
-  <div class="foot"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog" aria-label="About"><span data-icon="info" data-icon-size="15"></span><span class="lbl">About</span></button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener" aria-label="Buy me a coffee"><span data-icon="coffee" data-icon-size="15"></span><span class="lbl">Buy me a coffee</span></a><a class="bmc webonly" id="webLink" href="web/" title="HowDeep for a computer: depths over an area you draw, and the seabed in 3D"><span data-icon="maximize" data-icon-size="15"></span><span class="lbl">Computer version</span></a></div>
+  <div class="foot"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog" aria-label="About"><span data-icon="info" data-icon-size="15"></span><span class="lbl">About</span></button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener" aria-label="Buy me a coffee"><span data-icon="coffee" data-icon-size="15"></span><span class="lbl">Buy me a coffee</span></a><a class="bmc" id="webLink" href="web/" aria-label="Web version" title="HowDeep web: areas you draw, marine reserves, species and the seabed in 3D (best on a bigger screen)"><span data-icon="maximize" data-icon-size="15"></span><span class="lbl wl"><span class="long">Web version</span><span class="short">Web</span></span></a></div>
   </div>
 </div>
 
@@ -130,9 +130,9 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-core.js?v=1.0.2"></script>
+<script src="depth-core.js?v=1.0.3"></script>
 <script>
-const VERSION = '1.0.2';
+const VERSION = '1.0.3';
 $('ver').textContent = 'v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 /* ---------- the map ---------- */
 // Two fingers twist the map on a phone; right-drag (or Ctrl-drag, or Shift-wheel) turns it on a computer. The compass puts north back up.

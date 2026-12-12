@@ -133,6 +133,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   .navline { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--rule); margin-top: 6px; padding-top: 5px; }
   .navline .nav { border: 0; margin: 0; padding: 0; font-size: 11.5px; flex: 1; }
   .navline .foot { padding: 0; gap: 0; } .navline .bmc { padding: 4px; } .bmc .lbl { display: none; }
+  .bmc .lbl.wl { display: inline; font-weight: 600; margin-left: 3px; } /* the way to the web version stays labelled */
 }
 /* The 3D view (web/view3d.js) */
 .v3d { position: fixed; inset: 0; z-index: 3000; background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
