@@ -6,6 +6,8 @@
      cell:  metres between neighbouring points (1 for the 1 m LiDAR)
      w, h:  the width and height of the area, metres, for the sea surface and the camera
      title, foot: text for the bar and the foot
+     refine (optional): async (x0, y0, x1, y1, cell) => d, the same kind of points for an NZTM box at a finer cell (a power of 2).
+            With it the view opens coarse and, as you zoom in, loads a finer patch round where you're looking, down to 1 m.
    drop3d() frees the graphics memory when the data changes; close3d() shuts the view.
    Needs depth-core.js (RAMP, ddm, toLonLat, $) and howdeep.css (.v3d). */
 (() => {
@@ -16,7 +18,7 @@
   const script = (u) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error('couldn’t load ' + u.split('/').pop())); document.head.appendChild(s); });
   let threeP = null;
   const threeLibs = () => threeP || (threeP = (window.THREE ? Promise.resolve() : script(THREE_JS)).then(() => THREE.OrbitControls ? null : script(ORBIT_JS)).catch(e => { threeP = null; throw e; }));
-  let view = null, viewRun = 0, model = null, built = false;
+  let view = null, viewRun = 0, model = null, built = false, lodRun = 0, lodWait = 0;
   const LAND = [0.62, 0.55, 0.45], GREY = [0.80, 0.82, 0.84];
 
   function dialog() {
@@ -29,7 +31,7 @@
       '<label>Height × <input type="range" id="v3dExag" min="1" max="10" step="0.1" value="1"><span id="v3dExagVal">1.0×</span></label>' +
       '<label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>' +
       '<label><input type="checkbox" id="v3dDark"> Dark</label><button class="btn" type="button" id="v3dClose">Close</button></div>' +
-      '<div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div class="v3d-info" id="v3dInfo" hidden></div></div>' +
+      '<div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div id="v3dLod" hidden style="position:absolute;left:10px;top:10px;background:rgba(255,255,255,.85);color:#123;font-size:12px;padding:3px 7px;border-radius:3px;pointer-events:none"></div><div class="v3d-info" id="v3dInfo" hidden></div></div>' +
       '<div class="v3d-foot"><div class="v3d-key" id="v3dKey"></div><div id="v3dFoot"></div></div>';
     document.body.appendChild(el);
     $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
@@ -42,8 +44,8 @@
   }
   const msg = (t) => { $('v3dMsg').hidden = !t; $('v3dMsg').textContent = t || ''; };
 
-  function colours(d) {
-    let deep = 1; for (let k = 0; k < d.n; k++) if (-d.H[k] > deep) deep = -d.H[k];
+  function colours(d, deepest) {
+    let deep = deepest || 1; if (!deepest) for (let k = 0; k < d.n; k++) if (-d.H[k] > deep) deep = -d.H[k];
     const out = new Float32Array(d.n * 3);
     for (let k = 0; k < d.n; k++) {
       const h = d.H[k], j = k * 3;
@@ -55,19 +57,9 @@
     }
     return { out, deep };
   }
-  function build() {
-    const d = model.d, v = view, cell = model.cell || 1;
-    for (const k of ['pts', 'sheet', 'sea']) if (v[k]) { v.group.remove(v[k]); v[k].geometry.dispose(); v[k].material.dispose(); v[k] = null; }
-    let lo = Infinity, hi = -Infinity; for (let k = 0; k < d.n; k++) { if (d.H[k] < lo) lo = d.H[k]; if (d.H[k] > hi) hi = d.H[k]; }
-    const mid = (lo + hi) / 2, P = new Float32Array(d.n * 3); // heights about the middle, so Height × stretches up and down from there and the view stays put
-    for (let k = 0; k < d.n; k++) { P[k * 3] = d.X[k]; P[k * 3 + 1] = d.H[k] - mid; P[k * 3 + 2] = -d.Y[k]; } // x east, y up, z south
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
-    const { out, deep } = colours(d);
-    geo.setAttribute('color', new THREE.BufferAttribute(out, 3));
-    v.pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: v3.size, sizeAttenuation: false, vertexColors: true }));
-    v.group.add(v.pts); v.group.scale.y = v3.exag;
-    // The sheet: two triangles between each point and its neighbours east, south and south-east; a gap stays a hole
+  // The sheet: two triangles between each point and its neighbours east, south and south-east; a gap stays a hole.
+  // skip: [x0, y0, x1, y1] in the points' own X, Y: squares wholly inside it are left out (a finer patch covers them)
+  function sheetIndex(d, cell, skip) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let k = 0; k < d.n; k++) { if (d.X[k] < x0) x0 = d.X[k]; if (d.X[k] > x1) x1 = d.X[k]; if (d.Y[k] < y0) y0 = d.Y[k]; if (d.Y[k] > y1) y1 = d.Y[k]; }
     const W = Math.round((x1 - x0) / cell) + 1, Hh = Math.round((y1 - y0) / cell) + 1, at = new Int32Array(W * Hh).fill(-1);
@@ -76,14 +68,46 @@
     for (let r = 0; r + 1 < Hh; r++) for (let c = 0; c + 1 < W; c++) {
       const a = at[r * W + c], b = at[r * W + c + 1], e = at[(r + 1) * W + c], f = at[(r + 1) * W + c + 1];
       if (a < 0 || b < 0 || e < 0 || f < 0 || m + 6 > idx.length) continue;
+      if (skip) { const xa = x0 + c * cell, ya = y0 + r * cell; if (xa >= skip[0] && xa + cell <= skip[2] && ya >= skip[1] && ya + cell <= skip[3]) continue; }
       idx[m++] = a; idx[m++] = e; idx[m++] = b; idx[m++] = b; idx[m++] = e; idx[m++] = f;
     }
+    return { idx: idx.slice(0, m), x0, y0, x1, y1 };
+  }
+  function shapes(d, cell, mid, deep, dx, dy) { // points and sheet for d, shifted dx, dy into the view's frame
+    const P = new Float32Array(d.n * 3);
+    for (let k = 0; k < d.n; k++) { P[k * 3] = d.X[k] + dx; P[k * 3 + 1] = d.H[k] - mid; P[k * 3 + 2] = -(d.Y[k] + dy); } // x east, y up, z south
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colours(d, deep).out, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: v3.size, sizeAttenuation: false, vertexColors: true }));
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', geo.getAttribute('position')); sg.setAttribute('color', geo.getAttribute('color'));
-    sg.setIndex(new THREE.BufferAttribute(idx.subarray(0, m), 1));
+    sg.setIndex(new THREE.BufferAttribute(sheetIndex(d, cell).idx, 1));
     sg.computeVertexNormals();
-    v.sheet = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    v.group.add(v.sheet);
+    const sheet = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    pts.userData = sheet.userData = { d };
+    return { pts, sheet };
+  }
+  function dropPatch() {
+    const v = view; if (!v || !v.patch) return;
+    for (const o of [v.patch.pts, v.patch.sheet]) { v.group.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    v.patch = null;
+  }
+  function setBaseSkip(skip) { // leave out the coarse squares under the patch, so the two don't flicker through each other
+    const v = view, ix = sheetIndex(model.d, model.cell || 1, skip).idx;
+    v.sheet.geometry.setIndex(new THREE.BufferAttribute(ix, 1));
+  }
+  function build() {
+    const d = model.d, v = view, cell = model.cell || 1;
+    lodRun++; dropPatch(); $('v3dLod').hidden = true;
+    for (const k of ['pts', 'sheet', 'sea']) if (v[k]) { v.group.remove(v[k]); v[k].geometry.dispose(); v[k].material.dispose(); v[k] = null; }
+    let lo = Infinity, hi = -Infinity; for (let k = 0; k < d.n; k++) { if (d.H[k] < lo) lo = d.H[k]; if (d.H[k] > hi) hi = d.H[k]; }
+    const mid = (lo + hi) / 2; // heights about the middle, so Height × stretches up and down from there and the view stays put
+    const deep = colours(d).deep, sh = shapes(d, cell, mid, deep, 0, 0);
+    v.pts = sh.pts; v.sheet = sh.sheet; v.group.add(v.pts); v.group.add(v.sheet); v.group.scale.y = v3.exag;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let k = 0; k < d.n; k++) { if (d.X[k] < x0) x0 = d.X[k]; if (d.X[k] > x1) x1 = d.X[k]; if (d.Y[k] < y0) y0 = d.Y[k]; if (d.Y[k] > y1) y1 = d.Y[k]; }
+    v.base = { mid, deep, x0, y0, x1, y1, cell };
     show();
     if (lo < 0) { // the sea surface, faint, at mean sea level
       v.sea = new THREE.Mesh(new THREE.PlaneGeometry(model.w, model.h), new THREE.MeshBasicMaterial({ color: 0x5fb0cf, transparent: true, opacity: .12, side: THREE.DoubleSide, depthWrite: false }));
@@ -107,6 +131,42 @@
     if (!view) return;
     if (view.pts) view.pts.visible = v3.draw === 'points';
     if (view.sheet) view.sheet.visible = v3.draw === 'sheet';
+    if (view.patch) { view.patch.pts.visible = v3.draw === 'points'; view.patch.sheet.visible = v3.draw === 'sheet'; }
+  }
+  /* Sharper where you look: once the view has been still for half a second, the detail wanted is about a point for every
+     two pixels at the spot you're turning round; finer than the whole model, a patch that size round it is loaded. */
+  const PATCH_MAX = 700; // cells a side
+  function lodSoon() { clearTimeout(lodWait); lodWait = setTimeout(lod, 500); }
+  async function lod() {
+    const v = view, m = model;
+    if (!v || !m || !m.refine || !v.base || $('v3d').hidden) return;
+    const el = v.renderer.domElement, w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
+    const dist = v.camera.position.distanceTo(v.controls.target), mpp = dist * 2 * Math.tan(v.camera.fov * Math.PI / 360) / h;
+    const r = Math.min(mpp * Math.max(w, h) * .75, 4000);
+    let cell = Math.max(1, 2 ** Math.floor(Math.log2(mpp * 2)));
+    while (2 * r / cell > PATCH_MAX) cell *= 2;
+    const b = v.base, tx = v.controls.target.x, ty = -v.controls.target.z;
+    if (cell >= b.cell) { if (v.patch) { lodRun++; dropPatch(); setBaseSkip(null); } $('v3dLod').hidden = true; return; }
+    const box = [Math.max(b.x0, tx - r), Math.max(b.y0, ty - r), Math.min(b.x1, tx + r), Math.min(b.y1, ty + r)];
+    if (box[2] <= box[0] || box[3] <= box[1]) return;
+    const p = v.patch; // already sharp enough round here?
+    if (p && p.cell === cell && tx - r / 2 >= p.box[0] && tx + r / 2 <= p.box[2] && ty - r / 2 >= p.box[1] && ty + r / 2 <= p.box[3]) return;
+    const my = ++lodRun;
+    $('v3dLod').textContent = 'Loading ' + cell + ' m detail…'; $('v3dLod').hidden = false;
+    let d;
+    try { d = await m.refine(box[0] + m.d.ox, box[1] + m.d.oy, box[2] + m.d.ox, box[3] + m.d.oy, cell); } catch (e) { console.warn(e); if (my === lodRun) $('v3dLod').hidden = true; return; }
+    if (my !== lodRun || m !== model || !view.base) return;
+    $('v3dLod').hidden = true;
+    dropPatch();
+    if (!d || !d.n) { setBaseSkip(null); return; }
+    const dx = d.ox - m.d.ox, dy = d.oy - m.d.oy, sh = shapes(d, cell, b.mid, b.deep, dx, dy);
+    sh.pts.userData.dx = sh.sheet.userData.dx = dx; sh.pts.userData.dy = sh.sheet.userData.dy = dy;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let k = 0; k < d.n; k++) { const X = d.X[k] + dx, Y = d.Y[k] + dy; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; }
+    view.patch = { pts: sh.pts, sheet: sh.sheet, cell, box };
+    view.group.add(sh.pts); view.group.add(sh.sheet); show();
+    setBaseSkip([x0, y0, x1, y1]);
+    $('v3dLod').textContent = cell + ' m detail here'; $('v3dLod').hidden = false;
   }
   function pick(ev) {
     const box = $('v3dInfo'), v = view, d = v && v.d;
@@ -115,15 +175,17 @@
     rc.setFromCamera(new THREE.Vector2((ev.clientX - rect.left) / rect.width * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1), v.camera);
     const dist = v.camera.position.distanceTo(v.controls.target), mpp = dist * 2 * Math.tan(v.camera.fov * Math.PI / 360) / rect.height;
     rc.params.Points.threshold = Math.max(0.3 * (model.cell || 1), 4 * mpp);
-    const sheet = v3.draw === 'sheet' && v.sheet, hit = rc.intersectObject(sheet ? v.sheet : v.pts, false)[0];
+    const sheet = v3.draw === 'sheet', objs = sheet ? [v.sheet] : [v.pts];
+    if (v.patch) objs.unshift(sheet ? v.patch.sheet : v.patch.pts);
+    const hit = rc.intersectObjects(objs, false)[0];
     if (!hit) { box.hidden = true; return; }
-    let k = hit.index;
+    let k = hit.index; const obj = hit.object, dd = obj.userData.d || d;
     if (sheet) { // the corner of the triangle nearest where it was clicked
-      const p = v.sheet.worldToLocal(hit.point.clone()), pos = v.sheet.geometry.getAttribute('position');
+      const p = obj.worldToLocal(hit.point.clone()), pos = obj.geometry.getAttribute('position');
       const far = (i) => Math.hypot(pos.getX(i) - p.x, pos.getY(i) - p.y, pos.getZ(i) - p.z);
       k = [hit.face.a, hit.face.b, hit.face.c].reduce((best, i) => far(i) < far(best) ? i : best);
     }
-    const h = d.H[k], q = toLonLat(d.X[k] + d.ox, d.Y[k] + d.oy), src = d.K ? d.K[k] : 0;
+    const h = dd.H[k], q = toLonLat(dd.X[k] + dd.ox, dd.Y[k] + dd.oy), src = dd.K ? dd.K[k] : 0;
     box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><b>' +
       (h < 0 ? (src === 2 ? '≈ ' + Math.round(-h) : (-h).toFixed(1)) + ' m deep' : h.toFixed(1) + ' m above mean sea level') + '</b><br>' +
       (src === 2 ? 'Offshore grid, a depth every 400 m or so<br>' : src === 1 ? 'Land LiDAR<br>' : '') + ddm(q[1], 'N', 'S') + ', ' + ddm(q[0], 'E', 'W');
@@ -153,7 +215,8 @@
       const sun = new THREE.DirectionalLight(0xffffff, .7); sun.position.set(-1, 1.4, -1); scene.add(sun);
       const camera = new THREE.PerspectiveCamera(40, 1, 1, 1e5), controls = new THREE.OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
-      view = { renderer, scene, group, camera, controls, pts: null, sheet: null, sea: null, d: null, raf: 0 };
+      controls.addEventListener('change', () => lodSoon());
+      view = { renderer, scene, group, camera, controls, pts: null, sheet: null, sea: null, patch: null, base: null, d: null, raf: 0 };
       new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }).observe(box);
       box.insertBefore(renderer.domElement, $('v3dMsg'));
       let down = null;
@@ -167,9 +230,9 @@
     const tick = () => { view.raf = requestAnimationFrame(tick); view.controls.update(); view.renderer.render(view.scene, view.camera); };
     tick();
   }
-  function close3d() { if (!$('v3d')) return; $('v3dInfo').hidden = true; $('v3d').hidden = true; viewRun++; if (view) cancelAnimationFrame(view.raf); }
+  function close3d() { if (!$('v3d')) return; $('v3dInfo').hidden = true; clearTimeout(lodWait); $('v3d').hidden = true; viewRun++; if (view) cancelAnimationFrame(view.raf); }
   function drop3d() { // new data: the old shapes leave the graphics memory
-    close3d(); model = null; built = false;
+    close3d(); model = null; built = false; lodRun++; dropPatch();
     if (view) for (const k of ['pts', 'sheet', 'sea']) if (view[k]) { view.group.remove(view[k]); view[k].geometry.dispose(); view[k].material.dispose(); view[k] = null; }
     if (view) view.d = null;
   }
