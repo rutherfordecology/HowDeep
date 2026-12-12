@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0 (2026-12-12)
+
+- Where the LiDAR stops, the offshore grid is eased to meet it: within 500 m of the LiDAR's edge, GEBCO's depths are shifted by the difference at the edge (LiDAR minus grid, on 16 m cells, smoothed), fading back to the grid's own value. No more step (Tonga Island: 18.6 m of LiDAR beside 11.2 m of grid). On the map from zoom 11, in tapped depths (noted), profiles, and the reserves' 3D.
+
 ## 0.8.9 (2026-12-12)
 
 - Marine reserves 3D: land LiDAR is used only where it's 1 m or more above sea level. Over the sea it's a flat sheet at the surface, which out past the seabed survey stood up as a flat table with cliffs (Tonga Island).

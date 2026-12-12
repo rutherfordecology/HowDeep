@@ -177,6 +177,65 @@ async function seaReader(lonMin, latMin, lonMax, latMax, coarse) {
   };
 }
 const SEA_PAD = 1 / 120;
+/* Where the LiDAR stops and the offshore grid takes over there can be a step: the grid's 400 m cells blend in shallows near shore,
+   so they're often metres shallower (or deeper) than the LiDAR's last readings. Within BLEND_M of the LiDAR's edge the grid is
+   shifted to meet the edge's depth, fading back to its own value. Worked out on 16 m cells, in 2 km blocks, as they're needed. */
+const BLEND_M = 500, EB = 2048, EC = 16, EK = 4, edgeBlocks = new Map();
+function edgeBlock(bx, by) {
+  const key = bx + ',' + by, hit = edgeBlocks.get(key);
+  if (hit) return hit;
+  const p = keep(edgeBlocks, key, async () => {
+    const x0 = bx * EB - BLEND_M, y0 = by * EB - BLEND_M, n = Math.ceil((EB + 2 * BLEND_M) / EC), N = n * n;
+    const r = await reader(EK, x0, y0, x0 + n * EC, y0 + n * EC);
+    if (!r.any) return null;
+    const Lg = new Float32Array(N); let any = false;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = r.at(x0 + (i + .5) * EC, y0 + (j + .5) * EC); Lg[j * n + i] = v; if (v === v) any = true; }
+    if (!any) return null;
+    const ll = [[x0, y0], [x0 + n * EC, y0], [x0, y0 + n * EC], [x0 + n * EC, y0 + n * EC]].map(([x, y]) => toLonLat(x, y)), lo = ll.map(q => east(q[0])), la = ll.map(q => q[1]);
+    const sea = await seaReader(Math.min(...lo) - SEA_PAD, Math.min(...la) - SEA_PAD, Math.max(...lo) + SEA_PAD, Math.max(...la) + SEA_PAD);
+    // The edge: LiDAR seabed beside a cell with none; there the offset is LiDAR minus grid
+    const off = new Float32Array(N).fill(NaN), dist = new Float32Array(N).fill(Infinity), D2 = Math.SQRT2;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = j * n + i, v = Lg[k]; if (!(v < 0)) continue;
+      if (!((i > 0 && !(Lg[k - 1] === Lg[k - 1])) || (i < n - 1 && !(Lg[k + 1] === Lg[k + 1])) || (j > 0 && !(Lg[k - n] === Lg[k - n])) || (j < n - 1 && !(Lg[k + n] === Lg[k + n])))) continue;
+      const q = toLonLat(x0 + (i + .5) * EC, y0 + (j + .5) * EC), g = sea.at(east(q[0]), q[1]);
+      if (g < 0) { off[k] = v - g; dist[k] = 0; }
+    }
+    // Out from the edge: each cell takes its nearest edge cell's offset (two chamfer passes)
+    const step = (k, m, c) => { if (dist[m] + c < dist[k]) { dist[k] = dist[m] + c; off[k] = off[m]; } };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (i > 0) step(k, k - 1, 1); if (j > 0) { step(k, k - n, 1); if (i > 0) step(k, k - n - 1, D2); if (i < n - 1) step(k, k - n + 1, D2); } }
+    for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const k = j * n + i; if (i < n - 1) step(k, k + 1, 1); if (j < n - 1) { step(k, k + n, 1); if (i < n - 1) step(k, k + n + 1, D2); if (i > 0) step(k, k + n - 1, D2); } }
+    // Smoothed across, so neighbouring edge cells with different offsets don't leave seams (about 80 m each way)
+    const R = 5, sm = new Float32Array(N).fill(NaN), tmp = new Float32Array(N).fill(NaN);
+    for (const [a, b, len, stride, dst, src] of [[n, n, n, 1, tmp, off], [n, n, n, n, sm, tmp]]) {
+      for (let line = 0; line < a; line++) {
+        const base = stride === 1 ? line * n : line;
+        for (let t = 0; t < len; t++) { let sum = 0, c = 0; for (let u = Math.max(0, t - R); u <= Math.min(len - 1, t + R); u++) { const v = src[base + u * stride]; if (v === v) { sum += v; c++; } } dst[base + t * stride] = c ? sum / c : NaN; }
+      }
+    }
+    return { x0, y0, n, off: sm, dist };
+  });
+  while (edgeBlocks.size > 80) edgeBlocks.delete(edgeBlocks.keys().next().value);
+  return p;
+}
+// adj(x, y, g): the grid's depth g at NZTM x, y, blended into the LiDAR near its edge; adj.w(x, y) is how much (0 to 1)
+async function seaEdge(x0, y0, x1, y1) {
+  const got = new Map(), jobs = [];
+  for (let by = Math.floor(y0 / EB); by <= Math.floor(y1 / EB); by++) for (let bx = Math.floor(x0 / EB); bx <= Math.floor(x1 / EB); bx++)
+    jobs.push(edgeBlock(bx, by).catch(() => null).then(b => { if (b) got.set(bx + ',' + by, b); }));
+  await Promise.all(jobs);
+  const look = (x, y) => {
+    const b = got.get(Math.floor(x / EB) + ',' + Math.floor(y / EB)); if (!b) return null;
+    const i = Math.floor((x - b.x0) / EC), j = Math.floor((y - b.y0) / EC); if (i < 0 || j < 0 || i >= b.n || j >= b.n) return null;
+    const k = j * b.n + i, d = b.dist[k] * EC, o = b.off[k];
+    if (!(d < BLEND_M) || !(o === o)) return null;
+    const t = d / BLEND_M; return { o, w: 1 - t * t * (3 - 2 * t) };
+  };
+  const adj = (x, y, g) => { if (!(g < 0)) return g; const e = look(x, y); return e ? Math.min(-.1, g + e.o * e.w) : g; };
+  adj.w = (x, y) => { const e = look(x, y); return e ? e.w : 0; };
+  adj.any = got.size > 0;
+  return adj;
+}
 // GEBCO's source types: 10 to 17 were measured, the rest worked out
 const seaHow = (t) => t === 11 ? 'sonar survey (multibeam)' : t === 10 ? 'single-beam echo sounder' : t >= 10 && t <= 17 ? 'measured' : t === 40 ? 'estimated from satellite gravity, not measured' : t === 44 || t === 42 || t === 43 ? 'from chart soundings' : 'estimated between measurements';
 /* One place's depth: the coastal LiDAR if it's there, else GEBCO. */
@@ -195,8 +254,8 @@ async function depthOf(ll) {
   const [x, y] = toNztm(ll.lng, ll.lat), r = await reader(0, x - 1, y - 1, x + 1, y + 1), h = r.at(x, y);
   if (h === h) return { h, x, y, src: 'linz', est: r.est(x, y) };
   if (await nearLidar(x, y)) return { h: NaN, x, y, src: '', why: 'gap' };
-  const lon = east(ll.lng), sea = await seaReader(lon - SEA_PAD, ll.lat - SEA_PAD, lon + SEA_PAD, ll.lat + SEA_PAD), g = sea.at(lon, ll.lat);
-  if (g < 0) return { h: g, x, y, src: 'gebco', type: sea.type(lon, ll.lat) };
+  const lon = east(ll.lng), [sea, adj] = await Promise.all([seaReader(lon - SEA_PAD, ll.lat - SEA_PAD, lon + SEA_PAD, ll.lat + SEA_PAD), seaEdge(x, y, x, y)]), g = sea.at(lon, ll.lat);
+  if (g < 0) return { h: adj(x, y, g), x, y, src: 'gebco', type: sea.type(lon, ll.lat), blend: adj.w(x, y) > .05 };
   return { h: NaN, x, y, src: '', why: g === g ? 'none' : 'outside' }; // GEBCO's land heights aren't bathymetry
 }
 
@@ -253,9 +312,10 @@ const DepthLayer = L.GridLayer.extend({
     const k = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Math.log2(mpp) + .4))), pad = 2 ** k;
     const a = map.unproject([co.x * N, co.y * N], co.z), b = map.unproject([co.x * N + N, co.y * N + N], co.z), coarse = co.z < 8, p = SEA_PAD * (coarse ? 4 : 1);
     const lon0 = east(a.lng), perPx = (b.lng - a.lng) / N;
-    const [r, sea] = await Promise.all([
+    const [r, sea, adj] = await Promise.all([
       co.z >= MIN_ZOOM ? reader(k, x0 - pad, y0 - pad, x1 + pad, y1 + pad) : { any: false },
-      look.offshore ? seaReader(lon0 - p, b.lat - p, lon0 + perPx * N + p, a.lat + p, coarse) : { any: false }
+      look.offshore ? seaReader(lon0 - p, b.lat - p, lon0 + perPx * N + p, a.lat + p, coarse) : { any: false },
+      look.offshore && co.z >= 11 ? seaEdge(x0, y0, x1, y1) : null // the grid blended into the LiDAR's edge, close in
     ]);
     if (!r.any && !sea.any) return;
     const g = new Float32Array(M * M), off = new Uint8Array(M * M); // off: 1 where the depth is GEBCO's
@@ -268,6 +328,7 @@ const DepthLayer = L.GridLayer.extend({
       if (h !== h && sea.any) {
         const lat = (gl[q] * (1 - u) + gl[q + 1] * u) * (1 - v) + (gl[q + n] * (1 - u) + gl[q + n + 1] * u) * v;
         h = sea.at(lon0 + (x - .5) * perPx, lat); off[y * M + x] = 1;
+        if (adj && adj.any) h = adj(X, Y, h);
       }
       g[y * M + x] = h;
       if (h < 0) any = true;
@@ -461,8 +522,9 @@ async function readProfile(lls) {
         for (const p of run) { const q = toLonLat(p.x, p.y); p.lon = east(q[0]); p.lat = q[1]; p.h = r.at(p.x, p.y); if (p.h === p.h && r.est(p.x, p.y)) p.est = 1; }
         const gaps = run.filter(p => p.h !== p.h);
         if (!gaps.length) return;
-        const lo = gaps.map(p => p.lon), la = gaps.map(p => p.lat), sea = await seaReader(Math.min(...lo) - SEA_PAD, Math.min(...la) - SEA_PAD, Math.max(...lo) + SEA_PAD, Math.max(...la) + SEA_PAD);
-        for (const p of gaps) { p.h = sea.at(p.lon, p.lat); p.off = p.h === p.h; }
+        const lo = gaps.map(p => p.lon), la = gaps.map(p => p.lat), gx = gaps.map(p => p.x), gy = gaps.map(p => p.y);
+        const [sea, adj] = await Promise.all([seaReader(Math.min(...lo) - SEA_PAD, Math.min(...la) - SEA_PAD, Math.max(...lo) + SEA_PAD, Math.max(...la) + SEA_PAD), seaEdge(Math.min(...gx), Math.min(...gy), Math.max(...gx), Math.max(...gy))]);
+        for (const p of gaps) { p.h = adj(p.x, p.y, sea.at(p.lon, p.lat)); p.off = p.h === p.h; }
       }));
     }
     await Promise.all(jobs);

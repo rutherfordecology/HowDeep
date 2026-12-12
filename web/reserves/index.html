@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.8.9">
+<link rel="stylesheet" href="../../howdeep.css?v=0.9.0">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -135,12 +135,12 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.8.9"></script>
-<script src="../view3d.js?v=0.8.9"></script>
-<script src="../photos.js?v=0.8.9"></script>
-<script src="reserves.js?v=0.8.9"></script>
+<script src="../../depth-core.js?v=0.9.0"></script>
+<script src="../view3d.js?v=0.9.0"></script>
+<script src="../photos.js?v=0.9.0"></script>
+<script src="reserves.js?v=0.9.0"></script>
 <script type="module">
-const VERSION = '0.8.9';
+const VERSION = '0.9.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -228,7 +228,7 @@ async function readSpot(ll) {
       ? '<div class="big" style="margin-top:2px"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? 'deep, from roughly<br>mean sea level' : 'above roughly mean sea level') + '</span></div>'
       + (p.est ? '<p class="note">' + EST_NOTE + '</p>' : '')
       : '<p class="none">No bathymetric data here</p>' + (p.why === 'gap' ? '<p class="note">The LiDAR survey got no reading here. Murky water, kelp or breaking waves can stop the laser.</p>' : '')) +
-      '<p class="note">' + (sea ? 'Offshore grid, a depth every 400 m or so. ' : p.src ? 'LiDAR. ' : '') + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + (insideReserve(p.x, p.y) ? ' · in the reserve' : '') + '</p>';
+      '<p class="note">' + (sea ? 'Offshore grid, a depth every 400 m or so' + (p.blend ? ', eased to meet the LiDAR nearby' : '') + '. ' : p.src ? 'LiDAR. ' : '') + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + (insideReserve(p.x, p.y) ? ' · in the reserve' : '') + '</p>';
     $('spotX').onclick = () => { spot = null; spotMark.remove(); $('spot').innerHTML = ''; setHash(); };
   } catch (e) { if (spot === ll) $('spot').innerHTML = '<p class="note">Couldn’t read the depth (' + esc(e.message) + ').</p>'; }
 }
@@ -248,8 +248,8 @@ async function buildModel(bx0, by0, bx1, by1, level, inner) {
   const CELL = 2 ** level, X0 = Math.floor(bx0 / CELL) * CELL, Y0 = Math.floor(by0 / CELL) * CELL, X1 = bx1, Y1 = by1, LEVEL = level;
   const lls = RESERVE.map(p => east(p[0])), las = RESERVE.map(p => p[1]);
   {
-    const [coast, land, sea] = await Promise.all([reader(LEVEL, X0, Y0, X1, Y1), reader(Math.max(LEVEL, LAND_LEVEL), X0, Y0, X1, Y1, LAND_GRID).catch(() => ({ any: false })),
-      seaReader(Math.min(...lls) - .02, Math.min(...las) - .02, Math.max(...lls) + .02, Math.max(...las) + .02)]);
+    const [coast, land, sea, adj] = await Promise.all([reader(LEVEL, X0, Y0, X1, Y1), reader(Math.max(LEVEL, LAND_LEVEL), X0, Y0, X1, Y1, LAND_GRID).catch(() => ({ any: false })),
+      seaReader(Math.min(...lls) - .02, Math.min(...las) - .02, Math.max(...lls) + .02, Math.max(...las) + .02), seaEdge(X0, Y0, X1, Y1)]);
     const W = Math.ceil((X1 - X0) / CELL), H = Math.ceil((Y1 - Y0) / CELL), C = new Float32Array(W * H).fill(NaN);
     for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) C[r * W + c] = coast.any ? coast.at(X0 + (c + .5) * CELL, Y0 + (r + .5) * CELL) : NaN;
     // Where the laser got no reading: a patch joined to the open sea past the survey gets the offshore grid;
@@ -276,7 +276,7 @@ async function buildModel(bx0, by0, bx1, by1, level, inner) {
         // Land LiDAR only where it's ground, 1 m or more above the sea: over water it's a flat sheet at the surface, which would
         // stand up as a pillar in a seabed gap, or as a flat table with cliffs out past the seabed survey
         if (!(h === h)) { const l = land.any ? land.at(x, y) : NaN; if (l >= 1) { h = l; k = 1; } }
-        if (!(h === h) && inR && fill[r * W + c]) { const q = toLonLat(x, y), g = sea.at(east(q[0]), q[1]); if (g < 0) { h = g; k = 2; } }
+        if (!(h === h) && inR && fill[r * W + c]) { const q = toLonLat(x, y), g = adj(x, y, sea.at(east(q[0]), q[1])); if (g < 0) { h = g; k = 2; } }
         if (inR) {
           cells++;
           if (h < 0) { deepAll = Math.max(deepAll, -h); if (k === 0) { lidarWet++; sum += -h; deepL = Math.max(deepL, -h); for (let i = 0; i < BANDS.length; i++) if (-h >= BANDS[i][0] && -h < BANDS[i][1]) { bands[i]++; break; } } }

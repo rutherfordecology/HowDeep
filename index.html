@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=0.8.9">
+<link rel="stylesheet" href="howdeep.css?v=0.9.0">
 </head>
 <body>
 <div id="map"></div>
@@ -130,9 +130,9 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-core.js?v=0.8.9"></script>
+<script src="depth-core.js?v=0.9.0"></script>
 <script>
-const VERSION = '0.8.9';
+const VERSION = '0.9.0';
 $('ver').textContent = 'v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 /* ---------- the map ---------- */
 // Two fingers twist the map on a phone; right-drag (or Ctrl-drag, or Shift-wheel) turns it on a computer. The compass puts north back up.
@@ -204,7 +204,7 @@ async function readSpot(ll, name) {
       + (p.est ? '<p class="hint">' + EST_NOTE + '</p>' : '')
       : '<p class="none">No bathymetric data here</p>' + (p.why === 'gap' ? '<p class="hint">The LiDAR survey got no reading here. Murky water, kelp or breaking waves can stop the laser.</p>' : p.why === 'outside' ? '<p class="hint">This is outside the area HowDeep covers.</p>' : '')) +
       '<details class="pos"' + (wide() ? ' open' : '') + '><summary>Details</summary>' +
-      (sea ? '<p class="hint">Offshore grid, one depth every 400 m or so. ' + (p.h < 0 ? 'Here: ' + seaHow(p.type) + '. ' : '') + 'A reef or pin smaller than that won’t show.</p>' : '') +
+      (sea ? '<p class="hint">Offshore grid, one depth every 400 m or so' + (p.blend ? ', eased to meet the LiDAR nearby' : '') + '. ' + (p.h < 0 ? 'Here: ' + seaHow(p.type) + '. ' : '') + 'A reef or pin smaller than that won’t show.</p>' : '') +
       '<dl><dt>Plotter</dt><dd>' + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + '</dd><dt>Decimal</dt><dd>' + ll.lat.toFixed(6) + ', ' + lon.toFixed(6) + '</dd><dt>NZTM2000</dt><dd>' + Math.round(p.x) + ' E, ' + Math.round(p.y) + ' N</dd>' +
       (sv.length ? '<dt>Survey</dt><dd>LINZ LiDAR, ' + sv.map(q => esc(q.name) + ', ' + esc(q.when)).join('<br>') + '</dd>' : '') + '</dl></details>' +
       (saved ? '' : '<form class="btns" id="saveForm"><input id="saveName" placeholder="Name this point" aria-label="Name" maxlength="60"><button class="btn ghost" type="submit">Save point</button></form>');
