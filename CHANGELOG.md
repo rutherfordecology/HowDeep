@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 (2026-12-12)
+
+- Phones: a compact bottom panel. Draw a profile and Copy link on one row; Your points (type, paste or open a file) folded away at the bottom; a depth's position, survey and offshore note under Details.
+- Depths load once the map has been still for 0.8 s, not for every view passed through: zooming from all of New Zealand to street level at Waiheke took 0.5 MB instead of 2.6 MB. The loading label waits 0.4 s before showing.
+- A crosshair button on the map shows where you are and the depth there.
+- Zoomed out (below zoom 9), the coast LINZ has surveyed is drawn in pink, from LINZ's capture areas (`surveys.json`, made by `tools/bake-surveys.mjs`). The survey dots and the list of places are gone.
+- A spot inside a survey with no LiDAR reading (murky water, kelp or surf) says "No bathymetric data here" instead of taking a height from the 400 m offshore grid. The offshore grid's land heights are never given as a depth.
+- The map turns: two fingers on a phone, right-drag (or Ctrl-drag, or Shift-wheel) on a computer. The compass puts north back up.
+- On a computer the profile runs across the bottom of the screen.
+
 ## 0.1.0 (2026-12-12)
 
 First version.
