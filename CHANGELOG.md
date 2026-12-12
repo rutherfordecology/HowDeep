@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 (2026-12-12)
+
+- Te Tapuwae o Rongokako 3D: where the coastal LiDAR has no reading, the land LiDAR no longer fills in with its flat water-surface values (which stood up as pillars to the surface). Those patches are holes now; land under 1 m within 50 m of the seabed survey is left out.
+
 ## 0.4.9 (2026-12-12)
 
 - A little more room between the popup's × and the photo.

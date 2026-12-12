@@ -116,7 +116,7 @@
 <script src="../../depth-core.js"></script>
 <script src="../view3d.js"></script>
 <script>
-const VERSION = '0.4.9';
+const VERSION = '0.5.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -215,7 +215,8 @@ async function buildModel(bx0, by0, bx1, by1, level, inner) {
         const x = X0 + (c + .5) * CELL, inR = inRm[r * W + c] === 1;
         if (!inR && fromEdge(x, y) > LAND_STRIP) continue;
         let h = C[r * W + c], k = 0;
-        if (!(h === h)) { const l = land.any ? land.at(x, y) : NaN; if (l === l) { h = l; k = 1; } }
+        // Land LiDAR fills a coastal gap only where it's ground: over water it's a flat sheet at the surface, which would stand up as a pillar
+        if (!(h === h)) { const l = land.any ? land.at(x, y) : NaN; if (l === l && (l >= 1 || !nearL[r * W + c])) { h = l; k = 1; } }
         if (!(h === h) && inR && fill[r * W + c]) { const q = toLonLat(x, y), g = sea.at(east(q[0]), q[1]); if (g < 0) { h = g; k = 2; } }
         if (inR) {
           cells++;
