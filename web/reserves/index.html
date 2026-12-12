@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.8.6">
+<link rel="stylesheet" href="../../howdeep.css?v=0.8.7">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -49,7 +49,7 @@
 .spcard .body small { display: block; color: var(--grey); margin-top: 4px; }
 .spcard .links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .spcard .links a { font-size: 13px; text-decoration: none; padding: 5px 10px; }
-.spcard .x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(255,255,255,.9); cursor: pointer; font-size: 14px; line-height: 26px; padding: 0; }
+.spcard .x { z-index: 2; position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(255,255,255,.9); cursor: pointer; font-size: 14px; line-height: 26px; padding: 0; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; margin-top: 8px; }
 .sp { border: 1px solid var(--rule); background: var(--bg); color: var(--text); padding: 0; cursor: pointer; text-align: left; font: inherit; display: flex; flex-direction: column; }
 .sp.on { outline: 3px solid #ffd23f; outline-offset: -1px; }
@@ -135,11 +135,12 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.8.6"></script>
-<script src="../view3d.js?v=0.8.6"></script>
-<script src="reserves.js?v=0.8.6"></script>
+<script src="../../depth-core.js?v=0.8.7"></script>
+<script src="../view3d.js?v=0.8.7"></script>
+<script src="../photos.js?v=0.8.7"></script>
+<script src="reserves.js?v=0.8.7"></script>
 <script type="module">
-const VERSION = '0.8.6';
+const VERSION = '0.8.7';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -394,7 +395,8 @@ async function readGbif() {
     const [x, y] = toNztm(o.decimalLongitude, o.decimalLatitude);
     if (!near(x, y)) continue;
     let s = byName.get(o.species);
-    if (!s) { s = { id: 'g' + o.speciesKey, name: o.species, common: '', rank: 'species', ic: GBIF_IC(o), obs: [], photo: null, inReserve: 0, gbifOnly: true }; byName.set(o.species, s); extra.set(s.id, s); }
+    if (s && !s.gbifKey) s.gbifKey = o.speciesKey;
+    if (!s) { s = { id: 'g' + o.speciesKey, gbifKey: o.speciesKey, name: o.species, common: '', rank: 'species', ic: GBIF_IC(o), obs: [], photo: null, inReserve: 0, gbifOnly: true }; byName.set(o.species, s); extra.set(s.id, s); }
     s.obs.push({ id: o.key, gbif: true, ll: [o.decimalLatitude, east(o.decimalLongitude)], when: (o.eventDate || '').slice(0, 10) || (o.year ? String(o.year) : ''), who: o.datasetName || '', basis: o.basisOfRecord || '' });
     if (insideReserve(x, y)) s.inReserve++;
     n++;
@@ -438,6 +440,10 @@ async function readGbif() {
   };
   await Promise.all([two(), two()]);
   showChips(); showGallery();
+  // Still none: a licensed image on GBIF's records of it anywhere, else Wikimedia Commons
+  const none = species.filter(q => !q.photo);
+  await Promise.all([0, 1].map(async () => { for (let q; (q = none.shift());) { const p = await spFirst(q).catch(() => null); if (p) q.photo = { url: p.thumb, by: p.by, ref: true }; } }));
+  showChips(); showGallery();
 }
 function showChips() {
   const count = (g) => species.filter(s => groupOf(s.ic) === g).length;
@@ -459,20 +465,17 @@ function showCard() {
   const s = chosen && species.find(q => q.id === chosen), el = $('spcard');
   if (!s) { el.hidden = true; el.innerHTML = ''; return; }
   const taxon = s.inat || (/^\d+$/.test(s.id) ? s.id : null), nI = s.obs.filter(o => !o.gbif).length, nG = s.obs.length - nI;
-  const big = s.photo ? photoUrl(s.photo.url, 'large') : '';
   el.innerHTML = '<button type="button" class="x" aria-label="Close" title="Close">✕</button>' +
-    (s.photo ? '<img src="' + esc(photoUrl(s.photo.url, 'medium')) + '" alt="' + esc(s.common || s.name) + '" title="Click for the full photo">' : '') +
+    '<div class="spv"></div>' +
     '<div class="body"><b>' + esc(s.common || s.name) + '</b>' + (s.common ? ' <em>' + esc(s.name) + '</em>' : '') +
     '<br>' + [nI ? nI + ' iNaturalist sighting' + (nI > 1 ? 's' : '') : '', nG ? nG + ' other record' + (nG > 1 ? 's' : '') + ' (GBIF)' : ''].filter(Boolean).join(', ') +
     (s.inReserve ? '; ' + s.inReserve + ' in the reserve' : '; all just outside the reserve') + '. Its dots are on the map.' +
-    (s.photo ? '<small>Photo: ' + esc(s.photo.by) + (s.photo.ref ? ' (from its iNaturalist species page, not necessarily taken here)' : '') + '</small>' : '<small>No photo we can show.</small>') +
+
     '<div class="links">' + (taxon ? '<a class="btn" href="https://www.inaturalist.org/taxa/' + taxon + '" target="_blank" rel="noopener">Find out more</a>' : '<a class="btn ghost" href="https://www.inaturalist.org/search?q=' + encodeURIComponent(s.name) + '" target="_blank" rel="noopener">Find out more</a>') +
     '' + '</div></div>';
   el.hidden = false;
   el.querySelector('.x').onclick = () => { chosen = null; showGallery(); showMarks(); setHash(); };
-  const im = el.querySelector('img');
-  if (im) im.onclick = () => { const b = lb.querySelector('img'); b.src = im.src; b.src = big; b.alt = im.alt;
-    lb.querySelector('p').innerHTML = '<b>' + esc(s.common || s.name) + '</b> · ' + esc(s.photo.by) + (taxon ? ' · <a href="https://www.inaturalist.org/taxa/' + taxon + '" target="_blank" rel="noopener">On iNaturalist</a>' : ''); lb.showModal(); };
+  spViewer(el.querySelector('.spv'), s); // its photos, ‹ › to scroll through them
 }
 function popup(s, o) {
   if (o.gbif) {

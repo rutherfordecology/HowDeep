@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.7 (2026-12-12)
+
+- Species photos (web/photos.js): a kind's card shows all its photos to scroll through (‹ ›, swipe, or arrow keys full size): sightings here first, then iNaturalist's curated photos of the species, then licensed images on GBIF's records of it, then Wikimedia Commons; each with its credit and source. Kinds with no photo now also try GBIF's records and Commons. On the reserve pages and in drawn areas.
+
 ## 0.8.6 (2026-12-12)
 
 - Marine reserves: no "Nothing may be taken" in the introductions.

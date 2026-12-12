@@ -29,7 +29,7 @@
 .hsp-card .body b { font-size: 15px; } .hsp-card .body em { color: var(--grey); }
 .hsp-card .body small { display: block; color: var(--grey); margin-top: 4px; }
 .hsp-card .links { margin-top: 8px; } .hsp-card .links a { display: inline-block; font-size: 13px; text-decoration: none; padding: 5px 10px; }
-.hsp-card .x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(255,255,255,.9); cursor: pointer; font-size: 14px; padding: 0; }
+.hsp-card .x { z-index: 2; position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(255,255,255,.9); cursor: pointer; font-size: 14px; padding: 0; }
 .hsp-pop { width: 220px; font: 12.5px/1.4 var(--font); padding-top: 16px; }
 .hsp-pop img { width: 100%; display: block; margin-bottom: 5px; cursor: zoom-in; }
 .hsp-pop a { color: var(--base-2); }
@@ -98,15 +98,14 @@
       if (!s) { c.hidden = true; c.innerHTML = ''; return; }
       const taxon = s.inat || (/^\d+$/.test(s.id) ? s.id : null), nI = s.obs.filter(x => !x.gbif).length, nG = s.obs.length - nI;
       c.innerHTML = '<button type="button" class="x" aria-label="Close" title="Close">✕</button>' +
-        (s.photo ? '<img src="' + esc(photoUrl(s.photo.url, 'medium')) + '" alt="' + esc(s.common || s.name) + '" title="Click for the full photo">' : '') +
+        '<div class="spv"></div>' +
         '<div class="body"><b>' + esc(s.common || s.name) + '</b>' + (s.common ? ' <em>' + esc(s.name) + '</em>' : '') +
         '<br>' + [nI ? nI + ' iNaturalist sighting' + (nI > 1 ? 's' : '') : '', nG ? nG + ' other record' + (nG > 1 ? 's' : '') + ' (GBIF)' : ''].filter(Boolean).join(', ') + ' here. Its dots are on the map.' +
-        (s.photo ? '<small>Photo: ' + esc(s.photo.by) + (s.photo.ref ? ' (from its iNaturalist species page, not necessarily taken here)' : '') + '</small>' : '<small>No photo we can show.</small>') +
+
         '<div class="links"><a class="btn" href="' + (taxon ? 'https://www.inaturalist.org/taxa/' + taxon : 'https://www.inaturalist.org/search?q=' + encodeURIComponent(s.name)) + '" target="_blank" rel="noopener">Find out more</a></div></div>';
       c.hidden = false;
       c.querySelector('.x').onclick = () => { chosen = null; gallery(); marks(); };
-      const im = c.querySelector('img');
-      if (im) im.onclick = () => lightbox(im.src, photoUrl(s.photo.url, 'large'), s.common || s.name, s.photo.by, taxon ? 'https://www.inaturalist.org/taxa/' + taxon : '');
+      spViewer(c.querySelector('.spv'), s);
     }
     function popup(s, x) {
       const ph = x.gbif ? (s.photo && s.photo.ref ? s.photo : null) : x.ph, taxon = s.inat || (/^\d+$/.test(s.id) ? s.id : null);
@@ -177,7 +176,8 @@
           for (const x of j.results) {
             if (x.datasetKey === INAT_DATASET || !x.species || x.decimalLatitude == null || x.coordinateUncertaintyInMeters > 2000) continue;
             let s = byName.get(x.species);
-            if (!s) { s = { id: 'g' + x.speciesKey, name: x.species, common: '', ic: GBIF_IC(x), obs: [], photo: null, gbifOnly: true }; byName.set(x.species, s); extra.set(s.id, s); species.push(s); }
+            if (s && !s.gbifKey) s.gbifKey = x.speciesKey;
+            if (!s) { s = { id: 'g' + x.speciesKey, gbifKey: x.speciesKey, name: x.species, common: '', ic: GBIF_IC(x), obs: [], photo: null, gbifOnly: true }; byName.set(x.species, s); extra.set(s.id, s); species.push(s); }
             s.obs.push({ id: x.key, gbif: true, ll: [x.decimalLatitude, x.decimalLongitude], when: (x.eventDate || '').slice(0, 10) || (x.year ? String(x.year) : ''), who: x.datasetName || '' });
             nG++;
           }
@@ -218,6 +218,8 @@
         }
       };
       await Promise.all([two(), two()]);
+      const none = species.filter(s => !s.photo);
+      await Promise.all([0, 1].map(async () => { for (let s; alive && (s = none.shift());) { const p = window.spFirst && await spFirst(s).catch(() => null); if (p) s.photo = { url: p.thumb, by: p.by, ref: true }; } }));
       sort(); show();
     })();
 
