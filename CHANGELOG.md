@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.9 (2026-12-12)
+
+- Marine reserves 3D: land LiDAR is used only where it's 1 m or more above sea level. Over the sea it's a flat sheet at the surface, which out past the seabed survey stood up as a flat table with cliffs (Tonga Island).
+
 ## 0.8.8 (2026-12-12)
 
 - Marine reserves: full names ("Tonga Island Marine Reserve") in the 3D title and on the map's labels.

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.8.8">
+<link rel="stylesheet" href="../../howdeep.css?v=0.8.9">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -135,12 +135,12 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.8.8"></script>
-<script src="../view3d.js?v=0.8.8"></script>
-<script src="../photos.js?v=0.8.8"></script>
-<script src="reserves.js?v=0.8.8"></script>
+<script src="../../depth-core.js?v=0.8.9"></script>
+<script src="../view3d.js?v=0.8.9"></script>
+<script src="../photos.js?v=0.8.9"></script>
+<script src="reserves.js?v=0.8.9"></script>
 <script type="module">
-const VERSION = '0.8.8';
+const VERSION = '0.8.9';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -273,8 +273,9 @@ async function buildModel(bx0, by0, bx1, by1, level, inner) {
         const x = X0 + (c + .5) * CELL, inR = inRm[r * W + c] === 1;
         if (!inR && fromEdge(x, y) > LAND_STRIP) continue;
         let h = C[r * W + c], k = 0;
-        // Land LiDAR fills a coastal gap only where it's ground: over water it's a flat sheet at the surface, which would stand up as a pillar
-        if (!(h === h)) { const l = land.any ? land.at(x, y) : NaN; if (l === l && (l >= 1 || !nearL[r * W + c])) { h = l; k = 1; } }
+        // Land LiDAR only where it's ground, 1 m or more above the sea: over water it's a flat sheet at the surface, which would
+        // stand up as a pillar in a seabed gap, or as a flat table with cliffs out past the seabed survey
+        if (!(h === h)) { const l = land.any ? land.at(x, y) : NaN; if (l >= 1) { h = l; k = 1; } }
         if (!(h === h) && inR && fill[r * W + c]) { const q = toLonLat(x, y), g = sea.at(east(q[0]), q[1]); if (g < 0) { h = g; k = 2; } }
         if (inR) {
           cells++;
