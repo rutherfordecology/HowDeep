@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 (2026-12-13)
+
+- Depths come up coarse first, then sharpen: each map tile draws at once from the LiDAR at 4 times the cell size (a sixteenth of the download), then redraws at full detail.
+- "Reading depths…" is a dark-blue badge with a turning kina, so it's clear the map is still loading.
+
 ## 1.1.8 (2026-12-13)
 
 - The reserves layer's outlines are to about 30 m (were about 200 m), so they follow DOC's line when zoomed in instead of cutting across the coast.

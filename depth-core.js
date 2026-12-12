@@ -300,10 +300,12 @@ const DepthLayer = L.GridLayer.extend({
     const el = L.DomUtil.create('canvas', 'leaflet-tile');
     el.width = el.height = N;
     busy(1);
-    this.load(co, el).then(() => done(null, el), e => { console.warn(e); failed(); done(e, el); }).finally(() => busy(-1));
+    // The tile shows as soon as its coarse version is drawn; the busy sign stays until its full detail is in
+    let shown = false; const first = (e) => { if (shown) return; shown = true; done(e || null, el); };
+    this.load(co, el, first).then(() => first(), e => { console.warn(e); failed(); first(e); }).finally(() => busy(-1));
     return el;
   },
-  async load(co, el) {
+  async load(co, el, first) {
     // NZTM positions worked out every 16 pixels and interpolated between
     const STEP = 16, n = Math.ceil(M / STEP) + 1, gx = new Float64Array(n * n), gy = new Float64Array(n * n), gl = new Float64Array(n * n);
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -321,12 +323,22 @@ const DepthLayer = L.GridLayer.extend({
     const k = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Math.log2(mpp) + .4))), pad = 2 ** k;
     const a = map.unproject([co.x * N, co.y * N], co.z), b = map.unproject([co.x * N + N, co.y * N + N], co.z), coarse = co.z < 8, p = SEA_PAD * (coarse ? 4 : 1);
     const lon0 = east(a.lng), perPx = (b.lng - a.lng) / N;
-    const [r, sea, adj] = await Promise.all([
-      co.z >= MIN_ZOOM ? (clip ? reader(k, Math.max(x0, clip.box[0]) - pad, Math.max(y0, clip.box[1]) - pad, Math.min(x1, clip.box[2]) + pad, Math.min(y1, clip.box[3]) + pad) : reader(k, x0 - pad, y0 - pad, x1 + pad, y1 + pad)) : { any: false }, // only the part in the clip
+    // The LiDAR at level kk (only the part in the clip, if there is one)
+    const rd = (kk) => { const q = 2 ** kk; return co.z < MIN_ZOOM ? Promise.resolve({ any: false }) : clip ? reader(kk, Math.max(x0, clip.box[0]) - q, Math.max(y0, clip.box[1]) - q, Math.min(x1, clip.box[2]) + q, Math.min(y1, clip.box[3]) + q) : reader(kk, x0 - q, y0 - q, x1 + q, y1 + q); };
+    // Coarse first (4 times the cells' size, a sixteenth of the download), drawn at once; then the full detail over it
+    const kc = co.z >= MIN_ZOOM ? Math.min(MAX_LEVEL, k + 2) : k;
+    const [rc, sea, adj] = await Promise.all([rd(kc),
       look.offshore ? seaReader(lon0 - p, b.lat - p, lon0 + perPx * N + p, a.lat + p, coarse) : { any: false },
       look.offshore && co.z >= 11 ? seaEdge(x0, y0, x1, y1) : null // the grid blended into the LiDAR's edge, close in
     ]);
-    if (!r.any && !sea.any) return;
+    if (!rc.any && !sea.any) return;
+    this.draw(el, rc, sea, adj, { n, gx, gy, gl, inGrid, clip, lon0, perPx, mpp });
+    first();
+    if (kc === k || !rc.any || !el.parentNode) return; // no LiDAR here (nothing finer), or the tile's gone
+    const r = await rd(k);
+    if (el.parentNode) this.draw(el, r, sea, adj, { n, gx, gy, gl, inGrid, clip, lon0, perPx, mpp });
+  },
+  draw(el, r, sea, adj, { n, gx, gy, gl, inGrid, clip, lon0, perPx, mpp }) {
     const g = new Float32Array(M * M), off = new Uint8Array(M * M); // off: 1 where the depth is GEBCO's
     let any = false;
     for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) {
