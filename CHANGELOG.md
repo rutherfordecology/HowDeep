@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3 (2026-12-12)
+
+- Te Tapuwae o Rongokako: no HowDeep web button.
+
 ## 0.4.2 (2026-12-12)
 
 - Te Tapuwae o Rongokako: the snorkel area moves inshore, onto the reef and shallows off the Pouawa beach where most of the reserve's sea-life sightings are.

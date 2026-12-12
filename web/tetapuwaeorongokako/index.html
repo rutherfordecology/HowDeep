@@ -60,8 +60,7 @@
       <div class="tools">
         <button class="btn" type="button" id="b3d" disabled title="The whole reserve; or, zoomed in close, what's on the map, in more detail">View in 3D</button>
         <button class="btn" type="button" id="bSnork" title="Where children mostly snorkel, at the Pouawa end: 800 by 600 m, a point every metre">Snorkel area in 3D</button>
-        <button class="btn ghost" type="button" id="shareBtn" title="Copy a link to this view">Share</button>
-        <a class="btn ghost" href="../" title="HowDeep for computers: any area round the coast">HowDeep web</a>
+        <button class="btn ghost" type="button" id="shareBtn" title="Copy a link to this view" style="grid-column:1 / 3">Share</button>
       </div>
     </div>
     <div id="seabed"><div class="sub">The seabed</div><p class="note">Reading LINZ’s LiDAR for the reserve…</p></div>
@@ -113,7 +112,7 @@
 <script src="../../depth-core.js"></script>
 <script src="../view3d.js"></script>
 <script>
-const VERSION = '0.4.2';
+const VERSION = '0.4.3';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
