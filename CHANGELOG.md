@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.7 (2026-12-12)
+
+- Te Tapuwae o Rongokako 3D: move past what first loaded and more of the reserve and its shore loads round where you look, in tiles at the opening detail (80 kept at most). web/view3d.js takes optional extent and covered.
+
 ## 0.5.6 (2026-12-12)
 
 - Te Tapuwae o Rongokako 3D: a "Car park" flag at 38° 36.412′ S, 178° 11.474′ E. web/view3d.js takes optional marks: [{ lat, lon, label }].

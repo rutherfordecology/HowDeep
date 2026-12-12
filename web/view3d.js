@@ -6,6 +6,8 @@
      cell:  metres between neighbouring points (1 for the 1 m LiDAR)
      w, h:  the width and height of the area, metres, for the sea surface and the camera
      title, foot: text for the bar and the foot
+     extent (optional): [x0, y0, x1, y1] NZTM, how far you can go: with refine, panning loads more round where you look,
+            in tiles at the model's own cell; covered (optional, NZTM) is the part the model already holds
      marks (optional): [{ lat, lon, label }], little flags stood on the ground there
      refine (optional): async (x0, y0, x1, y1, cell) => d, the same kind of points for an NZTM box at a finer cell (a power of 2).
             With it the view opens coarse and, as you zoom in, loads a finer patch round where you're looking, down to 1 m.
@@ -112,6 +114,51 @@
     for (const f of v.flags) { v.scene.remove(f); f.material.map.dispose(); f.material.dispose(); }
     v.flags = null;
   }
+  // Tiles beyond what first loaded, at the model's own detail, loaded one at a time round where you look
+  const TILE_CELLS = 256, TILES_MAX = 80;
+  function dropTiles() {
+    const v = view; if (!v || !v.tiles) return;
+    for (const t of v.tiles.values()) if (t.sheet) for (const o of [t.pts, t.sheet]) { v.group.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    v.tiles = new Map(); v.tileQ = [];
+  }
+  function wantTiles(tx, ty, r) { // tx, ty, r in the view's frame
+    const v = view, m = model, b = v.base;
+    if (!m.refine || !m.extent) return;
+    const T = b.cell * TILE_CELLS, ox = m.d.ox, oy = m.d.oy, e = m.extent, cov = m.covered || [b.x0 + ox, b.y0 + oy, b.x1 + ox, b.y1 + oy];
+    const X0 = Math.max(e[0], tx + ox - r - T / 2), X1 = Math.min(e[2], tx + ox + r + T / 2), Y0 = Math.max(e[1], ty + oy - r - T / 2), Y1 = Math.min(e[3], ty + oy + r + T / 2);
+    const want = [];
+    for (let cy = Math.floor(Y0 / T); cy * T < Y1; cy++) for (let cx = Math.floor(X0 / T); cx * T < X1; cx++) {
+      const key = cx + ',' + cy, x0 = cx * T, y0 = cy * T;
+      if (v.tiles.has(key) || (x0 >= cov[0] && x0 + T <= cov[2] && y0 >= cov[1] && y0 + T <= cov[3])) continue;
+      want.push({ key, box: [x0 - b.cell, y0 - b.cell, x0 + T + b.cell, y0 + T + b.cell], far: Math.hypot(x0 + T / 2 - tx - ox, y0 + T / 2 - ty - oy) });
+    }
+    v.tileQ = want.sort((a, c) => a.far - c.far);
+    if (!v.tileBusy) loadTiles();
+  }
+  async function loadTiles() {
+    const v = view, m = model; v.tileBusy = true;
+    try {
+      while (v.tileQ.length && m === model) {
+        const t = v.tileQ.shift(); if (v.tiles.has(t.key)) continue;
+        v.tiles.set(t.key, {});
+        $('v3dLod').textContent = 'Loading more of the area…'; $('v3dLod').hidden = false;
+        let d; try { d = await m.refine(t.box[0], t.box[1], t.box[2], t.box[3], v.base.cell); } catch (e) { console.warn(e); v.tiles.delete(t.key); break; }
+        if (m !== model || !view.base) return;
+        if (!d || !d.n) continue;
+        const b = v.base, dx = d.ox - m.d.ox, dy = d.oy - m.d.oy, sh = shapes(d, b.cell, b.mid, b.deep, dx, dy);
+        const tl = { pts: sh.pts, sheet: sh.sheet, d, dx, dy }; v.tiles.set(t.key, tl);
+        v.group.add(sh.pts); v.group.add(sh.sheet); if (v.skip) skipIn(tl, v.skip); show();
+        if (v.tiles.size > TILES_MAX) { // let the furthest go
+          let worst = null, wf = -1; const tx = v.controls.target.x + m.d.ox, ty = -v.controls.target.z + m.d.oy;
+          for (const [k, o] of v.tiles) if (o.d) { const f = Math.hypot(o.d.ox - tx, o.d.oy - ty); if (f > wf) { wf = f; worst = k; } }
+          const o = v.tiles.get(worst); for (const q of [o.pts, o.sheet]) { v.group.remove(q); q.geometry.dispose(); q.material.dispose(); } v.tiles.delete(worst);
+        }
+      }
+    } finally { v.tileBusy = false; if (view && !view.patchBusy) $('v3dLod').hidden = !view.patch; if (view && view.patch) $('v3dLod').textContent = view.patch.cell + ' m detail here'; }
+  }
+  function skipIn(t, skip) { // a tile's squares under the patch left out (skip in the view's frame)
+    t.sheet.geometry.setIndex(new THREE.BufferAttribute(sheetIndex(t.d, view.base.cell, skip && [skip[0] - t.dx, skip[1] - t.dy, skip[2] - t.dx, skip[3] - t.dy]).idx, 1));
+  }
   function dropPatch() {
     const v = view; if (!v || !v.patch) return;
     for (const o of [v.patch.pts, v.patch.sheet]) { v.group.remove(o); o.geometry.dispose(); o.material.dispose(); }
@@ -120,10 +167,11 @@
   function setBaseSkip(skip) { // leave out the coarse squares under the patch, so the two don't flicker through each other
     const v = view, ix = sheetIndex(model.d, model.cell || 1, skip).idx;
     v.sheet.geometry.setIndex(new THREE.BufferAttribute(ix, 1));
+    v.skip = skip; if (v.tiles) for (const t of v.tiles.values()) if (t.sheet) skipIn(t, skip);
   }
   function build() {
     const d = model.d, v = view, cell = model.cell || 1;
-    lodRun++; dropPatch(); $('v3dLod').hidden = true;
+    lodRun++; dropPatch(); dropTiles(); v.skip = null; $('v3dLod').hidden = true;
     for (const k of ['pts', 'sheet', 'sea']) if (v[k]) { v.group.remove(v[k]); v[k].geometry.dispose(); v[k].material.dispose(); v[k] = null; }
     let lo = Infinity, hi = -Infinity; for (let k = 0; k < d.n; k++) { if (d.H[k] < lo) lo = d.H[k]; if (d.H[k] > hi) hi = d.H[k]; }
     const mid = (lo + hi) / 2; // heights about the middle, so Height × stretches up and down from there and the view stays put
@@ -145,11 +193,12 @@
     }
     show();
     if (lo < 0) { // the sea surface, faint, at mean sea level
-      v.sea = new THREE.Mesh(new THREE.PlaneGeometry(model.w, model.h), new THREE.MeshBasicMaterial({ color: 0x5fb0cf, transparent: true, opacity: .12, side: THREE.DoubleSide, depthWrite: false }));
-      v.sea.rotation.x = -Math.PI / 2; v.sea.position.set(0, -mid, 0); v.group.add(v.sea);
+      const e = model.extent, sw = e ? e[2] - e[0] : model.w, shh = e ? e[3] - e[1] : model.h;
+      v.sea = new THREE.Mesh(new THREE.PlaneGeometry(sw, shh), new THREE.MeshBasicMaterial({ color: 0x5fb0cf, transparent: true, opacity: .12, side: THREE.DoubleSide, depthWrite: false }));
+      v.sea.rotation.x = -Math.PI / 2; v.sea.position.set(e ? (e[0] + e[2]) / 2 - d.ox : 0, -mid, e ? -((e[1] + e[3]) / 2 - d.oy) : 0); v.group.add(v.sea);
     }
     const span = Math.max(model.w, model.h, 10);
-    v.camera.near = span / 1000; v.camera.far = span * 20; v.camera.updateProjectionMatrix();
+    v.camera.near = span / 1000; v.camera.far = Math.max(span, model.extent ? Math.max(model.extent[2] - model.extent[0], model.extent[3] - model.extent[1]) : 0) * 20; v.camera.updateProjectionMatrix();
     v.camera.position.set(0, span * .55, span * .85);
     v.controls.target.set(0, 0, 0); v.controls.update();
     const offshore = d.K && d.K.some(q => q === 2);
@@ -166,6 +215,7 @@
     if (!view) return;
     if (view.pts) view.pts.visible = v3.draw === 'points';
     if (view.sheet) view.sheet.visible = v3.draw === 'sheet';
+    if (view.tiles) for (const t of view.tiles.values()) if (t.sheet) { t.pts.visible = v3.draw === 'points'; t.sheet.visible = v3.draw === 'sheet'; }
     if (view.patch) { view.patch.pts.visible = v3.draw === 'points'; view.patch.sheet.visible = v3.draw === 'sheet'; }
   }
   /* Sharper where you look: once the view has been still for half a second, the detail wanted is about a point for every
@@ -181,16 +231,19 @@
     let cell = Math.max(1, 2 ** Math.floor(Math.log2(mpp * 2)));
     while (2 * r / cell > PATCH_MAX) cell *= 2;
     const b = v.base, tx = v.controls.target.x, ty = -v.controls.target.z;
+    wantTiles(tx, ty, r);
     if (cell >= b.cell) { if (v.patch) { lodRun++; dropPatch(); setBaseSkip(null); } $('v3dLod').hidden = true; return; }
-    const box = [Math.max(b.x0, tx - r), Math.max(b.y0, ty - r), Math.min(b.x1, tx + r), Math.min(b.y1, ty + r)];
+    const e = m.extent ? [m.extent[0] - m.d.ox, m.extent[1] - m.d.oy, m.extent[2] - m.d.ox, m.extent[3] - m.d.oy] : [b.x0, b.y0, b.x1, b.y1];
+    const box = [Math.max(e[0], tx - r), Math.max(e[1], ty - r), Math.min(e[2], tx + r), Math.min(e[3], ty + r)];
     if (box[2] <= box[0] || box[3] <= box[1]) return;
     const p = v.patch; // already sharp enough round here?
     if (p && p.cell === cell && tx - r / 2 >= p.box[0] && tx + r / 2 <= p.box[2] && ty - r / 2 >= p.box[1] && ty + r / 2 <= p.box[3]) return;
     const my = ++lodRun;
-    $('v3dLod').textContent = 'Loading ' + cell + ' m detail…'; $('v3dLod').hidden = false;
+    $('v3dLod').textContent = 'Loading ' + cell + ' m detail…'; $('v3dLod').hidden = false; v.patchBusy = true;
     let d;
-    try { d = await m.refine(box[0] + m.d.ox, box[1] + m.d.oy, box[2] + m.d.ox, box[3] + m.d.oy, cell); } catch (e) { console.warn(e); if (my === lodRun) $('v3dLod').hidden = true; return; }
+    try { d = await m.refine(box[0] + m.d.ox, box[1] + m.d.oy, box[2] + m.d.ox, box[3] + m.d.oy, cell); } catch (er) { console.warn(er); if (my === lodRun) { $('v3dLod').hidden = true; v.patchBusy = false; } return; }
     if (my !== lodRun || m !== model || !view.base) return;
+    v.patchBusy = false;
     $('v3dLod').hidden = true;
     dropPatch();
     if (!d || !d.n) { setBaseSkip(null); return; }
@@ -212,6 +265,7 @@
     rc.params.Points.threshold = Math.max(0.3 * (model.cell || 1), 4 * mpp);
     const sheet = v3.draw === 'sheet', objs = sheet ? [v.sheet] : [v.pts];
     if (v.patch) objs.unshift(sheet ? v.patch.sheet : v.patch.pts);
+    if (v.tiles) for (const t of v.tiles.values()) if (t.sheet) objs.push(sheet ? t.sheet : t.pts);
     const hit = rc.intersectObjects(objs, false)[0];
     if (!hit) { box.hidden = true; return; }
     let k = hit.index; const obj = hit.object, dd = obj.userData.d || d;
@@ -251,7 +305,7 @@
       const camera = new THREE.PerspectiveCamera(40, 1, 1, 1e5), controls = new THREE.OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.addEventListener('change', () => lodSoon());
-      view = { renderer, scene, group, camera, controls, pts: null, sheet: null, sea: null, patch: null, base: null, d: null, raf: 0 };
+      view = { renderer, scene, group, camera, controls, pts: null, sheet: null, sea: null, patch: null, base: null, tiles: new Map(), tileQ: [], skip: null, d: null, raf: 0 };
       new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }).observe(box);
       box.insertBefore(renderer.domElement, $('v3dMsg'));
       let down = null;
@@ -267,7 +321,7 @@
   }
   function close3d() { if (!$('v3d')) return; $('v3dInfo').hidden = true; clearTimeout(lodWait); $('v3d').hidden = true; viewRun++; if (view) cancelAnimationFrame(view.raf); }
   function drop3d() { // new data: the old shapes leave the graphics memory
-    close3d(); model = null; built = false; lodRun++; dropPatch(); dropFlags();
+    close3d(); model = null; built = false; lodRun++; dropPatch(); dropFlags(); dropTiles();
     if (view) for (const k of ['pts', 'sheet', 'sea']) if (view[k]) { view.group.remove(view[k]); view[k].geometry.dispose(); view[k].material.dispose(); view[k] = null; }
     if (view) view.d = null;
   }
