@@ -48,7 +48,6 @@ button, select, input { font-family: var(--font); }
 .ramp { height: 10px; }
 .ticks { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--grey); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .legend { margin-top: 10px; }
-#place { width: 100%; min-height: 38px; padding: 0 8px; font-size: 14px; background: var(--bg); color: var(--text); border: 1px solid var(--rule); border-radius: 0; }
 #coText { width: 100%; resize: vertical; min-height: 46px; padding: 7px 8px; font: 14px/1.35 var(--font); background: var(--bg); color: var(--text); border: 1px solid var(--rule); border-radius: 0; display: block; }
 #coForm .btns { margin-top: 6px; } #coForm { margin-bottom: 8px; }
 #gridSel { background: var(--bg); color: var(--text); border: 1px solid var(--rule); border-radius: 0; padding: 0 4px; font-size: 13px; }
@@ -110,7 +109,8 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .apps a { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--rule); color: var(--text); text-decoration: none; }
 .apps b { display: block; font-weight: 600; font-size: 14px; } .apps small { display: block; color: var(--grey); font-size: 12.5px; line-height: 1.3; }
 .re-bmc { margin: 12px auto 4px; display: flex; justify-content: center; }
-.row3 #place { flex: 1.3; min-width: 0; width: auto; min-height: 38px; }
+.loc a { display: flex !important; align-items: center; justify-content: center; color: #111; cursor: pointer; }
+.loc a.finding { color: #1a73e8; }
 .row3 .btn { white-space: nowrap; }
 .fold { flex-shrink: 0; margin-bottom: 8px; }
 .fold > summary, .pos > summary { cursor: pointer; list-style: none; font-weight: 600; padding: 4px 0; }
@@ -126,13 +126,12 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   .leaflet-top.leaflet-left { left: 0; }
   .layers { width: auto; } .layers[open] { width: 240px; }
   .leaflet-bottom .leaflet-control-zoom { display: none; } .leaflet-bottom { bottom: var(--panel-h, 0px); }
-  .cursor { display: none; } .busy { bottom: auto; top: calc(var(--safe-t) + 68px); }
+  .cursor { display: none; } .busy { bottom: auto; top: calc(var(--safe-t) + 68px); font-size: 12px; padding: 3px 9px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
   #chart { height: 130px; }
   .panel { padding: 8px 10px calc(var(--safe-b) + 4px); }
   .row3 { order: -1; margin-top: 0; }
   .btns { gap: 6px; }
   .btn { font-size: 13.5px; padding: 0 8px; }
-  .row3 #place { font-size: 13.5px; }
   .fold { border-top: 1px solid var(--rule); margin: 8px 0 0; padding-top: 6px; }
   .fold > summary { font-size: 14px; }
   .hint { margin-top: 6px; font-size: 13.5px; }
@@ -165,7 +164,6 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   </form>
   </details>
   <div class="btns row3">
-    <select id="place" aria-label="Go to a surveyed place"><option value="">Go to a place…</option></select>
     <button class="btn" type="button" id="profBtn">Draw a profile</button>
     <button class="btn ghost" type="button" id="shareBtn">Copy link</button>
   </div>
@@ -425,8 +423,19 @@ for (let i = 0; i <= 256; i++) {
 
 const N = 256, M = N + 2; // each map tile's grid has a one-pixel margin, for slopes and contours
 let loading = 0;
-const busy = (n) => { loading += n; $('busy').hidden = loading <= 0; };
+let busyT;
+const busy = (n) => { // the label waits 400 ms, so quick loads don't flash it
+  loading += n;
+  clearTimeout(busyT);
+  if (loading <= 0) $('busy').hidden = true;
+  else if ($('busy').hidden) busyT = setTimeout(() => { $('busy').hidden = loading <= 0; }, 400);
+};
 const DepthLayer = L.GridLayer.extend({
+  _update(center) { // load only once the map has been still for 0.8 s, so zooming and panning past places doesn't download them
+    if (!this._started) { this._started = true; return L.GridLayer.prototype._update.call(this, center); }
+    clearTimeout(this._still);
+    this._still = setTimeout(() => { if (this._map) L.GridLayer.prototype._update.call(this); }, 800);
+  },
   createTile(co, done) {
     const el = L.DomUtil.create('canvas', 'leaflet-tile');
     el.width = el.height = N;
@@ -504,7 +513,7 @@ const DepthLayer = L.GridLayer.extend({
     return { h: t.el._g[q], off: t.el._off[q] };
   }
 });
-const depths = new DepthLayer({ pane: 'depths', minZoom: 4, maxZoom: 20, updateWhenZooming: false, keepBuffer: 1, attribution: 'Depths: <a href="https://registry.opendata.aws/nz-coastal/">Toitū Te Whenua LINZ</a>, CC BY 4.0; offshore <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa">GEBCO 2026</a>' }).addTo(map);
+const depths = new DepthLayer({ pane: 'depths', minZoom: 4, maxZoom: 20, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1, attribution: 'Depths: <a href="https://registry.opendata.aws/nz-coastal/">Toitū Te Whenua LINZ</a>, CC BY 4.0; offshore <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa">GEBCO 2026</a>' }).addTo(map);
 /* Auto colours: the darkest blue goes to about the deepest water on screen. */
 function autoScale() {
   if (SCALES[look.scale]) return;
@@ -574,26 +583,42 @@ async function loadPlaces() {
   if (list.length === hrefs.length) store.set('places', JSON.stringify({ at: Date.now(), list }));
   return list;
 }
-function goTo(p) {
-  const wide = innerWidth > 760, bounds = L.latLngBounds([p.b[1], p.b[0]], [p.b[3], p.b[2]]);
-  map.fitBounds(bounds, { animate: false, ...(wide ? { paddingTopLeft: [440, 20], paddingBottomRight: [innerWidth > 1200 ? 270 : 20, 20] } : { paddingTopLeft: [0, 60], paddingBottomRight: [0, $('panel').offsetHeight] }) });
-  if (map.getZoom() < MIN_ZOOM) { map.setView(bounds.getCenter(), MIN_ZOOM, { animate: false }); if (wide) map.panBy([-200, 0], { animate: false }); }
-}
-const places = L.layerGroup();
-const placesReady = loadPlaces().then(list => {
-  const NAMES = { 'bay-of-plenty': 'Bay of Plenty', 'manawatu-whanganui': 'Manawatū-Whanganui', 'west-coast': 'West Coast' };
-  const groups = {};
-  list.forEach(p => (groups[NAMES[p.region] || p.region[0].toUpperCase() + p.region.slice(1)] ||= []).push(p));
-  $('place').insertAdjacentHTML('beforeend', Object.keys(groups).sort().map(r => '<optgroup label="' + esc(r) + '">' +
-    groups[r].sort((a, b) => a.name.localeCompare(b.name)).map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>').join('') + '</optgroup>').join(''));
-  $('place').onchange = (e) => { const p = list.find(q => q.id === e.target.value); if (p) goTo(p); };
-  list.forEach(p => L.circleMarker([(p.b[1] + p.b[3]) / 2, (p.b[0] + p.b[2]) / 2], { radius: 7, color: '#fff', weight: 2, fillColor: '#2b87b0', fillOpacity: 1, bubblingMouseEvents: false })
-    .bindTooltip(esc(p.name), { className: 'place-label', direction: 'right', offset: [8, 0] }).on('click', () => goTo(p)).addTo(places));
-  return list;
+let placesP = null;
+const placesReady = () => placesP ||= loadPlaces().catch(e => { placesP = null; throw e; });
+/* ---------- where am I ---------- */
+let youMark = null, youRing = null;
+const LocControl = L.Control.extend({
+  options: { position: 'topleft' },
+  onAdd() {
+    const d = L.DomUtil.create('div', 'leaflet-bar loc');
+    d.innerHTML = '<a href="#" role="button" id="locBtn" title="Show where I am" aria-label="Show where I am"><span data-icon="crosshair" data-icon-size="18"></span></a>';
+    L.DomEvent.disableClickPropagation(d);
+    if (window.hydrateIcons) hydrateIcons(d);
+    return d;
+  }
 });
-placesReady.catch(() => { $('place').options[0].textContent = 'LINZ’s survey list didn’t load'; });
-const showPlaces = () => map.getZoom() < MIN_ZOOM ? places.addTo(map) : map.removeLayer(places);
-map.on('zoomend', showPlaces); showPlaces();
+new LocControl().addTo(map);
+const finding = (on) => $('locBtn').classList.toggle('finding', on);
+$('locBtn').onclick = (e) => {
+  e.preventDefault();
+  if ($('locBtn').classList.contains('finding')) return;
+  if (!navigator.geolocation) { $('spot').innerHTML = '<p class="hint">This browser can’t give your position.</p>'; return; }
+  finding(true);
+  navigator.geolocation.getCurrentPosition(pos => {
+    finding(false);
+    const ll = L.latLng(pos.coords.latitude, pos.coords.longitude), acc = pos.coords.accuracy;
+    if (!youMark) {
+      youRing = L.circle(ll, { radius: acc, color: '#2b87b0', weight: 1, fillOpacity: .12, interactive: false }).addTo(map);
+      youMark = L.circleMarker(ll, { radius: 7, color: '#fff', weight: 2, fillColor: '#1a73e8', fillOpacity: 1, interactive: false }).addTo(map);
+    } else { youMark.setLatLng(ll); youRing.setLatLng(ll).setRadius(acc); }
+    map.setView(ll, Math.max(map.getZoom(), 14), { animate: false });
+    if (innerWidth <= 760) map.panBy([0, $('panel').offsetHeight / 2], { animate: false });
+    readSpot(ll, 'You are here' + (acc > 50 ? ' (to within ' + Math.round(acc) + ' m)' : ''));
+  }, err => {
+    finding(false);
+    $('spot').innerHTML = '<p class="hint">' + (err.code === 1 ? 'Location is turned off for this site. Allow it in your browser’s settings, then try again.' : 'Couldn’t find your position. Try again outside or with location on.') + '</p>';
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+};
 
 /* ---------- depth at a spot ---------- */
 let spot = null, spotMark = null, drawing = false, drawEndedAt = 0, profile = null;
@@ -602,7 +627,7 @@ const dep = (h) => h < 0 ? (-h).toFixed(1) + ' m' : h.toFixed(1) + ' m above';
 async function surveyAt(x, y) { // the sheet's record lists the survey behind each of its 1:10k tiles
   const row = rowAt(y), col = colAt(x), s = sheetName(row, col), two = (v) => String(v).padStart(2, '0');
   const code = s + '_10000_' + two(Math.floor((sheetTop(row) - y) / 7200) + 1) + two(Math.floor((x - sheetLeft(col)) / 4800) + 1);
-  const [j, list] = await Promise.all([keep(tiffs, s + '.json', () => getJson(GRID + s + '.json')), placesReady]);
+  const [j, list] = await Promise.all([keep(tiffs, s + '.json', () => getJson(GRID + s + '.json')), placesReady()]);
   const ids = j.links.filter(l => l.rel === 'derived_from' && l.href.includes(code)).map(l => l.href.replace(/^s3:\/\/nz-coastal\//, '').split('/dem_1m/')[0]);
   return list.filter(p => ids.includes(p.id));
 }
