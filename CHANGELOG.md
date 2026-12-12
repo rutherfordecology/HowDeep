@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.3 (2026-12-12)
+
+- Marine reserves map: LINZ's coastal LiDAR shown in pink; reserves it reaches are yellow, the rest white; a key says which is which, with counts.
+
 ## 0.8.2 (2026-12-12)
 
 - HowDeep web: "Explore our amazing marine reserves" bar across the top of the map; no Phone version button.

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.8.2">
+<link rel="stylesheet" href="../../howdeep.css?v=0.8.3">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -21,6 +21,10 @@
 .grip::after { content: ''; position: absolute; top: 50%; left: 3px; width: 4px; height: 36px; margin-top: -18px; border-left: 1px solid var(--grey); border-right: 1px solid var(--grey); opacity: .5; }
 .grip:hover::after { opacity: 1; }
 @media (max-width: 760px) { .grip { display: none; } }
+.mrkey { background: rgba(255,255,255,.93); padding: 8px 10px; font: 12.5px/1.6 var(--font); color: #222; box-shadow: 0 1px 6px rgba(0,0,0,.3); margin-left: calc(var(--pw, 430px) + 24px) !important; }
+@media (max-width: 760px) { .mrkey { margin-left: 10px !important; } }
+.mrkey i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #111; margin-right: 7px; vertical-align: -1px; }
+.mrkey i.sq { border-radius: 2px; border-width: 2px; }
 .pick { width: 100%; font: 500 13.5px var(--font); padding: 6px 8px; margin-bottom: 8px; border: 1px solid var(--rule); background: var(--bg); color: var(--text); }
 .place h1 { font-size: 20px; line-height: 1.2; margin: 2px 0 4px; }
 .place .facts { font-size: 13px; color: var(--grey); line-height: 1.45; }
@@ -130,11 +134,11 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.8.2"></script>
-<script src="../view3d.js?v=0.8.2"></script>
-<script src="reserves.js?v=0.8.2"></script>
+<script src="../../depth-core.js?v=0.8.3"></script>
+<script src="../view3d.js?v=0.8.3"></script>
+<script src="reserves.js?v=0.8.3"></script>
 <script type="module">
-const VERSION = '0.8.2';
+const VERSION = '0.8.3';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -151,10 +155,28 @@ if (!pickedOne) { // no reserve named: all of them on a map, to pick from
   const om = L.map('map', { zoomControl: false, minZoom: 3, maxZoom: 14 }); L.control.zoom({ position: 'bottomright' }).addTo(om);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Imagery © Esri and its data providers; boundaries DOC' }).addTo(om);
   const all = L.featureGroup().addTo(om), go = (r) => { location.href = '?r=' + r.slug; };
+  // LINZ's coastal LiDAR, in pink as on HowDeep's own map; a reserve any of whose boundary is in it is marked as having it
+  let survey = [];
+  try {
+    const j = await fetch(HD_ROOT + 'surveys.json').then(r => r.json());
+    survey = j.rings.map(ring => { const ll = []; for (let i = 0, x = 0, y = 0; i < ring.length; i += 2) { x += ring[i]; y += ring[i + 1]; ll.push([x / 1000, y / 1000]); } return ll; });
+    for (const ll of survey) L.polygon(ll.map(([x, y]) => [y, x]), { color: '#ff3d7f', weight: 2, fillOpacity: .45, interactive: false }).addTo(om);
+  } catch (e) {}
+  const inRing = (x, y, r) => { let o = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
+  const hasLidar = (r) => r.rings.flat().some(([x, y]) => survey.some(sr => inRing(mrEast(x), y, sr)));
+  let nL = 0;
   for (const r of LIST) {
-    L.polygon(r.rings.map(g => g.map(([x, y]) => [y, mrEast(x)])), { color: '#ffd23f', weight: 2, fillOpacity: .15 }).bindTooltip(r.short).on('click', () => go(r)).addTo(all);
-    L.circleMarker([r.lat, r.lon], { radius: 5, color: '#111', weight: 1.5, fillColor: '#ffd23f', fillOpacity: 1 }).bindTooltip(r.short).on('click', () => go(r)).addTo(all);
+    const lid = hasLidar(r); if (lid) nL++;
+    const tip = r.short + (lid ? ' · coastal LiDAR' : ' · no coastal LiDAR yet');
+    L.polygon(r.rings.map(g => g.map(([x, y]) => [y, mrEast(x)])), { color: lid ? '#ffd23f' : '#fff', weight: 2, fillOpacity: .15 }).bindTooltip(tip).on('click', () => go(r)).addTo(all);
+    L.circleMarker([r.lat, r.lon], { radius: lid ? 6 : 5, color: '#111', weight: 1.5, fillColor: lid ? '#ffd23f' : '#fff', fillOpacity: 1 }).bindTooltip(tip).on('click', () => go(r)).addTo(all);
   }
+  const key = L.control({ position: 'bottomleft' });
+  key.onAdd = () => { const d = L.DomUtil.create('div', 'mrkey'); d.innerHTML =
+    '<div><i style="background:#ffd23f"></i>Reserve with coastal LiDAR (' + nL + '): the seabed a metre at a time in 3D</div>' +
+    '<div><i style="background:#fff"></i>No coastal LiDAR yet (' + (LIST.length - nL) + '): only the coarse offshore grid</div>' +
+    '<div><i class="sq" style="background:rgba(255,61,127,.6);border-color:#ff3d7f"></i>LINZ coastal LiDAR</div>'; return d; };
+  key.addTo(om);
   om.fitBounds(L.latLngBounds([[-34, 166], [-47.5, 179]]), { paddingTopLeft: [wide() ? 450 : 0, 20] });
   $('aboutBtn').onclick = () => $('about').showModal(); $('aboutClose').onclick = () => $('about').close();
   await new Promise(() => {}); // the rest is for one reserve
