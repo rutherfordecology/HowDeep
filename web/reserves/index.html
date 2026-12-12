@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.8.3">
+<link rel="stylesheet" href="../../howdeep.css?v=0.8.4">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -86,6 +86,7 @@
       <p class="facts" id="rFacts">Reading DOC’s boundary…</p>
       <div class="tools">
         <button class="btn" type="button" id="b3d" title="Where most of the reserve's sea life has been recorded; zoomed in close, what's on the map">3D View</button>
+        <button class="btn ghost" type="button" id="another" hidden title="Zoom out to all of New Zealand's marine reserves, and click one">Choose another reserve</button>
       </div>
     </div>
     <div id="spot"></div>
@@ -134,11 +135,11 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.8.3"></script>
-<script src="../view3d.js?v=0.8.3"></script>
-<script src="reserves.js?v=0.8.3"></script>
+<script src="../../depth-core.js?v=0.8.4"></script>
+<script src="../view3d.js?v=0.8.4"></script>
+<script src="reserves.js?v=0.8.4"></script>
 <script type="module">
-const VERSION = '0.8.3';
+const VERSION = '0.8.4';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -146,38 +147,16 @@ document.documentElement.style.setProperty('--panel-h', '0px');
 const want = new URLSearchParams(location.search).get('r') || '';
 let LIST = [], R = null;
 try { LIST = await mrList(); } catch (e) { $('rFacts').textContent = 'Couldn’t get DOC’s list of marine reserves (' + e.message + '). Reload to retry.'; }
-mrPicker($('pick'), LIST, want);
 const pickedOne = LIST.find(r => r.slug === want);
+if (pickedOne) $('pick').remove(); else mrPicker($('pick'), LIST, want);
 if (!pickedOne) { // no reserve named: all of them on a map, to pick from
   document.title = 'Marine reserves · HowDeep'; $('rName').textContent = 'Marine reserves';
   $('rFacts').innerHTML = (want ? 'There’s no reserve called “' + esc(want) + '” in DOC’s list. ' : '') + LIST.length + ' marine reserves, from the Kermadecs to Campbell Island. Choose one above or on the map for its seabed in 3D and what’s been recorded there.';
   $('b3d').hidden = true; $('layers').hidden = true; for (const id of ['spN', 'chips', 'spNote', 'gallery']) { const el = $(id); if (el) el.closest('.sub') ? el.closest('.sub').hidden = true : el.hidden = true; }
   const om = L.map('map', { zoomControl: false, minZoom: 3, maxZoom: 14 }); L.control.zoom({ position: 'bottomright' }).addTo(om);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Imagery © Esri and its data providers; boundaries DOC' }).addTo(om);
-  const all = L.featureGroup().addTo(om), go = (r) => { location.href = '?r=' + r.slug; };
-  // LINZ's coastal LiDAR, in pink as on HowDeep's own map; a reserve any of whose boundary is in it is marked as having it
-  let survey = [];
-  try {
-    const j = await fetch(HD_ROOT + 'surveys.json').then(r => r.json());
-    survey = j.rings.map(ring => { const ll = []; for (let i = 0, x = 0, y = 0; i < ring.length; i += 2) { x += ring[i]; y += ring[i + 1]; ll.push([x / 1000, y / 1000]); } return ll; });
-    for (const ll of survey) L.polygon(ll.map(([x, y]) => [y, x]), { color: '#ff3d7f', weight: 2, fillOpacity: .45, interactive: false }).addTo(om);
-  } catch (e) {}
-  const inRing = (x, y, r) => { let o = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
-  const hasLidar = (r) => r.rings.flat().some(([x, y]) => survey.some(sr => inRing(mrEast(x), y, sr)));
-  let nL = 0;
-  for (const r of LIST) {
-    const lid = hasLidar(r); if (lid) nL++;
-    const tip = r.short + (lid ? ' · coastal LiDAR' : ' · no coastal LiDAR yet');
-    L.polygon(r.rings.map(g => g.map(([x, y]) => [y, mrEast(x)])), { color: lid ? '#ffd23f' : '#fff', weight: 2, fillOpacity: .15 }).bindTooltip(tip).on('click', () => go(r)).addTo(all);
-    L.circleMarker([r.lat, r.lon], { radius: lid ? 6 : 5, color: '#111', weight: 1.5, fillColor: lid ? '#ffd23f' : '#fff', fillOpacity: 1 }).bindTooltip(tip).on('click', () => go(r)).addTo(all);
-  }
-  const key = L.control({ position: 'bottomleft' });
-  key.onAdd = () => { const d = L.DomUtil.create('div', 'mrkey'); d.innerHTML =
-    '<div><i style="background:#ffd23f"></i>Reserve with coastal LiDAR (' + nL + '): the seabed a metre at a time in 3D</div>' +
-    '<div><i style="background:#fff"></i>No coastal LiDAR yet (' + (LIST.length - nL) + '): only the coarse offshore grid</div>' +
-    '<div><i class="sq" style="background:rgba(255,61,127,.6);border-color:#ff3d7f"></i>LINZ coastal LiDAR</div>'; return d; };
-  key.addTo(om);
-  om.fitBounds(L.latLngBounds([[-34, 166], [-47.5, 179]]), { paddingTopLeft: [wide() ? 450 : 0, 20] });
+  await mrDrawAll(om, LIST);
+  om.fitBounds(L.latLngBounds(MR_NZ), { paddingTopLeft: [wide() ? 450 : 0, 10], paddingBottomRight: [10, 10] });
   $('aboutBtn').onclick = () => $('about').showModal(); $('aboutClose').onclick = () => $('about').close();
   await new Promise(() => {}); // the rest is for one reserve
 }
@@ -224,6 +203,13 @@ depths.on('load', autoScale); map.on('moveend', autoScale);
 const reserveLine = L.polygon(RINGS.map(r => r.map(([x, y]) => [y, east(x)])), { pane: 'reserve', color: '#ffd23f', weight: 3, dashArray: '8 5', fill: false, interactive: false }).addTo(map);
 const fitReserve = () => map.fitBounds(reserveLine.getBounds(), { paddingTopLeft: [panelW() + 30, 30], paddingBottomRight: [270, 30], animate: false });
 layersBox();
+// The other reserves, to go to one: drawn on this map, with the key; "Choose another reserve" zooms out to them all
+mrDrawAll(map, LIST, { except: R.slug, pane: 'reserve', lidarLayer: false }).then(({ key }) => {
+  const k = key.getContainer(), keyShow = () => { k.style.display = map.getZoom() < 9 ? '' : 'none'; };
+  map.on('zoomend', keyShow); keyShow();
+});
+$('another').hidden = false;
+$('another').onclick = () => map.flyToBounds(L.latLngBounds(MR_NZ), { paddingTopLeft: [panelW() + 20, 10], paddingBottomRight: [10, 10], duration: 1.2 });
 
 /* ---------- a spot's depth ---------- */
 let spot = null, spotMark = null;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.4 (2026-12-12)
+
+- Marine reserves: a reserve's page has "Choose another reserve" instead of the drop-down: it zooms the map out to all the reserves (yellow with coastal LiDAR, white without, and the key), and you click one. The overview keeps the drop-down, and now starts out showing the Kermadecs to Campbell Island.
+
 ## 0.8.3 (2026-12-12)
 
 - Marine reserves map: LINZ's coastal LiDAR shown in pink; reserves it reaches are yellow, the rest white; a key says which is which, with counts.

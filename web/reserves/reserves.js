@@ -37,3 +37,31 @@ function mrPicker(sel, list, current, base) {
     '<optgroup label="' + g + '">' + list.filter(r => r.group === g).map(r => '<option value="' + r.slug + '"' + (r.slug === current ? ' selected' : '') + '>' + esc(r.short) + '</option>').join('') + '</optgroup>').join('');
   sel.onchange = () => { if (sel.value) location.href = (base || '') + '?r=' + sel.value; };
 }
+
+/* Every reserve on a map: yellow where LINZ's coastal LiDAR reaches it, white where it doesn't yet, with LiDAR itself in pink
+   and a key. opts: { except: slug not to draw, pane, keyAt: 'bottomleft' }. Returns { layer, lidar: Set of slugs, key }. */
+const mrInRing = (x, y, r) => { let o = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
+let mrSurveyP = null;
+const mrSurveys = () => mrSurveyP || (mrSurveyP = fetch(HD_ROOT + 'surveys.json').then(r => r.json()).then(j => j.rings.map(ring => {
+  const ll = []; for (let i = 0, x = 0, y = 0; i < ring.length; i += 2) { x += ring[i]; y += ring[i + 1]; ll.push([x / 1000, y / 1000]); } return ll; })).catch(() => []));
+async function mrDrawAll(map, list, opts = {}) {
+  const survey = await mrSurveys(), layer = L.featureGroup(), lidar = new Set();
+  if (opts.lidarLayer !== false) for (const ll of survey) L.polygon(ll.map(([x, y]) => [y, x]), { pane: opts.pane, color: '#ff3d7f', weight: 2, fillOpacity: .45, interactive: false }).addTo(layer);
+  for (const r of list) {
+    const lid = r.rings.flat().some(([x, y]) => survey.some(sr => mrInRing(mrEast(x), y, sr)));
+    if (lid) lidar.add(r.slug);
+    if (r.slug === opts.except) continue;
+    const tip = r.short + (lid ? ' · coastal LiDAR' : ' · no coastal LiDAR yet'), go = () => { location.href = '?r=' + r.slug; };
+    L.polygon(r.rings.map(g => g.map(([x, y]) => [y, mrEast(x)])), { pane: opts.pane, color: lid ? '#ffd23f' : '#fff', weight: 2, fillOpacity: .15 }).bindTooltip(tip).on('click', go).addTo(layer);
+    L.circleMarker([r.lat, r.lon], { pane: opts.pane, radius: lid ? 6 : 5, color: '#111', weight: 1.5, fillColor: lid ? '#ffd23f' : '#fff', fillOpacity: 1 }).bindTooltip(tip).on('click', go).addTo(layer);
+  }
+  layer.addTo(map);
+  const nL = list.filter(r => lidar.has(r.slug)).length, key = L.control({ position: opts.keyAt || 'bottomleft' });
+  key.onAdd = () => { const d = L.DomUtil.create('div', 'mrkey'); d.innerHTML =
+    '<div><i style="background:#ffd23f"></i>Reserve with coastal LiDAR (' + nL + '): the seabed a metre at a time in 3D</div>' +
+    '<div><i style="background:#fff"></i>No coastal LiDAR yet (' + (list.length - nL) + '): only the coarse offshore grid</div>' +
+    '<div><i class="sq" style="background:rgba(255,61,127,.6);border-color:#ff3d7f"></i>LINZ coastal LiDAR</div>'; return d; };
+  key.addTo(map);
+  return { layer, lidar, key };
+}
+const MR_NZ = [[-29, 165.5], [-53, 184]]; // the Kermadecs to Campbell Island
