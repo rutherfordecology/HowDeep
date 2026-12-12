@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.7 (2026-12-12)
+
+- Te Tapuwae o Rongokako: click a sighting's photo in its map popup to see it large, with the photographer's credit and a link to iNaturalist.
+
 ## 0.4.6 (2026-12-12)
 
 - Te Tapuwae o Rongokako: no Share button (the page's address shares the view), and one sentence fewer in the introduction.

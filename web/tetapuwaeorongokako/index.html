@@ -40,7 +40,13 @@
 .sp .nm b { display: block; font-weight: 600; } .sp .nm em { color: var(--grey); }
 .sp .noph { display: grid; place-items: center; height: 100%; font-size: 11px; color: var(--grey); padding: 6px; text-align: center; }
 .obs-pop { width: 220px; font: 12.5px/1.4 var(--font); }
-.obs-pop img { width: 100%; display: block; margin-bottom: 5px; }
+.obs-pop img { width: 100%; display: block; margin-bottom: 5px; cursor: zoom-in; }
+#lb { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 96vh; overflow: visible; }
+#lb::backdrop { background: rgba(0,0,0,.85); }
+#lb img { display: block; max-width: 96vw; max-height: calc(96vh - 52px); margin: 0 auto; cursor: zoom-out; background: #222; }
+#lb p { margin: 6px 0 0; color: #eee; font: 12.5px/1.4 var(--font); text-align: center; }
+#lb p a { color: #9fd3ff; }
+#lb button { position: fixed; top: 10px; right: 14px; background: none; border: 0; color: #fff; font-size: 30px; line-height: 1; cursor: pointer; }
 .obs-pop a { color: var(--base-2); }
 .leaflet-popup-content { margin: 10px 12px; }
 </style>
@@ -110,7 +116,7 @@
 <script src="../../depth-core.js"></script>
 <script src="../view3d.js"></script>
 <script>
-const VERSION = '0.4.6';
+const VERSION = '0.4.7';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -322,7 +328,7 @@ function showGallery() {
   $('gallery').onclick = (e) => { const b = e.target.closest('.sp'); if (!b) return; const id = +b.dataset.id; chosen = chosen === id ? null : id; showGallery(); showMarks(true); setHash(); };
 }
 function popup(s, o) {
-  return '<div class="obs-pop">' + (o.ph ? '<img src="' + esc(photoUrl(o.ph.url, 'small')) + '" alt="">' : '') + '<b>' + esc(s.common || s.name) + '</b>' + (s.common ? ' <em>' + esc(s.name) + '</em>' : '') +
+  return '<div class="obs-pop">' + (o.ph ? '<img src="' + esc(photoUrl(o.ph.url, 'small')) + '" alt="' + esc(s.common || s.name) + '" title="Click for a bigger photo" data-big="' + esc(photoUrl(o.ph.url, 'large')) + '" data-by="' + esc(o.ph.by) + '" data-obs="' + o.id + '">' : '') + '<b>' + esc(s.common || s.name) + '</b>' + (s.common ? ' <em>' + esc(s.name) + '</em>' : '') +
     '<br>' + esc(o.when) + (o.who ? ', ' + esc(o.who) : '') + (o.ph ? '<br><small>' + esc(o.ph.by) + '</small>' : '<br><small>Photo not licensed for reuse: see it on iNaturalist.</small>') +
     '<br><a href="https://www.inaturalist.org/observations/' + o.id + '" target="_blank" rel="noopener">On iNaturalist</a></div>';
 }
@@ -357,6 +363,17 @@ ready = true;
 if (q.d) { const [p1, p2] = decodeURIComponent(q.d).split(',').map(Number); if (p1 < -24 && p2 > 150) readSpot(L.latLng(p1, p2)); }
 map.on('moveend', setHash);
 let rotT; map.on('rotate', () => { clearTimeout(rotT); rotT = setTimeout(setHash, 300); });
+/* ---------- a sighting's photo, large ---------- */
+document.body.insertAdjacentHTML('beforeend', '<dialog id="lb"><button type="button" aria-label="Close">×</button><img alt=""><p></p></dialog>');
+const lb = $('lb');
+map.getContainer().addEventListener('click', (e) => {
+  const im = e.target.closest('.obs-pop img[data-big]'); if (!im) return;
+  const big = lb.querySelector('img'); big.src = im.src; big.src = im.dataset.big; big.alt = im.alt;
+  lb.querySelector('p').innerHTML = '<b>' + esc(im.alt) + '</b> · ' + esc(im.dataset.by) + ' · <a href="https://www.inaturalist.org/observations/' + im.dataset.obs + '" target="_blank" rel="noopener">On iNaturalist</a>';
+  lb.showModal();
+});
+lb.onclick = (e) => { if (e.target.tagName !== 'A') lb.close(); };
+
 $('aboutBtn').onclick = () => $('about').showModal();
 $('aboutClose').onclick = () => $('about').close();
 $('about').onclick = (e) => { if (e.target === $('about')) $('about').close(); };
