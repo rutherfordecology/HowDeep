@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.6 (2026-12-13)
+
+- HowDeep web: clicking "HowDeep web" at the top left goes back to the start (no reserve or area picked).
+
 ## 1.1.5 (2026-12-13)
 
 - The LiDAR depths are read from zoom 11 (was 9); further out the surveyed coast shows in pink.
