@@ -28,7 +28,7 @@ GEBCO's type identifier grid is packed in too, so each offshore reading says whe
 
 ## Te Tapuwae o Rongokako
 
-`web/tetapuwaeorongokako/index.html` is a page for Te Tapuwae o Rongokako Marine Reserve: DOC's boundary (from DOC Marine Reserves, built in), the seabed's numbers from LINZ's coastal LiDAR, a 3D view of the reserve and about 300 m of shore (a point every 4 m: coastal LiDAR, then LINZ's land LiDAR, then GEBCO past where the laser reached; a no-reading patch the LiDAR closes round stays a hole), and the iNaturalist sightings with photos in the reserve or within about 300 m of it, read live. The 3D view is `web/view3d.js`, shared with HowDeep web.
+`web/tetapuwaeorongokako/index.html` is a page for Te Tapuwae o Rongokako Marine Reserve: DOC's boundary (from DOC Marine Reserves, built in), the seabed's numbers from LINZ's coastal LiDAR, a 3D view of where people snorkel at the Pouawa end, worked out from the cluster of sea-life sightings (a point every metre: coastal LiDAR, then LINZ's land LiDAR, then GEBCO past where the laser reached; a no-reading patch the LiDAR closes round stays a hole), or of what's on the map when zoomed in, and the iNaturalist sightings with photos in the reserve or within about 300 m of it, read live. The 3D view is `web/view3d.js`, shared with HowDeep web.
 
 ## How it works
 
