@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 (2026-12-12)
+
+- Te Tapuwae o Rongokako: Snorkel area in 3D, where children mostly snorkel at the Pouawa end, 800 by 600 m at the full 1 m detail, marked on the map. Zoomed in close, View in 3D becomes 3D of this view: what's on the map, at 1 m (or 2 m for a bigger view).
+
 ## 0.4.0 (2026-12-12)
 
 - Te Tapuwae o Rongokako Marine Reserve (`/web/tetapuwaeorongokako/`): DOC's boundary on the map; the seabed in numbers (how much the LiDAR covers, to what depth, the depth bands); the reserve and about 300 m of shore in 3D, a point every 4 m, joining LINZ's coastal LiDAR, LINZ's land LiDAR and, further out than the laser reached, the offshore grid (paler); and the species photographed in or within about 300 m of it on iNaturalist, by group, each with where it was seen.

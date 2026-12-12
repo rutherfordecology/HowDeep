@@ -18,7 +18,7 @@
 .place h1 { font-size: 20px; line-height: 1.2; margin: 2px 0 4px; }
 .place .facts { font-size: 13px; color: var(--grey); line-height: 1.45; }
 .place .facts a { color: inherit; }
-.tools { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 10px; }
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
 .tools .btn { min-height: 36px; font-size: 13.5px; display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .sub { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--grey); margin: 14px 0 5px; }
 .note { font-size: 12.5px; color: var(--grey); line-height: 1.4; margin-top: 6px; }
@@ -58,7 +58,8 @@
       <h1>Te Tapuwae o Rongokako Marine Reserve</h1>
       <p class="facts">2,452 ha of sea off Pouawa and Whangara, about 16 km north of Gisborne, set up in 1999 with the support of Ngāti Konohi, who hold mana whenua here. Nothing may be taken. It runs out from mean high water springs. <a href="https://www.doc.govt.nz/te-tapuwae-o-rongokako" target="_blank" rel="noopener">DOC’s page</a></p>
       <div class="tools">
-        <button class="btn" type="button" id="b3d" disabled>View in 3D</button>
+        <button class="btn" type="button" id="b3d" disabled title="The whole reserve; or, zoomed in close, what's on the map, in more detail">View in 3D</button>
+        <button class="btn" type="button" id="bSnork" title="Where children mostly snorkel, at the Pouawa end: 800 by 600 m, a point every metre">Snorkel area in 3D</button>
         <button class="btn ghost" type="button" id="shareBtn" title="Copy a link to this view">Share</button>
         <a class="btn ghost" href="../" title="HowDeep for computers: any area round the coast">HowDeep web</a>
       </div>
@@ -112,7 +113,7 @@
 <script src="../../depth-core.js"></script>
 <script src="../view3d.js"></script>
 <script>
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -174,10 +175,18 @@ const BANDS = [[0, 5], [5, 10], [10, 15], [15, 20], [20, 25], [25, Infinity]];
 let terrain = null;
 async function readTerrain() {
   const xs = RING.map(p => p[0]), ys = RING.map(p => p[1]);
-  const X0 = Math.floor((Math.min(...xs) - STRIP) / CELL) * CELL, X1 = Math.max(...xs) + STRIP, Y0 = Math.floor((Math.min(...ys) - STRIP) / CELL) * CELL, Y1 = Math.max(...ys) + STRIP;
-  const lls = RESERVE.map(p => p[0]), las = RESERVE.map(p => p[1]);
   busy(1);
   try {
+    terrain = await buildModel(Math.min(...xs) - STRIP, Math.min(...ys) - STRIP, Math.max(...xs) + STRIP, Math.max(...ys) + STRIP, LEVEL);
+    showSeabed();
+  } catch (e) { $('seabed').innerHTML = '<div class="sub">The seabed</div><p class="note">Couldn’t read LINZ’s LiDAR (' + esc(e.message) + '). Reload to retry.</p>'; }
+  finally { busy(-1); }
+}
+/* The reserve and its shore strip inside an NZTM box, a point every 2^level metres: coastal LiDAR, then land LiDAR, then (out past the laser) the offshore grid. */
+async function buildModel(bx0, by0, bx1, by1, level) {
+  const CELL = 2 ** level, X0 = Math.floor(bx0 / CELL) * CELL, Y0 = Math.floor(by0 / CELL) * CELL, X1 = bx1, Y1 = by1, LEVEL = level;
+  const lls = RESERVE.map(p => p[0]), las = RESERVE.map(p => p[1]);
+  {
     const [coast, land, sea] = await Promise.all([reader(LEVEL, X0, Y0, X1, Y1), reader(LEVEL, X0, Y0, X1, Y1, LAND_GRID).catch(() => ({ any: false })),
       seaReader(Math.min(...lls) - .02, Math.min(...las) - .02, Math.max(...lls) + .02, Math.max(...las) + .02)]);
     const W = Math.ceil((X1 - X0) / CELL), H = Math.ceil((Y1 - Y0) / CELL), C = new Float32Array(W * H).fill(NaN);
@@ -214,10 +223,8 @@ async function readTerrain() {
       }
       if (r % 40 === 39) await new Promise(ok => setTimeout(ok));
     }
-    terrain = { d: { n, X: PX.subarray(0, n), Y: PY.subarray(0, n), H: PH.subarray(0, n), K: PK.subarray(0, n), ox, oy }, w: X1 - X0, h: Y1 - Y0, cells, lidarWet, sum, deepL, deepAll, bands };
-    showSeabed();
-  } catch (e) { $('seabed').innerHTML = '<div class="sub">The seabed</div><p class="note">Couldn’t read LINZ’s LiDAR (' + esc(e.message) + '). Reload to retry.</p>'; }
-  finally { busy(-1); }
+    return { d: { n, X: PX.subarray(0, n), Y: PY.subarray(0, n), H: PH.subarray(0, n), K: PK.subarray(0, n), ox, oy }, cell: CELL, w: X1 - X0, h: Y1 - Y0, cells, lidarWet, sum, deepL, deepAll, bands };
+  }
 }
 function showSeabed() {
   const t = terrain, pct = Math.round(100 * t.lidarWet / t.cells), top = Math.max(...t.bands, 1);
@@ -230,8 +237,28 @@ function showSeabed() {
     '<p class="note">Depth bands of the LiDAR seabed, from roughly mean sea level.</p>';
   $('b3d').disabled = false;
 }
-$('b3d').onclick = () => terrain && open3d({ d: terrain.d, cell: CELL, w: terrain.w, h: terrain.h, title: 'Te Tapuwae o Rongokako in 3D',
-  foot: 'Drag to turn, right-drag to move, scroll to zoom; click for a depth. A point every 4 m: the reserve and about 300 m of shore. LiDAR seabed inshore; paler further out is the offshore grid (GEBCO, a depth every 400 m or so); holes are where the laser got no reading. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0.' });
+const FOOT = (what) => 'Drag to turn, right-drag to move, scroll to zoom; click for a depth. ' + what + ' LiDAR seabed inshore; paler further out is the offshore grid (GEBCO, a depth every 400 m or so); holes are where the laser got no reading. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0.';
+const zoomedIn = () => map.getZoom() >= 15;
+map.on('zoomend', () => { $('b3d').textContent = zoomedIn() ? '3D of this view' : 'View in 3D'; });
+let viewModel = null, viewKey = '', snork = null;
+async function busyBtn(btn, job) { const was = btn.textContent; btn.disabled = true; btn.textContent = 'Reading the LiDAR…'; busy(1); try { return await job(); } finally { busy(-1); btn.disabled = false; btn.textContent = was; } }
+$('b3d').onclick = async () => {
+  if (!zoomedIn()) return terrain && open3d({ d: terrain.d, cell: terrain.cell, w: terrain.w, h: terrain.h, title: 'Te Tapuwae o Rongokako in 3D', foot: FOOT('A point every 4 m: the reserve and about 300 m of shore.') });
+  // What's on the map (turned or not), clipped to the reserve and its shore; 1 m detail when it's small enough, else 2 m
+  const s0 = map.getSize(), q = [[0, 0], [s0.x, 0], [0, s0.y], [s0.x, s0.y]].map(([x, y]) => { const l = map.containerPointToLatLng([x, y]); return toNztm(l.lng, l.lat); });
+  const xs = q.map(p => p[0]), ys = q.map(p => p[1]), m2 = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)), level = m2 <= 1.2e6 ? 0 : 1, key = xs.concat(ys).map(Math.round).join() + level;
+  if (key !== viewKey) { viewModel = await busyBtn($('b3d'), () => buildModel(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), level)); viewKey = key; }
+  if (!viewModel.d.n) { $('spot').innerHTML = '<p class="note">Nothing of the reserve or its shore is on the map here.</p>'; return; }
+  open3d({ d: viewModel.d, cell: viewModel.cell, w: viewModel.w, h: viewModel.h, title: 'Te Tapuwae o Rongokako in 3D · this view', foot: FOOT('A point every ' + viewModel.cell + ' m: what was on the map, in the reserve and its shore.') });
+};
+/* Where children mostly snorkel: the Pouawa end. 800 by 600 m, at the full 1 m. */
+const SNORKEL = { lat: -38.61176, lon: 178.19883, w: 800, h: 600 };
+{ const [cx, cy] = toNztm(SNORKEL.lon, SNORKEL.lat), c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const q = toLonLat(cx + a * SNORKEL.w / 2, cy + b * SNORKEL.h / 2); return [q[1], q[0]]; });
+  L.polygon(c, { pane: 'reserve', color: '#fff', weight: 2, dashArray: '3 4', fill: false, interactive: false }).bindTooltip('Snorkel area', { permanent: true, direction: 'center', className: 'place-label' }).addTo(map); }
+$('bSnork').onclick = async () => {
+  if (!snork) { const [cx, cy] = toNztm(SNORKEL.lon, SNORKEL.lat); snork = await busyBtn($('bSnork'), () => buildModel(cx - SNORKEL.w / 2, cy - SNORKEL.h / 2, cx + SNORKEL.w / 2, cy + SNORKEL.h / 2, 0)); }
+  open3d({ d: snork.d, cell: 1, w: snork.w, h: snork.h, title: 'The snorkel area, Pouawa end, in 3D', foot: FOOT('A point every metre over 800 by 600 m, in the reserve and its shore.') });
+};
 
 /* ---------- what's been photographed here: iNaturalist ---------- */
 const GROUPS = [
