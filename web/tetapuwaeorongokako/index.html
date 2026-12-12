@@ -18,7 +18,7 @@
 .place h1 { font-size: 20px; line-height: 1.2; margin: 2px 0 4px; }
 .place .facts { font-size: 13px; color: var(--grey); line-height: 1.45; }
 .place .facts a { color: inherit; }
-.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+.tools { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 10px; }
 .tools .btn { min-height: 36px; font-size: 13.5px; display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .sub { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--grey); margin: 14px 0 5px; }
 .note { font-size: 12.5px; color: var(--grey); line-height: 1.4; margin-top: 6px; }
@@ -56,10 +56,9 @@
   <div class="scroll">
     <div class="place">
       <h1>Te Tapuwae o Rongokako Marine Reserve</h1>
-      <p class="facts">2,452 ha of sea off Pouawa and Whangara, about 16 km north of Gisborne, set up in 1999 with the support of Ngāti Konohi, who hold mana whenua here. Nothing may be taken. It runs out from mean high water springs. <a href="https://www.doc.govt.nz/te-tapuwae-o-rongokako" target="_blank" rel="noopener">DOC’s page</a></p>
+      <p class="facts">2,452 ha of sea off Pouawa and Whangara, about 16 km north of Gisborne, set up in 1999 with the support of Ngāti Konohi, who hold mana whenua here. Nothing may be taken. <a href="https://www.doc.govt.nz/te-tapuwae-o-rongokako" target="_blank" rel="noopener">DOC’s page</a></p>
       <div class="tools">
         <button class="btn" type="button" id="b3d" title="Where people snorkel, at the Pouawa end, a point every metre; zoomed in close, what's on the map">3D View</button>
-        <button class="btn ghost" type="button" id="shareBtn" title="Copy a link to this view" >Share</button>
       </div>
     </div>
     <div id="seabed"><div class="sub">The seabed</div><p class="note">Reading LINZ’s LiDAR for the reserve…</p></div>
@@ -111,7 +110,7 @@
 <script src="../../depth-core.js"></script>
 <script src="../view3d.js"></script>
 <script>
-const VERSION = '0.4.5';
+const VERSION = '0.4.6';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -358,7 +357,6 @@ ready = true;
 if (q.d) { const [p1, p2] = decodeURIComponent(q.d).split(',').map(Number); if (p1 < -24 && p2 > 150) readSpot(L.latLng(p1, p2)); }
 map.on('moveend', setHash);
 let rotT; map.on('rotate', () => { clearTimeout(rotT); rotT = setTimeout(setHash, 300); });
-$('shareBtn').onclick = () => { setHash(); shareLink($('shareBtn'), 'Te Tapuwae o Rongokako Marine Reserve · HowDeep'); };
 $('aboutBtn').onclick = () => $('about').showModal();
 $('aboutClose').onclick = () => $('about').close();
 $('about').onclick = (e) => { if (e.target === $('about')) $('about').close(); };

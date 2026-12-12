@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.6 (2026-12-12)
+
+- Te Tapuwae o Rongokako: no Share button (the page's address shares the view), and one sentence fewer in the introduction.
+
 ## 0.4.5 (2026-12-12)
 
 - Te Tapuwae o Rongokako: the 3D button is 3D View; the land in 3D reaches about 200 m further inland (500 m of shore round the reserve).
