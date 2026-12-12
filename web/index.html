@@ -7,12 +7,14 @@
 <title>HowDeep web · Rutherford Ecology</title>
 <meta name="description" content="HowDeep for computers: the seabed round New Zealand's coast from LINZ's coastal LiDAR, with the seabed in 3D and the species recorded in an area you draw or a marine reserve, and profiles.">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.5.0">
+<link rel="stylesheet" href="../howdeep.css?v=1.6.0">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -76,7 +78,7 @@
     </div>
   </div>
   <p class="nav"><strong>Not for navigation.</strong> Depths are below NZVD2016, New Zealand’s height datum, about mean sea level (charts use about the lowest tide): add or take off the tide.</p>
-  <div class="webnav"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog"><span data-icon="info" data-icon-size="15"></span>About</button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener"><span data-icon="coffee" data-icon-size="15"></span>Buy me a coffee</a></div>
+  <div class="webnav"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog"><span data-icon="info" data-icon-size="15"></span>About</button><button class="bmc" id="offBtn" type="button" aria-haspopup="dialog"><span data-icon="download" data-icon-size="15"></span>Offline</button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener"><span data-icon="coffee" data-icon-size="15"></span>Buy me a coffee</a></div>
 </div>
 
 <details class="layers" id="layers" open>
@@ -98,6 +100,7 @@
   <div class="about">
     <h2>HowDeep web</h2>
     <p>HowDeep for a computer. The seabed round New Zealand: LINZ's coastal LiDAR close to shore, where it's been flown, with a depth every metre; the GEBCO 2026 world grid, one depth every 400 m or so, everywhere else. The phone version, with your saved points, is <a href="../">here</a>.</p>
+    <h3>Offline</h3><p><strong>Offline</strong> saves the depths for the view, or for an area or reserve on the web version, on this device, so HowDeep works there with no connection. Places you look at are also kept (up to 300 MB), so they don’t download again. The aerial photos and map aren’t saved. On a phone your browser may offer to install HowDeep as an app.</p>
     <h3>An area</h3>
     <p><strong>Draw an area</strong>, or use the square or circle on the map, up to 100 ha. HowDeep reads LINZ's 1 m LiDAR under it and gives how much of it was surveyed, the shallowest and deepest water, the average depth and how much lies in each depth band. The deepest spot and the shallowest underwater spot are marked on the map. <strong>View in 3D</strong> shows the seabed there as one point a square metre; drag to turn, right-drag to move, scroll to zoom, click a point for its depth. Only the LiDAR is used: an area with no LiDAR has no numbers.</p>
     <p>LiDAR gives one height a square metre: the seabed, with what grows on it taken off. Where the laser got no reading (murky water, kelp or surf) there's a gap, counted as not surveyed.</p>
@@ -118,14 +121,14 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=1.5.0"></script>
-<script src="photos.js?v=1.5.0"></script>
-<script src="reserves/reserves.js?v=1.5.0"></script>
-<script src="place3d.js?v=1.5.0"></script>
-<script src="species.js?v=1.5.0"></script>
-<script src="view3d.js?v=1.5.0"></script>
+<script src="../depth-core.js?v=1.6.0"></script>
+<script src="photos.js?v=1.6.0"></script>
+<script src="reserves/reserves.js?v=1.6.0"></script>
+<script src="place3d.js?v=1.6.0"></script>
+<script src="species.js?v=1.6.0"></script>
+<script src="view3d.js?v=1.6.0"></script>
 <script>
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -382,6 +385,18 @@ addEventListener('hashchange', openHash);
 openHash();
 $('shareBtn').onclick = () => { setHash(); shareLink($('shareBtn'), 'HowDeep: the seabed here'); };
 $('aboutBtn').onclick = () => $('about').showModal();
+$('offBtn').onclick = () => openOffline({
+  target: () => {
+    const b = viewBox(), km = boxKm2(b), out = [];
+    if (area) { const g = area.g, R = area.sh.kind === 'reserve' ? area.sh.r : null, P = 200;
+      out.push({ label: 'Save ' + (R ? R.name : 'this area'), name: R ? R.name : 'Area drawn ' + new Date().toLocaleDateString('en-NZ'), box: [g.x0 - P, g.y0 - P, g.x1 + P, g.y1 + P],
+        inside: (x, y) => insideG(g, x, y), verts: g.rings ? g.rings.flat() : [[g.cx, g.cy]] }); }
+    const c = map.getCenter();
+    out.push({ label: 'Save this view (' + (km < 10 ? km.toFixed(1) : Math.round(km)) + ' km²)', name: 'Near ' + Math.abs(c.lat).toFixed(3) + '° S, ' + west(c.lng).toFixed(3) + '° E', box: b });
+    return out;
+  },
+  go: fitBox,
+});
 $('aboutClose').onclick = () => $('about').close();
 $('about').onclick = (e) => { if (e.target === $('about')) $('about').close(); };
 </script>

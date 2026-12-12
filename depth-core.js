@@ -30,7 +30,77 @@ const colAt = (x) => 43 + Math.floor((x - 2020000) / SHEET_W), rowAt = (y) => RO
 const sheetName = (row, col) => LET[Math.floor(row / 24)] + LET[row % 24] + String(col).padStart(2, '0');
 const sheetLeft = (col) => 2020000 + (col - 43) * SHEET_W, sheetTop = (row) => 5730000 - (row - ROW0) * SHEET_H;
 
-const getJson = (u) => fetch(u).then(r => { if (!r.ok) throw new Error('LINZ returned ' + r.status); return r.json(); });
+/* ---------- kept on this device (IndexedDB) ----------
+   Everything HowDeep downloads (LiDAR in 64 KB pieces, offshore grids, file lists) is kept here, so looking at a place again
+   doesn't download it again. What isn't in a saved area is dropped oldest first once it passes KEEP_MB.
+   An area saved for offline use pins what it needs (pins: the saved areas that hold it), and pinned data is never dropped. */
+const KEEP_MB = 300, PIECE = 65536;
+let dbp = null, pinTo = null, pinBytes = 0;
+const db = () => dbp || (dbp = new Promise((ok, no) => {
+  const q = indexedDB.open('howdeep', 1);
+  q.onupgradeneeded = () => { const d = q.result; d.createObjectStore('blk').createIndex('t', 't'); d.createObjectStore('areas', { keyPath: 'id' }); };
+  q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
+}).catch(() => null));
+const idb = async (store, mode, fn) => { const d = await db(); if (!d) return null;
+  return new Promise((ok, no) => { const tx = d.transaction(store, mode), r = fn(tx.objectStore(store)); tx.oncomplete = () => ok(r && 'result' in r ? r.result : r); tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error); }).catch(() => null); };
+async function kept(key) { // the record, pinned to the area being saved if there is one
+  const r = await idb('blk', 'readonly', o => o.get(key));
+  if (!r) return null;
+  const now = Date.now();
+  if (pinTo && !(r.pins || []).includes(pinTo)) { r.pins = [...(r.pins || []), pinTo]; pinBytes += r.n; r.t = now; idb('blk', 'readwrite', o => o.put(r, key)); }
+  else if (now - r.t > 864e5) { r.t = now; idb('blk', 'readwrite', o => o.put(r, key)); }
+  return r;
+}
+let trimT = 0;
+function keep_(key, b) {
+  const n = b.byteLength || 0, rec = { b, n, t: Date.now(), pins: pinTo ? [pinTo] : [] };
+  if (pinTo) pinBytes += n;
+  clearTimeout(trimT); trimT = setTimeout(trim, 20000);
+  return idb('blk', 'readwrite', o => o.put(rec, key));
+}
+async function trim() { // drop the oldest unpinned data past KEEP_MB
+  if (!navigator.storage || !navigator.storage.estimate) return;
+  const [{ usage }, areas] = await Promise.all([navigator.storage.estimate(), idb('areas', 'readonly', o => o.getAll())]);
+  let over = usage - (areas || []).reduce((a, r) => a + r.bytes, 0) - KEEP_MB * 1e6;
+  if (over <= 0) return;
+  const d = await db(); if (!d) return;
+  const tx = d.transaction('blk', 'readwrite'), c = tx.objectStore('blk').index('t').openCursor();
+  c.onsuccess = () => { const k = c.result; if (!k || over <= 0) return; if (!(k.value.pins || []).length) { over -= k.value.n; k.delete(); } k.continue(); };
+}
+// A download kept on the device: fresh, tries the network first (falling back to the kept copy); otherwise the kept copy first
+async function keptFetch(url, { fresh = false, signal } = {}) {
+  const key = 'url:' + url;
+  if (!fresh) { const r = await kept(key); if (r) return r.b; }
+  try {
+    const res = await fetch(url, { signal });
+    if (!res.ok) throw new Error(new URL(url).host + ' returned ' + res.status);
+    const b = await res.arrayBuffer(); keep_(key, b); return b;
+  } catch (e) { if (fresh) { const r = await kept(key); if (r) return r.b; } throw e; }
+}
+// A geotiff.js client that reads a cloud-optimised GeoTIFF in 64 KB pieces, keeping each on the device
+function keptClient(url) {
+  return { url, async request({ headers, signal }) {
+    const m = /bytes=(\d+)-(\d+)/.exec(headers.Range || headers.range || ''), s = +m[1];
+    let e = +m[2], size = ((await kept('size:' + url)) || { b: {} }).b.size;
+    if (size) e = Math.min(e, size - 1);
+    const p0 = Math.floor(s / PIECE), p1 = Math.floor(e / PIECE), parts = await Promise.all([...Array(p1 - p0 + 1).keys()].map(i => kept(url + '#' + (p0 + i)).then(r => r && r.b)));
+    for (let i = 0; i < parts.length; i++) { // download each run of missing pieces in one request
+      if (parts[i]) continue;
+      let j = i; while (j + 1 < parts.length && !parts[j + 1]) j++;
+      const res = await fetch(url, { headers: { Range: 'bytes=' + (p0 + i) * PIECE + '-' + ((p0 + j + 1) * PIECE - 1) }, signal });
+      if (res.status !== 206) throw new Error('LiDAR returned ' + res.status);
+      const cr = /\/(\d+)/.exec(res.headers.get('content-range') || ''); if (cr && !size) { size = +cr[1]; keep_('size:' + url, { size }); }
+      const b = await res.arrayBuffer();
+      for (let q = i; q <= j; q++) { const piece = b.slice((q - i) * PIECE, (q - i + 1) * PIECE); parts[q] = piece; if (piece.byteLength) keep_(url + '#' + (p0 + q), piece); }
+      i = j;
+    }
+    if (size) e = Math.min(e, size - 1);
+    const out = new Uint8Array(e - s + 1);
+    parts.forEach((b, i) => { const at = (p0 + i) * PIECE, from = Math.max(s, at), to = Math.min(e + 1, at + b.byteLength); if (to > from) out.set(new Uint8Array(b, from - at, to - from), from - s); });
+    return { ok: true, status: 206, getHeader: (h) => /content-range/i.test(h) ? 'bytes ' + s + '-' + e + '/' + (size || '*') : /content-type/i.test(h) ? 'image/tiff' : undefined, getData: async () => out.buffer };
+  } };
+}
+const getJson = (u) => keptFetch(u, { fresh: true }).then(b => JSON.parse(new TextDecoder().decode(b)));
 // A promise cache that forgets failures, so they're retried
 const keep = (m, k, make) => {
   if (!m.has(k)) m.set(k, make().catch(e => { m.delete(k); throw e; }));
@@ -50,8 +120,8 @@ async function steady(job) {
 const tiffs = new Map(), blocks = new Map(), BLOCKS_MAX = 260; // a block is up to 1 MB
 const sheets = (grid = GRID) => keep(tiffs, grid + 'list', () => getJson(grid + 'collection.json').then(c =>
   new Set(c.links.filter(l => l.rel === 'item').map(l => l.href.replace(/^.*\//, '').replace('.json', '')))));
-const levelImage = (sheet, k, grid = GRID) => keep(tiffs, grid + sheet + '/' + k, () =>
-  keep(tiffs, grid + sheet, () => GeoTIFF.fromUrl(grid + sheet + '.tiff')).then(f => f.getImage(k - (K0[grid] || 0))));
+const levelImage = (sheet, k, grid = GRID) => keep(tiffs, grid + sheet + '/' + k + (pinTo || ''), () => // while an area is being saved, fresh copies, so every piece is read (and pinned) on the device
+  keep(tiffs, grid + sheet + (pinTo || ''), () => GeoTIFF.fromCustomClient(keptClient(grid + sheet + '.tiff'), { blockSize: PIECE, cacheSize: 32 })).then(f => f.getImage(k - (K0[grid] || 0))));
 /* LINZ seafloor surveys (multibeam sonar), reprojected to NZTM, shifted from chart datum to NZVD2016 and cut into Topo50 sheets
    laid out as LINZ's own grids are, by tools/bake-survey.py; used where the coastal LiDAR has no reading. k0: the finest level. */
 const SURVEYS = [
@@ -60,7 +130,7 @@ const SURVEYS = [
 ];
 const K0 = Object.fromEntries(SURVEYS.map(s => [s.grid, s.k0]));
 function block(sheet, k, bx, by, grid = GRID) {
-  const key = grid + sheet + '/' + k + '/' + bx + '/' + by, hit = blocks.get(key);
+  const key = grid + sheet + '/' + k + '/' + bx + '/' + by + (pinTo || ''), hit = blocks.get(key);
   if (hit) { blocks.delete(key); blocks.set(key, hit); return hit; }
   const p = keep(blocks, key, () => steady(async () => {
     const im = await levelImage(sheet, k, grid), W = im.getWidth(), H = im.getHeight();
@@ -166,10 +236,9 @@ async function gridRead(k, xMin, yMin, xMax, yMax, grid) {
 const SEA = { W: 163, N: -32, cols: 11, rows: 9, size: 480 }; // each file 2 x 2 degrees
 const seaFiles = new Map();
 const east = (lon) => lon < 0 ? lon + 360 : lon;
-const seaFile = (name, w, h) => keep(seaFiles, name, async () => {
-  const res = await fetch(HD_ROOT + 'gebco/' + name + '.bin');
-  if (!res.ok) throw new Error('offshore depths returned ' + res.status);
-  const b = new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), n = w * h, d = new Int16Array(n);
+const seaFile = (name, w, h) => keep(seaFiles, name + (pinTo || ''), async () => {
+  const raw = await keptFetch(HD_ROOT + 'gebco/' + name + '.bin');
+  const b = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), n = w * h, d = new Int16Array(n);
   for (let y = 0, q = 0; y < h; y++) for (let x = 0, last = 0; x < w; x++, q++) d[q] = last = (last + b[q] + (b[n + q] << 8)) << 16 >> 16;
   return { d, t: b.subarray(2 * n) };
 });
@@ -185,16 +254,15 @@ const SEA_GRIDS = [
     url: 'https://gis.gns.cri.nz/server/rest/services/basemaps/NIWA_BathymetricElevationModel_NZCS/ImageServer/exportImage', pix: 'S16', nod: -32768 },
 ].map(g => Object.assign(g, { blocks: new Map(), fails: 0, cpd: g.per / g.deg }));
 function gridBlock(g, bx, by) { // block bx, by counted in blocks of g.deg degrees from 0° east (0 to 360) and 0° north
-  const key = bx + ',' + by, hit = g.blocks.get(key);
+  const key = bx + ',' + by + (pinTo || ''), hit = g.blocks.get(key);
   if (hit) return hit;
   const p = keep(g.blocks, key, async () => {
     let w = bx * g.deg; if (w > 180) w -= 360;
     const s = by * g.deg, ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
     try {
-      const r = await fetch(g.url + '?bbox=' + w + ',' + s + ',' + (w + g.deg) + ',' + (s + g.deg) + '&bboxSR=4326&imageSR=4326&size=' + g.per + ',' + g.per +
+      const b = await keptFetch(g.url + '?bbox=' + w + ',' + s + ',' + (w + g.deg) + ',' + (s + g.deg) + '&bboxSR=4326&imageSR=4326&size=' + g.per + ',' + g.per +
         '&format=tiff&pixelType=' + g.pix + '&noData=' + g.nod + '&interpolation=RSP_BilinearInterpolation&compression=LZ77&f=image' + (g.extra || ''), { signal: ac.signal });
-      if (!r.ok) throw new Error(g.name + ': ' + r.status);
-      const im = await (await GeoTIFF.fromArrayBuffer(await r.arrayBuffer())).getImage(), [d] = await im.readRasters();
+      const im = await (await GeoTIFF.fromArrayBuffer(b)).getImage(), [d] = await im.readRasters();
       g.fails = 0; return d;
     } catch (e) { g.fails++; throw e; } finally { clearTimeout(t); }
   });
@@ -690,3 +758,101 @@ function saveFile(name, type, text) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
 }
 const cell = (v) => { v = String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+
+/* ---------- saving an area for offline use ---------- */
+const savedAreas = async () => ((await idb('areas', 'readonly', o => o.getAll())) || []).sort((a, b) => b.when - a.when);
+const mb = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB';
+// The finest LiDAR kept for an area of this size: 1 m up to 40 km², then 2, 4 and 8 m; past 2500 km², too big
+const saveLevel = (km2) => km2 <= 40 ? 0 : km2 <= 160 ? 1 : km2 <= 640 ? 2 : km2 <= 2500 ? 3 : -1;
+async function saveArea({ name, box, inside, verts, onStep, signal }) {
+  const [x0, y0, x1, y1] = box, k0 = saveLevel((x1 - x0) * (y1 - y0) / 1e6);
+  if (k0 < 0) throw new Error('That’s too big to save: zoom in or draw a smaller area.');
+  const id = 'a' + Date.now(), jobs = [];
+  for (let k = k0; k <= MAX_LEVEL; k++) { // the LiDAR (and any LINZ survey) at every level the map uses, in 4 x 4 block pieces
+    const C = 4 * BLOCK * 2 ** k;
+    for (let x = Math.floor(x0 / C) * C; x < x1; x += C) for (let y = Math.floor(y0 / C) * C; y < y1; y += C) {
+      const b = [Math.max(x, x0), Math.max(y, y0), Math.min(x + C, x1), Math.min(y + C, y1)];
+      if (inside && !touches(inside, b) && !(verts || []).some(([x, y]) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3])) continue;
+      jobs.push([k, b]);
+    }
+  }
+  const ll = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => toLonLat(x, y)), lon = ll.map(p => east(p[0])), lat = ll.map(p => p[1]);
+  const [W, E, S, N] = [Math.min(...lon) - SEA_PAD, Math.max(...lon) + SEA_PAD, Math.min(...lat) - SEA_PAD, Math.max(...lat) + SEA_PAD];
+  pinTo = id; pinBytes = 0;
+  try {
+    let done = 0;
+    const step = () => onStep && onStep(++done / (jobs.length + 3), pinBytes);
+    await seaReader(W, S, E, N, true); step(); // offshore: the overview, the grids, and their blend into the LiDAR
+    await seaReader(W, S, E, N, false); step();
+    await seaEdge(x0, y0, x1, y1).catch(() => null); step();
+    for (const [k, b] of jobs) {
+      if (signal && signal.aborted) throw new Error('Stopped');
+      await reader(k, ...b).catch(() => null); step();
+    }
+    const rec = { id, name, box, when: Date.now(), bytes: pinBytes, k0 };
+    await idb('areas', 'readwrite', o => o.put(rec));
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    return rec;
+  } catch (e) { pinTo = null; await forgetArea(id); throw e; } finally { pinTo = null; }
+}
+function touches(inside, [x0, y0, x1, y1]) { // any of a 5 x 5 spread of points in the box inside the area
+  for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) if (inside(x0 + (x1 - x0) * i / 4, y0 + (y1 - y0) * j / 4)) return true;
+  return false;
+}
+async function forgetArea(id) { // unpin what the area held (kept, and dropped in time like anything else, unless another area holds it)
+  const d = await db(); if (!d) return;
+  await new Promise(ok => {
+    const tx = d.transaction(['blk', 'areas'], 'readwrite'), c = tx.objectStore('blk').openCursor();
+    c.onsuccess = () => { const k = c.result; if (!k) return; const p = k.value.pins || []; if (p.includes(id)) { k.value.pins = p.filter(v => v !== id); k.update(k.value); } k.continue(); };
+    tx.objectStore('areas').delete(id); tx.oncomplete = tx.onerror = ok;
+  });
+  trim();
+}
+async function clearKept() { // everything not in a saved area
+  const d = await db(); if (!d) return;
+  await new Promise(ok => {
+    const tx = d.transaction('blk', 'readwrite'), c = tx.objectStore('blk').openCursor();
+    c.onsuccess = () => { const k = c.result; if (!k) return; if (!(k.value.pins || []).length) k.delete(); k.continue(); };
+    tx.oncomplete = tx.onerror = ok;
+  });
+}
+/* The Offline box. target(): what can be saved, [{ label, name, box, inside }]; go(box): show a saved area. */
+function openOffline({ target, go }) {
+  let dlg = $('offline');
+  if (!dlg) {
+    dlg = document.createElement('dialog'); dlg.id = 'offline';
+    dlg.innerHTML = '<div class="about"><h2>Offline</h2><p>Save an area to use HowDeep there with no connection, out on the water say. Depths and the LiDAR are kept on this device; the aerial photos and map aren’t, so offline the depths show on a plain background.</p>' +
+      '<div class="btns" id="offSave"></div><div id="offRun" hidden><progress id="offBar" max="1" value="0"></progress><p class="hint" id="offTxt"></p><div class="btns"><button class="btn ghost" type="button" id="offStop">Stop</button></div></div>' +
+      '<h3>Saved on this device</h3><div id="offList"></div><p class="hint" id="offUse"></p></div><div class="about-foot"><button class="btn" type="button" id="offClose">Close</button></div>';
+    document.body.append(dlg);
+    $('offClose').onclick = () => dlg.close();
+  }
+  let ac = null;
+  const list = async () => {
+    const areas = await savedAreas();
+    $('offList').innerHTML = areas.length ? areas.map(a => '<div class="off-row"><span><b>' + esc(a.name) + '</b><br><small>' + new Date(a.when).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + mb(a.bytes) + ' · LiDAR to ' + 2 ** a.k0 + ' m</small></span><button class="btn ghost" type="button" data-go="' + a.id + '">Show</button><button class="btn ghost" type="button" data-del="' + a.id + '">Delete</button></div>').join('') : '<p class="hint">Nothing saved yet.</p>';
+    $('offList').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const a = areas.find(v => v.id === b.dataset.go); dlg.close(); go(a.box); });
+    $('offList').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { b.disabled = true; await forgetArea(b.dataset.del); list(); });
+    const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
+    $('offUse').innerHTML = est ? 'HowDeep is using ' + mb(est.usage) + ' on this device: the saved areas, plus up to ' + KEEP_MB + ' MB kept from places you’ve looked at, so they don’t download again. <a href="#" id="offClear">Clear what’s kept</a>' : '';
+    const c = $('offClear'); if (c) c.onclick = async (e) => { e.preventDefault(); await clearKept(); list(); };
+  };
+  $('offSave').innerHTML = target().map((t, i) => '<button class="btn" type="button" data-i="' + i + '">' + esc(t.label) + '</button>').join('');
+  $('offSave').querySelectorAll('button').forEach(b => b.onclick = async () => {
+    const t = target()[+b.dataset.i];
+    ac = new AbortController(); $('offSave').hidden = true; $('offRun').hidden = false; $('offStop').hidden = false; $('offBar').value = 0; $('offTxt').textContent = 'Saving ' + t.name + '…';
+    $('offStop').onclick = () => ac.abort();
+    try {
+      const r = await saveArea({ ...t, signal: ac.signal, onStep: (f, n) => { $('offBar').value = f; $('offTxt').textContent = 'Saving ' + t.name + '… ' + Math.round(f * 100) + '%, ' + mb(n); } });
+      $('offTxt').textContent = 'Saved ' + r.name + ' (' + mb(r.bytes) + ').';
+    } catch (e) { $('offTxt').textContent = e.message === 'Stopped' ? 'Stopped; nothing kept for that area.' : 'Couldn’t save: ' + e.message; }
+    $('offSave').hidden = false; $('offStop').hidden = true; list();
+  });
+  list();
+  dlg.showModal();
+}
+// The current map view, in NZTM
+const viewBox = () => { const b = map.getBounds(), p = [b.getSouthWest(), b.getNorthEast(), b.getNorthWest(), b.getSouthEast()].map(q => toNztm(q.lng, q.lat)), xs = p.map(q => q[0]), ys = p.map(q => q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+const boxKm2 = (b) => (b[2] - b[0]) * (b[3] - b[1]) / 1e6;
+const fitBox = (b) => { const p = [toLonLat(b[0], b[1]), toLonLat(b[2], b[3])]; map.fitBounds([[p[0][1], p[0][0]], [p[1][1], p[1][0]]]); };
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register(HD_ROOT + 'sw.js').catch(() => {}));

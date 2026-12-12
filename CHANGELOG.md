@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+- Offline: a new Offline button saves the depths for the current view (and on HowDeep web, the area or reserve that's open) on the device: the LiDAR and any LINZ survey at every level the map uses (1 m up to 40 km², coarser for bigger areas), the offshore grids and their blend. Saved areas are listed with their size, and can be shown or deleted.
+- Everything downloaded is now kept on the device (IndexedDB, in 64 KB pieces of LINZ's files), so places looked at before don't download again: up to 300 MB beyond the saved areas, oldest dropped first. Less traffic on LINZ's open data.
+- HowDeep can be installed as an app (manifest and icons for both versions), and a service worker keeps the app itself so it opens with no connection. The aerial photos and map aren't saved.
+
 ## 1.5.0
 - Gisborne: LINZ's Tairāwhiti / Gisborne 2 m Depth Model (2022, multibeam sonar, CC BY 4.0) is now used wherever the coastal LiDAR has no reading, from Poverty Bay to Pouawa. It's baked into surveys/gisborne-2022/ as Topo50-sheet COGs (34 MB), laid out like LINZ's LiDAR so the same reader loads it.
 - Its depths are moved from chart datum to NZVD2016 by 1.39 m (LINZ: Gisborne's zero is 4.091 m below GB 01, which is 2.699 m NZVD2016); the LiDAR where both overlap agrees to about 0.1–0.2 m.
