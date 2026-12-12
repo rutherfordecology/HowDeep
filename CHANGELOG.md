@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.5 (2026-12-13)
+
+- The LiDAR depths are read from zoom 11 (was 9); further out the surveyed coast shows in pink.
+- With a marine reserve picked, the depth layer reads and colours only inside it (DepthLayer.clip), and the 3D isn't built in the background while the species load: it builds when you press View in 3D.
+
 ## 1.1.4 (2026-12-13)
 
 - A drawn area opened from a link says which reserves it overlaps once the reserves list is in.

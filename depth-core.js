@@ -18,7 +18,7 @@ const BUCKET = 'https://nz-coastal.s3.ap-southeast-2.amazonaws.com/';
 const GRID = BUCKET + 'new-zealand/new-zealand/dem_1m/2193/';
 const LAND_GRID = 'https://nz-elevation.s3.ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dem_1m/2193/'; // LINZ's national land LiDAR, laid out the same way
 const SHEET_W = 24000, SHEET_H = 36000, BLOCK = 512, MAX_LEVEL = 6; // level k has 2^k m cells
-const MIN_ZOOM = 9, SURVEY_LINE_TO = 12; // LiDAR colours from zoom 9; the surveyed coast's pink outline up to zoom 12
+const MIN_ZOOM = 11, SURVEY_LINE_TO = 12; // LiDAR read and coloured from zoom 11 (further out, the surveyed coast in pink); its pink outline up to zoom 12
 proj4.defs('EPSG:2193', '+proj=tmerc +lat_0=0 +lon_0=173 +k=0.9996 +x_0=1600000 +y_0=10000000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
 const conv = proj4('EPSG:4326', 'EPSG:2193');
 const toNztm = (lon, lat) => conv.forward([lon, lat]), toLonLat = (x, y) => conv.inverse([x, y]);
@@ -312,12 +312,17 @@ const DepthLayer = L.GridLayer.extend({
       gx[j * n + i] = p[0]; gy[j * n + i] = p[1]; gl[j * n + i] = ll.lat;
       x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
     }
+    // Clipped to an area (a marine reserve): a tile clear of it reads nothing; inside it, only its pixels are coloured
+    const clip = this.clip;
+    if (clip && (x1 < clip.box[0] || x0 > clip.box[2] || y1 < clip.box[1] || y0 > clip.box[3])) return;
+    let inGrid = null;
+    if (clip) { inGrid = new Uint8Array(n * n); for (let i = 0; i < n * n; i++) inGrid[i] = clip.inside(gx[i], gy[i]) ? 1 : 0; if (!inGrid.some(v => v)) { let any = false; for (let i = 0; i < n * n && !any; i++) any = clip.inside(gx[i], gy[i]); if (!any && !(clip.box[0] >= x0 && clip.box[2] <= x1 && clip.box[1] >= y0 && clip.box[3] <= y1)) return; } }
     const mpp = (x1 - x0) / (STEP * (n - 1));
     const k = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Math.log2(mpp) + .4))), pad = 2 ** k;
     const a = map.unproject([co.x * N, co.y * N], co.z), b = map.unproject([co.x * N + N, co.y * N + N], co.z), coarse = co.z < 8, p = SEA_PAD * (coarse ? 4 : 1);
     const lon0 = east(a.lng), perPx = (b.lng - a.lng) / N;
     const [r, sea, adj] = await Promise.all([
-      co.z >= MIN_ZOOM ? reader(k, x0 - pad, y0 - pad, x1 + pad, y1 + pad) : { any: false },
+      co.z >= MIN_ZOOM ? (clip ? reader(k, Math.max(x0, clip.box[0]) - pad, Math.max(y0, clip.box[1]) - pad, Math.min(x1, clip.box[2]) + pad, Math.min(y1, clip.box[3]) + pad) : reader(k, x0 - pad, y0 - pad, x1 + pad, y1 + pad)) : { any: false }, // only the part in the clip
       look.offshore ? seaReader(lon0 - p, b.lat - p, lon0 + perPx * N + p, a.lat + p, coarse) : { any: false },
       look.offshore && co.z >= 11 ? seaEdge(x0, y0, x1, y1) : null // the grid blended into the LiDAR's edge, close in
     ]);
@@ -328,6 +333,7 @@ const DepthLayer = L.GridLayer.extend({
       const u = (x & 15) / 16, v = (y & 15) / 16, q = (y >> 4) * n + (x >> 4);
       const X = (gx[q] * (1 - u) + gx[q + 1] * u) * (1 - v) + (gx[q + n] * (1 - u) + gx[q + n + 1] * u) * v;
       const Y = (gy[q] * (1 - u) + gy[q + 1] * u) * (1 - v) + (gy[q + n] * (1 - u) + gy[q + n + 1] * u) * v;
+      if (inGrid) { const a = inGrid[q], b2 = inGrid[q + 1], c = inGrid[q + n], d = inGrid[q + n + 1]; if (!(a && b2 && c && d) && ((a || b2 || c || d) ? !clip.inside(X, Y) : true)) { g[y * M + x] = NaN; continue; } }
       let h = r.any ? r.at(X, Y) : NaN;
       if (h !== h && sea.any) {
         const lat = (gl[q] * (1 - u) + gl[q + 1] * u) * (1 - v) + (gl[q + n] * (1 - u) + gl[q + n + 1] * u) * v;
