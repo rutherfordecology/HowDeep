@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.7 (2026-12-12)
+
+- Te Tapuwae o Rongokako: no "ref" label on reference photos in the gallery (hovering still says it's a reference photo; so does the popup).
+
 ## 0.6.6 (2026-12-12)
 
 - Te Tapuwae o Rongokako: sighting dots are half as big again from zoom 16 in, easier to click.

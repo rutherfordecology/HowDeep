@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.6.6">
+<link rel="stylesheet" href="../../howdeep.css?v=0.6.7">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -41,7 +41,6 @@
 .sp { border: 1px solid var(--rule); background: var(--bg); color: var(--text); padding: 0; cursor: pointer; text-align: left; font: inherit; display: flex; flex-direction: column; }
 .sp.on { outline: 3px solid #ffd23f; outline-offset: -1px; }
 .sp .ph { display: block; aspect-ratio: 1; background: var(--wash) center / cover no-repeat; position: relative; }
-.sp .ph span.ref { inset: 4px auto auto 4px; background: rgba(255,255,255,.85); color: #333; }
 .sp .ph span { position: absolute; inset: auto 4px 4px auto; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; padding: 0 5px; }
 .sp .nm { padding: 4px 5px 5px; font-size: 11.5px; line-height: 1.25; }
 .sp .nm b { display: block; font-weight: 600; } .sp .nm em { color: var(--grey); }
@@ -121,10 +120,10 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.6.6"></script>
-<script src="../view3d.js?v=0.6.6"></script>
+<script src="../../depth-core.js?v=0.6.7"></script>
+<script src="../view3d.js?v=0.6.7"></script>
 <script>
-const VERSION = '0.6.6';
+const VERSION = '0.6.7';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -396,7 +395,7 @@ const photoUrl = (u, size) => u.replace('/square.', '/' + size + '.');
 function showGallery() {
   const list = species.filter(s => !group || groupOf(s.ic)[0] === group);
   $('gallery').innerHTML = list.map(s => '<button type="button" class="sp' + (chosen === s.id ? ' on' : '') + '" data-id="' + s.id + '" title="' + esc((s.common ? s.common + ' · ' : '') + s.name) + '">' +
-    (s.photo ? '<span class="ph" style="background-image:url(\'' + esc(photoUrl(s.photo.url, 'small')) + '\')"' + (s.photo.ref ? ' title="Reference photo from iNaturalist: not taken here"' : '') + '>' + (s.photo.ref ? '<span class="ref">ref</span>' : '') + '<span>' + s.obs.length + '</span></span>' : '<span class="ph"><span class="noph">no photo we can show</span><span>' + s.obs.length + '</span></span>') +
+    (s.photo ? '<span class="ph" style="background-image:url(\'' + esc(photoUrl(s.photo.url, 'small')) + '\')"' + (s.photo.ref ? ' title="Reference photo from iNaturalist: not taken here"' : '') + '>' + '<span>' + s.obs.length + '</span></span>' : '<span class="ph"><span class="noph">no photo we can show</span><span>' + s.obs.length + '</span></span>') +
     '<span class="nm"><b>' + esc(s.common || s.name) + '</b>' + (s.common ? '<em>' + esc(s.name) + '</em>' : '') + '</span></button>').join('');
   $('gallery').onclick = (e) => { const b = e.target.closest('.sp'); if (!b) return; const id = b.dataset.id; chosen = chosen === id ? null : id; showGallery(); showMarks(true); setHash(); };
 }
