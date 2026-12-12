@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.8 (2026-12-12)
+
+- Te Tapuwae o Rongokako: the sighting popup's close × sits above the photo instead of over its corner.
+
 ## 0.4.7 (2026-12-12)
 
 - Te Tapuwae o Rongokako: click a sighting's photo in its map popup to see it large, with the photographer's credit and a link to iNaturalist.

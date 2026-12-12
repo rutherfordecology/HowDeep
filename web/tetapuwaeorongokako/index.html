@@ -39,7 +39,7 @@
 .sp .nm { padding: 4px 5px 5px; font-size: 11.5px; line-height: 1.25; }
 .sp .nm b { display: block; font-weight: 600; } .sp .nm em { color: var(--grey); }
 .sp .noph { display: grid; place-items: center; height: 100%; font-size: 11px; color: var(--grey); padding: 6px; text-align: center; }
-.obs-pop { width: 220px; font: 12.5px/1.4 var(--font); }
+.obs-pop { width: 220px; font: 12.5px/1.4 var(--font); padding-top: 12px; }
 .obs-pop img { width: 100%; display: block; margin-bottom: 5px; cursor: zoom-in; }
 #lb { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 96vh; overflow: visible; }
 #lb::backdrop { background: rgba(0,0,0,.85); }
@@ -116,7 +116,7 @@
 <script src="../../depth-core.js"></script>
 <script src="../view3d.js"></script>
 <script>
-const VERSION = '0.4.7';
+const VERSION = '0.4.8';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
