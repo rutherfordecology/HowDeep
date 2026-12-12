@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=0.9.3">
+<link rel="stylesheet" href="../howdeep.css?v=1.0.0">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -37,11 +37,17 @@
 .mrbar-go { font-size: 17px; transition: transform .15s; } .mrbar:hover .mrbar-go { transform: translateX(3px); }
 @media (max-width: 1100px) { .mrbar { top: auto; bottom: calc(var(--safe-b, 0px) + 14px); font-size: 14px; padding: 8px 14px; } }
 @media (max-width: 760px) { .mrbar { display: none; } }
+.aname { font-size: 19px; line-height: 1.2; margin: 2px 0 4px; }
+.facts { font-size: 13px; color: var(--grey); line-height: 1.45; margin: 0 0 6px; } .facts a { color: inherit; }
+.mrkey { background: rgba(255,255,255,.93); padding: 8px 10px; font: 12.5px/1.6 var(--font); color: #222; box-shadow: 0 1px 6px rgba(0,0,0,.3); margin-left: 410px !important; }
+.mrkey i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #111; margin-right: 7px; vertical-align: -1px; }
+.mrkey i.sq { border-radius: 2px; border-width: 2px; }
+#areaBox .btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 </style>
 </head>
 <body>
 <div id="map"></div>
-<a class="mrbar" href="reserves/" title="New Zealand's marine reserves: each one's seabed in 3D and what's been recorded there"><span class="mrbar-dot"></span>Explore our amazing marine reserves<span class="mrbar-go">→</span></a>
+<a class="mrbar" id="mrBar" href="?reserves=1" title="New Zealand's marine reserves: each one's seabed in 3D and what's been recorded there"><span class="mrbar-dot"></span>Explore our amazing marine reserves<span class="mrbar-go">→</span></a>
 <div class="brand">
   <div class="brand-name">HowDeep <small style="opacity:.85">web</small><small id="ver"></small></div>
   <a class="brand-by" href="https://www.rutherfordecology.co.nz/" target="_blank" rel="noopener" style="text-decoration:none">by <strong>Rutherford</strong>&nbsp;<em>ecology</em></a>
@@ -78,6 +84,7 @@
   <div class="row"><label for="relief">Relief</label><input type="range" id="relief" min="0" max="10" step="1"><output id="reliefOut"></output></div>
   <div class="row"><label for="scale">Darkest at</label><input type="range" id="scale" min="0" max="23" step="1" title="Far left: set from the water on screen"><output id="scaleOut"></output></div>
   <div class="row"><label for="contours">Contours</label><select id="contours"><option value="0">Off</option><option value="-1">Auto</option><option value="1">1 m</option><option value="2">2 m</option><option value="5">5 m</option><option value="10">10 m</option><option value="20">20 m</option><option value="50">50 m</option><option value="100">100 m</option><option value="500">500 m</option></select><output id="contOut"></output></div>
+  <div class="row"><span>Reserves</span><div class="seg wide" id="mrSeg"><button type="button" data-v="1">Show</button><button type="button" data-v="0">Hide</button></div></div>
   <div class="row"><span>Offshore</span><div class="seg wide" id="offSeg"><button type="button" data-v="1">Show</button><button type="button" data-v="0">Hide</button></div></div>
   <div class="legend"><div class="ramp" id="ramp"></div><div class="ticks" id="ticks"></div></div>
 </details>
@@ -109,12 +116,14 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=0.9.3"></script>
-<script src="photos.js?v=0.9.3"></script>
-<script src="species.js?v=0.9.3"></script>
-<script src="view3d.js?v=0.9.3"></script>
+<script src="../depth-core.js?v=1.0.0"></script>
+<script src="photos.js?v=1.0.0"></script>
+<script src="reserves/reserves.js?v=1.0.0"></script>
+<script src="place3d.js?v=1.0.0"></script>
+<script src="species.js?v=1.0.0"></script>
+<script src="view3d.js?v=1.0.0"></script>
 <script>
-const VERSION = '0.9.3';
+const VERSION = '1.0.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -151,6 +160,11 @@ async function readSpot(ll) {
       (sea ? '<p class="hint">Offshore grid, one depth every 400 m or so' + (p.blend ? ', eased to meet the LiDAR nearby' : '') + '. ' + (p.h < 0 ? 'Here: ' + seaHow(p.type) + '. ' : '') + 'A reef or pin smaller than that won’t show.</p>' : '') +
       '<dl><dt>Plotter</dt><dd>' + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + '</dd><dt>Decimal</dt><dd>' + ll.lat.toFixed(6) + ', ' + lon.toFixed(6) + '</dd><dt>NZTM2000</dt><dd>' + Math.round(p.x) + ' E, ' + Math.round(p.y) + ' N</dd>' +
       (sv.length ? '<dt>Survey</dt><dd>LINZ LiDAR, ' + sv.map(q => esc(q.name) + ', ' + esc(q.when)).join('<br>') + '</dd>' : '') + '</dl>';
+    const inR = MR.length ? mrAt(MR, ll.lng, ll.lat) : null;
+    if (inR && !(area && area.sh.kind === 'reserve' && area.sh.r.slug === inR.slug)) {
+      $('spot').insertAdjacentHTML('beforeend', '<p class="hint">In <strong>' + esc(inR.name) + '</strong>. <a href="#" id="spotR">Show this reserve</a></p>');
+      $('spotR').onclick = (e) => { e.preventDefault(); selectReserve(inR); };
+    }
   } catch (e) {
     if (spot === ll) $('spot').innerHTML = '<p class="hint">Couldn’t read the depth (' + esc(e.message) + '). Click again to retry.</p>';
   }
@@ -215,35 +229,30 @@ $('pClear').onclick = () => { profile = null; profLayer.clearLayers(); hoverMark
 $('pCsv').onclick = () => saveFile('howdeep-profile.csv', 'text/csv', profileCsv());
 let resizeT; addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (profile && profile.s && !$('profile').hidden) showProfile(); }, 200); });
 
-/* ---------- an area: the 1 m LiDAR under a drawn shape ---------- */
-const AREA_MAX_HA = 100;
+/* ---------- an area: one you draw, or a marine reserve (web/reserves/reserves.js); its depths, species and 3D ---------- */
+const AREA_MAX_KM2 = 2000; // depth figures up to this; bigger areas get them on a coarser grid, the biggest none
 const areaLayer = L.layerGroup().addTo(map), spLayer = L.layerGroup().addTo(map);
-let areaSp = null; // what's been recorded in the area (web/species.js)
-const SP_MAX_KM2 = 50;
-function startSpecies(sh, g) {
-  if (areaSp) { areaSp.stop(); areaSp = null; }
-  const el = $('areaSp'); el.hidden = false;
-  if (g.m2 > SP_MAX_KM2 * 1e6) { el.innerHTML = '<div class="sub">Recorded here</div><p class="note">Species lists go up to ' + SP_MAX_KM2 + ' km²: draw a smaller area.</p>'; return; }
-  const ring = g.circle ? Array.from({ length: 48 }, (_, i) => { const q = toLonLat(g.cx + g.r * Math.cos(i * Math.PI / 24), g.cy + g.r * Math.sin(i * Math.PI / 24)); return [q[0], q[1]]; }) : sh.lls.map(l => [l.lng > 180 ? l.lng - 360 : l.lng, l.lat]);
-  const inside = (lat, lon) => { const [x, y] = toNztm(lon, lat); if (g.circle) return Math.hypot(x - g.cx, y - g.cy) <= g.r; let o = false; const r = g.ring; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
-  areaSp = speciesIn({ el, map, layer: spLayer, ring, inside });
-}
-function stopSpecies() { if (areaSp) { areaSp.stop(); areaSp = null; } $('areaSp').hidden = true; $('areaSp').innerHTML = ''; }
+let areaSp = null, area3d = null, areaRun = 0;
 const BANDS = [[0, 2], [2, 5], [5, 10], [10, 15], [15, 20], [20, 30], [30, Infinity]];
 const bandLabel = ([a, b]) => b === Infinity ? a + ' m and over' : a + '–' + b + ' m';
-const fmtHa = (m2) => m2 >= 1e4 ? (m2 / 1e4).toFixed(m2 >= 1e5 ? 0 : 1) + ' ha' : Math.round(m2).toLocaleString() + ' m²';
-// The shape in NZTM: a ring of points, or a circle; and, for each row of cells, the runs of cells inside it.
+const fmtHa = (m2) => m2 >= 1e8 ? Math.round(m2 / 1e6).toLocaleString('en-NZ') + ' km²' : m2 >= 1e4 ? (m2 / 1e4).toFixed(m2 >= 1e5 ? 0 : 1).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' ha' : Math.round(m2).toLocaleString() + ' m²';
+// The shape in NZTM: rings (a drawn outline, or a reserve's), or a circle
 function shapeNztm(sh) {
   if (sh.kind === 'circle') { const [x, y] = toNztm(sh.c.lng, sh.c.lat); return { circle: true, cx: x, cy: y, r: sh.r, x0: x - sh.r, x1: x + sh.r, y0: y - sh.r, y1: y + sh.r, m2: Math.PI * sh.r * sh.r }; }
-  const ring = sh.lls.map(l => toNztm(l.lng, l.lat));
-  let m2 = 0; for (let i = 0; i < ring.length; i++) { const [a, b] = ring[i], [c, d] = ring[(i + 1) % ring.length]; m2 += a * d - c * b; }
-  const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
-  return { ring, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), m2: Math.abs(m2) / 2 };
+  const rings = (sh.kind === 'reserve' ? sh.r.rings : [sh.lls.map(l => [l.lng, l.lat])]).map(r => r.map(([x, y]) => toNztm(x > 180 ? x - 360 : x, y)));
+  let m2 = 0; for (const ring of rings) { let a = 0; for (let i = 0; i < ring.length; i++) { const [p, q] = ring[i], [u, v] = ring[(i + 1) % ring.length]; a += p * v - u * q; } m2 += a / 2; }
+  const pts = rings.flat(), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  return { rings, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), m2: Math.abs(m2) };
+}
+// Its outline in lon, lat, for the species and the 3D
+function ringsLL(sh, g) {
+  if (g.circle) return [Array.from({ length: 64 }, (_, i) => { const q = toLonLat(g.cx + g.r * Math.cos(i * Math.PI / 32), g.cy + g.r * Math.sin(i * Math.PI / 32)); return [q[0], q[1]]; })];
+  return sh.kind === 'reserve' ? sh.r.rings : [sh.lls.map(l => [l.lng > 180 ? l.lng - 360 : l.lng, l.lat])];
 }
 function spans(g, y) { // where the row through y crosses the shape: [[xa, xb], ...]
   if (g.circle) { const dy = y - g.cy; if (Math.abs(dy) > g.r) return []; const w = Math.sqrt(g.r * g.r - dy * dy); return [[g.cx - w, g.cx + w]]; }
-  const xs = [], r = g.ring;
-  for (let i = 0; i < r.length; i++) {
+  const xs = [];
+  for (const r of g.rings) for (let i = 0; i < r.length; i++) {
     const [ax, ay] = r[i], [bx, by] = r[(i + 1) % r.length];
     if ((ay <= y) !== (by <= y)) xs.push(ax + (y - ay) / (by - ay) * (bx - ax));
   }
@@ -251,89 +260,122 @@ function spans(g, y) { // where the row through y crosses the shape: [[xa, xb], 
   const out = []; for (let i = 0; i + 1 < xs.length; i += 2) out.push([xs[i], xs[i + 1]]);
   return out;
 }
-let areaRun = 0;
+const insideG = (g, x, y) => g.circle ? Math.hypot(x - g.cx, y - g.cy) <= g.r : spans(g, y).some(([a, b]) => x >= a && x <= b);
+const AREA_RES = { color: '#ffd23f', weight: 3, opacity: 1, fill: true, fillOpacity: .06, interactive: false, dashArray: '8 5' };
+
 async function readArea(sh) {
-  const run = ++areaRun, g = shapeNztm(sh);
+  const run = ++areaRun, g = shapeNztm(sh), R = sh.kind === 'reserve' ? sh.r : null, X = R ? (MR_EXTRAS[R.slug] || {}) : {};
   area = { sh, g };
   setHash();
-  areaLayer.clearLayers(); v3dDrop();
-  (sh.kind === 'circle' ? L.circle(sh.c, { ...AREA, radius: sh.r }) : L.polygon(sh.lls, AREA)).addTo(areaLayer);
+  areaLayer.clearLayers(); drop3d(); if (areaSp) { areaSp.stop(); areaSp = null; }
+  (g.circle ? L.circle(sh.c, { ...AREA, radius: sh.r }) : L.polygon(ringsLL(sh, g).map(r => r.map(([x, y]) => [y, east(x)])), R ? AREA_RES : AREA)).addTo(areaLayer);
+  const rings = ringsLL(sh, g);
+  area3d = place3d({ rings, name: R ? R.name : 'This area', marks: X.marks, start: X.start, where: X.where, seaPoints: () => areaSp ? areaSp.seaPoints() : [] });
+  // The panel: the reserve's name and introduction, or the area's size and any reserves it's in; then depths; then species
+  const touch = !R && MR.length ? mrTouching(MR, rings) : [];
   const box = $('areaBox'); box.hidden = false;
-  startSpecies(sh, g);
-  if (g.m2 > AREA_MAX_HA * 1e4) { box.innerHTML = '<div class="sub">This area</div><p class="note err">That’s ' + fmtHa(g.m2) + '. Depths go up to ' + AREA_MAX_HA + ' ha: draw a smaller one for those.</p>' + areaClearBtn(); wireArea(); return; }
-  box.innerHTML = '<div class="sub">This area</div><p class="note">Reading the LiDAR under ' + fmtHa(g.m2) + '…</p>';
+  box.innerHTML = (R ? '<h2 class="aname">' + esc(R.name) + '</h2><p class="facts">' + esc(X.facts || 'About ' + fmtHa(g.m2) + ', ' + R.group + '.') +
+      ' <a href="' + esc(X.doc || 'https://www.doc.govt.nz/search-results/?q=' + encodeURIComponent(R.short)) + '" target="_blank" rel="noopener">DOC’s page</a></p>'
+    : '<div class="sub">This area · ' + fmtHa(g.m2) + '</div>' + (touch.length ? '<p class="hint">' + (touch.length === 1 ? 'In or overlapping ' : 'Overlapping ') + touch.map(r => '<a href="#" data-r="' + r.slug + '">' + esc(r.name) + '</a>').join(', ') + '.</p>' : '')) +
+    '<div class="btns"><button class="btn" type="button" id="a3d">View in 3D</button>' + (R ? '<button class="btn ghost" type="button" id="aOther">Choose another reserve</button>' : '') + '<button class="btn ghost" type="button" id="aClear">Clear</button></div>' +
+    '<div id="aFig"><p class="note">Reading the seabed under it…</p></div>';
+  wireArea();
+  startSpecies(sh, g, R);
+  // Depth figures: 1 m LiDAR under a small area; a coarser grid of it under a big one (a reserve can be thousands of hectares)
+  const fig = $('aFig');
+  if (g.m2 > AREA_MAX_KM2 * 1e6) { fig.innerHTML = '<p class="note">Too big for depth figures (' + fmtHa(g.m2) + '); click the sea for a depth, or draw a smaller area.</p>'; return; }
+  const level = Math.max(0, Math.min(6, Math.ceil(Math.log2(Math.sqrt(g.m2 / 1.5e6))))), cell = 2 ** level, c2 = cell * cell;
   busy(1);
   try {
-    const r = await reader(0, g.x0 - 1, g.y0 - 1, g.x1 + 1, g.y1 + 1);
+    const r = await reader(level, g.x0 - cell, g.y0 - cell, g.x1 + cell, g.y1 + cell);
     if (run !== areaRun) return;
-    let n = 0, cap = Math.ceil(g.m2 * 1.05) + 1024, X = new Float32Array(cap), Y = new Float32Array(cap), H = new Float32Array(cap), inside = 0;
-    const ox = Math.round((g.x0 + g.x1) / 2), oy = Math.round((g.y0 + g.y1) / 2);
-    for (let y = Math.floor(g.y0) + .5, row = 0; y < g.y1; y++, row++) {
-      for (const [xa, xb] of spans(g, y)) for (let x = Math.ceil(xa - .5) + .5; x <= xb; x++) {
-        inside++;
+    const st = { inside: 0, n: 0, wet: 0, sum: 0, deep: null, shallow: null, dry: null, bands: BANDS.map(() => 0), cell };
+    for (let y = Math.floor(g.y0 / cell) * cell + cell / 2, row = 0; y < g.y1; y += cell, row++) {
+      for (const [xa, xb] of spans(g, y)) for (let x = Math.ceil((xa - cell / 2) / cell) * cell + cell / 2; x <= xb; x += cell) {
+        st.inside++;
         const h = r.any ? r.at(x, y) : NaN;
-        if (h === h) {
-          if (n === cap) { cap *= 2; const grow = (a) => { const b = new Float32Array(cap); b.set(a); return b; }; X = grow(X); Y = grow(Y); H = grow(H); }
-          X[n] = x - ox; Y[n] = y - oy; H[n] = h; n++;
-        }
+        if (!(h === h)) continue;
+        st.n++;
+        if (h < 0) {
+          st.wet++; st.sum += -h;
+          if (!st.deep || h < st.deep[2]) st.deep = [x, y, h];
+          if (!st.shallow || h > st.shallow[2]) st.shallow = [x, y, h];
+          for (let i = 0; i < BANDS.length; i++) if (-h >= BANDS[i][0] && -h < BANDS[i][1]) { st.bands[i]++; break; }
+        } else if (!st.dry || h > st.dry[2]) st.dry = [x, y, h];
       }
       if (row % 200 === 199) { await new Promise(ok => setTimeout(ok)); if (run !== areaRun) return; }
     }
-    area.data = { n, X: X.subarray(0, n), Y: Y.subarray(0, n), H: H.subarray(0, n), ox, oy, inside };
-    showArea();
+    showFigures(st, c2);
   } catch (e) {
-    if (run === areaRun) { box.innerHTML = '<div class="sub">This area</div><p class="note err">Couldn’t read the LiDAR (' + esc(e.message) + '). Draw it again to retry.</p>' + areaClearBtn(); wireArea(); }
+    if (run === areaRun) fig.innerHTML = '<p class="note err">Couldn’t read the LiDAR (' + esc(e.message) + '). Select it again to retry.</p>';
   } finally { busy(-1); }
 }
-const areaClearBtn = () => '<div class="btns"><button class="btn ghost" type="button" id="aClear">Clear</button></div>';
-function showArea() {
-  const { g, data: d } = area, box = $('areaBox');
-  if (!d.n) { box.innerHTML = '<div class="sub">This area</div><p class="note">' + fmtHa(g.m2) + '. <strong>No LiDAR here</strong>: it hasn’t been surveyed, or the laser got no reading (murky water, kelp or surf). Click a spot for the offshore grid’s depth.</p>' + areaClearBtn(); wireArea(); return; }
-  let wet = 0, sum = 0, deepK = -1, shallowK = -1, dryK = -1;
-  const bands = BANDS.map(() => 0);
-  for (let k = 0; k < d.n; k++) {
-    const h = d.H[k];
-    if (h < 0) {
-      wet++; sum += -h;
-      if (deepK < 0 || h < d.H[deepK]) deepK = k;
-      if (shallowK < 0 || h > d.H[shallowK]) shallowK = k;
-      const dd = -h; for (let i = 0; i < BANDS.length; i++) if (dd >= BANDS[i][0] && dd < BANDS[i][1]) { bands[i]++; break; }
-    } else if (dryK < 0 || h > d.H[dryK]) dryK = k;
-  }
-  const dry = d.n - wet, gap = Math.max(0, d.inside - d.n), pct = (v) => (100 * v / d.inside).toFixed(v / d.inside < .1 ? 1 : 0) + '%';
-  const llOf = (k) => { const q = toLonLat(d.X[k] + d.ox, d.Y[k] + d.oy); return L.latLng(q[1], q[0] < 0 ? q[0] + 360 : q[0]); };
-  areaLayer.eachLayer(l => { if (l.options.radius === 6) areaLayer.removeLayer(l); });
-  const mark = (k, fill, tip) => L.circleMarker(llOf(k), { radius: 6, color: '#111', weight: 2, fillColor: fill, fillOpacity: 1 }).bindTooltip(tip, { className: 'place-label', direction: 'right', offset: [8, 0] }).addTo(areaLayer);
-  if (deepK >= 0) mark(deepK, '#0e1c54', 'Deepest: ' + (-d.H[deepK]).toFixed(1) + ' m');
-  if (shallowK >= 0 && shallowK !== deepK) mark(shallowK, '#f7f0c4', 'Shallowest underwater: ' + (-d.H[shallowK]).toFixed(1) + ' m');
-  const top = Math.max(...bands, 1);
-  let html = '<div class="sub">This area · ' + fmtHa(g.m2) + '</div>' +
-    (wet ? '<div class="big" style="margin-top:4px"><b>' + (-d.H[deepK]).toFixed(1) + ' m</b><span>deepest; ' + (sum / wet).toFixed(1) + ' m on average<br>where it’s under water</span></div>' : '<p class="note">All of the surveyed part is above mean sea level.</p>') +
-    '<dl class="stats" style="margin-top:8px">' +
-    '<dt>Surveyed</dt><dd>' + pct(d.n) + (gap ? ' (' + fmtHa(gap) + ' with no reading)' : '') + '</dd>' +
-    (wet ? '<dt>Under water</dt><dd>' + fmtHa(wet) + '</dd><dt>Shallowest</dt><dd>' + (-d.H[shallowK]).toFixed(1) + ' m (marked)</dd>' : '') +
-    (dry ? '<dt>Above sea level</dt><dd>' + fmtHa(dry) + (dryK >= 0 ? ', highest ' + d.H[dryK].toFixed(1) + ' m' : '') + '</dd>' : '') + '</dl>';
-  if (wet) html += '<div class="sub">Depths</div><div class="classes">' + BANDS.map((b, i) =>
-    '<span>' + bandLabel(b) + '</span><span class="bar"><i style="width:' + (100 * bands[i] / top).toFixed(1) + '%;background:rgb(' + bandColour(b) + ')"></i></span><span class="pct">' + (100 * bands[i] / wet).toFixed(bands[i] && bands[i] / wet < .01 ? 1 : 0) + '%</span>').join('') + '</div>';
-  html += '<p class="note">From LINZ’s 1 m coastal LiDAR only, one depth a square metre, from roughly mean sea level.' + (gap ? ' No reading means murky water, kelp or surf stopped the laser, or the survey didn’t reach.' : '') + '</p>' +
-    '<div class="btns"><button class="btn" type="button" id="a3d">View in 3D</button><button class="btn ghost" type="button" id="aClear">Clear</button></div>';
-  box.innerHTML = html;
-  wireArea();
+function showFigures(st, c2) {
+  const fig = $('aFig'), g = area.g;
+  if (!st.n) { fig.innerHTML = '<p class="note"><strong>No coastal LiDAR under it</strong>: it hasn’t been surveyed, or the laser got no reading (murky water, kelp or surf). Click a spot for the offshore grid’s depth' + (area.sh.kind === 'reserve' ? ', or View in 3D for the coarse grid' : '') + '.</p>'; return; }
+  const dry = st.n - st.wet, gap = Math.max(0, st.inside - st.n), pct = (v) => (100 * v / st.inside).toFixed(v / st.inside < .1 ? 1 : 0) + '%';
+  const llOf = (p) => { const q = toLonLat(p[0], p[1]); return L.latLng(q[1], east(q[0])); };
+  const mark = (p, fill, tip) => L.circleMarker(llOf(p), { radius: 6, color: '#111', weight: 2, fillColor: fill, fillOpacity: 1 }).bindTooltip(tip, { className: 'place-label', direction: 'right', offset: [8, 0] }).addTo(areaLayer);
+  if (st.deep) mark(st.deep, '#0e1c54', 'Deepest: ' + (-st.deep[2]).toFixed(1) + ' m');
+  if (st.shallow && st.shallow !== st.deep) mark(st.shallow, '#f7f0c4', 'Shallowest underwater: ' + (-st.shallow[2]).toFixed(1) + ' m');
+  const top = Math.max(...st.bands, 1);
+  let html = '<div class="sub">The seabed</div>' + (st.wet ? '<div class="big" style="margin-top:4px"><b>' + (-st.deep[2]).toFixed(1) + ' m</b><span>deepest; ' + (st.sum / st.wet).toFixed(1) + ' m on average<br>where it’s under water</span></div>' : '<p class="note">All of the surveyed part is above mean sea level.</p>') +
+    '<dl class="stats" style="margin-top:8px"><dt>LiDAR reaches</dt><dd>' + pct(st.n) + (gap ? ' (' + fmtHa(gap * c2) + ' with no reading)' : '') + '</dd>' +
+    (st.wet ? '<dt>Under water</dt><dd>' + fmtHa(st.wet * c2) + '</dd><dt>Shallowest</dt><dd>' + (-st.shallow[2]).toFixed(1) + ' m (marked)</dd>' : '') +
+    (dry ? '<dt>Above sea level</dt><dd>' + fmtHa(dry * c2) + (st.dry ? ', highest ' + st.dry[2].toFixed(1) + ' m' : '') + '</dd>' : '') + '</dl>';
+  if (st.wet) html += '<div class="classes">' + BANDS.map((b, i) =>
+    '<span>' + bandLabel(b) + '</span><span class="bar"><i style="width:' + (100 * st.bands[i] / top).toFixed(1) + '%;background:rgb(' + bandColour(b) + ')"></i></span><span class="pct">' + (100 * st.bands[i] / st.wet).toFixed(st.bands[i] && st.bands[i] / st.wet < .01 ? 1 : 0) + '%</span>').join('') + '</div>';
+  html += '<p class="note">From LINZ’s coastal LiDAR, ' + (st.cell === 1 ? 'one depth a square metre' : 'a depth every ' + st.cell + ' m') + ', from roughly mean sea level.' + (gap ? ' No reading means murky water, kelp or surf stopped the laser, or the survey didn’t reach.' : '') + '</p>';
+  fig.innerHTML = html;
 }
 function bandColour([a, b]) { // the map's own colours, at the middle of the band, with the darkest at 30 m
   const mid = b === Infinity ? a + 5 : (a + b) / 2, t = Math.min(256, Math.round(Math.min(1, mid / 30) * 256)) * 3;
   return [RAMP[t], RAMP[t + 1], RAMP[t + 2]].map(Math.round).join(',');
 }
+// What's been recorded in it (web/species.js); a reserve's species include 100 m round it, as the shore's birds and plants belong
+function startSpecies(sh, g, R) {
+  const el = $('areaSp'); el.hidden = false;
+  if (g.m2 > 50 * 1e6 && !R) { el.innerHTML = '<div class="sub">Recorded here</div><p class="note">Species lists go up to 50 km²: draw a smaller area.</p>'; return; }
+  const core = (lat, lon) => { const [x, y] = toNztm(lon > 180 ? lon - 360 : lon, lat); return insideG(g, x, y); };
+  const inside = R ? (lat, lon) => { const [x, y] = toNztm(lon > 180 ? lon - 360 : lon, lat); return insideG(g, x, y) || area3d.fromEdge(x, y) <= 100; } : core;
+  areaSp = speciesIn({ el, map, layer: spLayer, rings: ringsLL(sh, g), inside, core: R ? core : null, pad: R ? .0015 : 0,
+    where: R ? 'in the reserve or within about 100 m of it' : 'in this area', onSightings: () => { if (R && area3d) area3d.prep().catch(() => {}); } });
+}
+function clearArea() { areaRun++; area = null; area3d = null; areaLayer.clearLayers(); drop3d(); $('areaBox').hidden = true; if (areaSp) { areaSp.stop(); areaSp = null; } $('areaSp').hidden = true; $('areaSp').innerHTML = ''; setHash(); }
 function wireArea() {
-  if ($('aClear')) $('aClear').onclick = () => { areaRun++; area = null; areaLayer.clearLayers(); v3dDrop(); $('areaBox').hidden = true; stopSpecies(); setHash(); };
-  if ($('a3d')) $('a3d').onclick = v3dOpen;
+  $('aClear').onclick = clearArea;
+  $('a3d').onclick = () => area3d && area3d.open($('a3d')).catch(e => { $('aFig').insertAdjacentHTML('afterbegin', '<p class="note err">3D: ' + esc(e.message) + '</p>'); });
+  if ($('aOther')) $('aOther').onclick = showAllReserves;
+  for (const a of $('areaBox').querySelectorAll('a[data-r]')) a.onclick = (e) => { e.preventDefault(); const r = MR.find(q => q.slug === a.dataset.r); if (r) selectReserve(r); };
 }
 
-/* ---------- the area's seabed in 3D (web/view3d.js) ---------- */
-const v3dOpen = () => { if (!area || !area.data || !area.data.n) return; const g = area.g;
-  open3d({ d: area.data, cell: 1, w: g.x1 - g.x0, h: g.y1 - g.y0, title: 'The seabed in 3D · ' + fmtHa(g.m2),
-    foot: 'Drag to turn, right-drag to move, scroll to zoom; click for the depth. ' + area.data.n.toLocaleString() + ' points, one a square metre; gaps are where the laser got no reading. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0.' }); };
-const v3dDrop = drop3d;
+/* ---------- marine reserves: a layer of them all, and one picked as the area ---------- */
+let MR = [], mrDrawn = null, mrShown = store.get('web.reserves', '1') === '1';
+const mrFull = new Map();
+map.createPane('mr', map._rotatePane || undefined).style.zIndex = 390;
+async function selectReserve(r, opts = {}) {
+  $('areaBox').hidden = false; $('areaBox').innerHTML = '<h2 class="aname">' + esc(r.name) + '</h2><p class="note">Reading DOC’s boundary…</p>';
+  try {
+    const full = mrFull.get(r.slug) || await mrOne(r.name); mrFull.set(r.slug, full); full.group = r.group;
+    await readArea({ kind: 'reserve', r: full });
+    if (opts.fit !== false) { const b = L.latLngBounds(full.rings.flat().map(([x, y]) => [y, east(x)])); map.fitBounds(b, { paddingTopLeft: [wide() ? $('panel').offsetWidth + 40 : 20, 30], paddingBottomRight: [wide() ? 270 : 20, 30] }); }
+  } catch (e) { $('areaBox').innerHTML = '<p class="note err">Couldn’t get the reserve’s boundary from DOC (' + esc(e.message) + '). Try again.</p>'; }
+}
+async function drawReserves() {
+  if (mrDrawn) { mrDrawn.layer.remove(); mrDrawn.key.remove(); mrDrawn = null; }
+  for (const b of $('mrSeg').children) b.classList.toggle('on', (b.dataset.v === '1') === mrShown);
+  if (!mrShown || !MR.length) return;
+  mrDrawn = await mrDrawAll(map, MR, { pane: 'mr', lidarLayer: false, onPick: selectReserve });
+  const k = mrDrawn.key.getContainer(), keyShow = () => { k.style.display = map.getZoom() < 9 ? '' : 'none'; };
+  map.on('zoomend', keyShow); keyShow();
+}
+$('mrSeg').onclick = (e) => { if (!e.target.dataset.v) return; mrShown = e.target.dataset.v === '1'; store.set('web.reserves', mrShown ? '1' : '0'); drawReserves(); };
+function showAllReserves() {
+  if (!mrShown) { mrShown = true; store.set('web.reserves', '1'); drawReserves(); }
+  map.flyToBounds(L.latLngBounds(MR_NZ), { paddingTopLeft: [wide() ? $('panel').offsetWidth + 20 : 10, 60], paddingBottomRight: [10, 10], duration: 1.2 });
+}
+$('mrBar').onclick = (e) => { e.preventDefault(); showAllReserves(); };
+const mrReady = mrList().then(l => { MR = l; drawReserves(); }).catch(e => console.warn('reserves', e));
 
 /* ---------- links: #v=zoom/lat/lon&b=bearing&d=spot&p=profile&a=area (lat,lon;…) or c=circle (lat,lon,radius) ---------- */
 const ll5 = (l) => l.lat.toFixed(5) + ',' + l.lng.toFixed(5);
@@ -341,9 +383,10 @@ let ready = false;
 function setHash() {
   if (!ready) return;
   const c = map.getCenter(), b = Math.round(map.getBearing ? map.getBearing() : 0) % 360, sh = area && area.sh;
-  history.replaceState(null, '', '#v=' + map.getZoom() + '/' + c.lat.toFixed(5) + '/' + c.lng.toFixed(5) + (b ? '&b=' + b : '') + (spot ? '&d=' + ll5(spot) : '') +
+  const res = sh && sh.kind === 'reserve';
+  history.replaceState(null, '', location.pathname + (res ? '?r=' + sh.r.slug : '') + '#v=' + map.getZoom() + '/' + c.lat.toFixed(5) + '/' + c.lng.toFixed(5) + (b ? '&b=' + b : '') + (spot ? '&d=' + ll5(spot) : '') +
     (profile ? '&p=' + profile.lls.map(ll5).join(';') : '') +
-    (sh ? sh.kind === 'circle' ? '&c=' + ll5(sh.c) + ',' + Math.round(sh.r) : '&a=' + sh.lls.map(ll5).join(';') : ''));
+    (sh && !res ? sh.kind === 'circle' ? '&c=' + ll5(sh.c) + ',' + Math.round(sh.r) : '&a=' + sh.lls.map(ll5).join(';') : ''));
 }
 function openHash() {
   const q = Object.fromEntries(location.hash.slice(1).split('&').map(s => s.split('=')));
@@ -364,6 +407,14 @@ map.on('moveend', setHash);
 let rotT; map.on('rotate', () => { clearTimeout(rotT); rotT = setTimeout(setHash, 300); });
 addEventListener('hashchange', openHash);
 openHash();
+// ?r=name: that reserve as the area (a shared link); ?reserves=1: all of them
+{
+  const qs = new URLSearchParams(location.search), want = qs.get('r');
+  if (want || qs.has('reserves')) mrReady.then(() => {
+    const r = MR.find(q => q.slug === want);
+    if (r) selectReserve(r, { fit: !/v=/.test(location.hash) }); else showAllReserves();
+  });
+}
 $('shareBtn').onclick = () => { setHash(); shareLink($('shareBtn'), 'HowDeep: the seabed here'); };
 $('aboutBtn').onclick = () => $('about').showModal();
 $('aboutClose').onclick = () => $('about').close();

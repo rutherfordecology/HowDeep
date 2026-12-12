@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 (2026-12-13)
+
+- Marine reserves are part of HowDeep web. A Reserves layer (on by default) shows all 49, yellow with coastal LiDAR and white without, with a key when zoomed out; the top bar and "Choose another reserve" zoom out to them. Click one (or "Show this reserve" on a depth you tap inside one) and it becomes the area: its name and introduction, depth figures (on a coarser grid for big reserves), species from it and 100 m round, and 3D. Share it as web/?r=name.
+- Any area you draw gets the same: depth figures, species, and the reserves' 3D (land, the eased offshore grid, more loading as you move, sharper up close), and says which reserves it overlaps.
+- New web/place3d.js (3D for any outline); web/species.js takes several rings, a strip round them, counts in the reserve, retries and progress. web/reserves/ and the old Te Tapuwae address forward to web/.
+
 ## 0.9.3 (2026-12-12)
 
 - Marine reserves: species from the reserve and 100 m round it (was 300 m). iNaturalist and GBIF pages are each tried up to four times, and the note says how it's going (sightings so far; "iNaturalist is slow to answer; still trying…"; GBIF records of about how many).

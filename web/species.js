@@ -2,12 +2,16 @@
    surveys; GBIF's copies of iNaturalist's left out), as a gallery by group, a large card for the one you pick, and dots on the map.
    Kinds with no licensed photo of their own get one from their iNaturalist species page.
 
-   const sp = speciesIn({ el, map, layer, ring, inside })
+   const sp = speciesIn({ el, map, layer, rings, inside, core, pad, where })
      el:     the element to fill
      layer:  a Leaflet layer group for the dots
-     ring:   the area's outline, [[lon, lat], ...]
-     inside: (lat, lon) => true when the point is in the area
-   sp.stop() ends it (clears the dots); sp.nearest(containerPoint) is the dot within reach of a click, if any.
+     rings:  the area's outline, [[[lon, lat], ...], ...]
+     inside: (lat, lon) => true when a record counts (the area, and any strip round it)
+     core:   (lat, lon) => true when it's in the area itself, for "N in the reserve" (optional)
+     pad:    degrees round the outline to look in (for a strip round it); with pad, GBIF is searched by box, not outline
+     where:  words for the note, e.g. 'in the reserve or within about 100 m of it' (default 'in this area')
+   sp.stop() ends it (clears the dots); sp.nearest(containerPoint) is the dot within reach of a click, if any;
+   sp.seaPoints() is NZTM [x, y] of its sea-life sightings on iNaturalist, for where to open the 3D.
    Needs Leaflet and depth-core.js ($, esc). */
 (() => {
   const css = `
@@ -72,12 +76,15 @@
 
   function speciesIn(o) {
     if (!styled) { styled = true; const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }
-    let alive = true, species = [], group = null, chosen = null, grown = [], raf = 0;
+    let alive = true, species = [], group = null, chosen = null, grown = [], raf = 0, done = false;
     const el = o.el, map = o.map, layer = o.layer, q = (c) => el.querySelector(c);
     el.innerHTML = '<div class="sub">Recorded here <span class="hsp-n" style="text-transform:none;letter-spacing:0;font-weight:500"></span></div>' +
       '<div class="hsp-chips"></div><p class="note hsp-note">Getting iNaturalist’s sightings…</p><div class="hsp-card" hidden></div><div class="hsp-gallery"></div>';
-    const lons = o.ring.map(p => p[0]), lats = o.ring.map(p => p[1]);
-    const box = { w: Math.min(...lons), e: Math.max(...lons), s: Math.min(...lats), n: Math.max(...lats) };
+    const pts = o.rings.flat(), lons = pts.map(p => p[0]), lats = pts.map(p => p[1]), pad = o.pad || 0, where = o.where || 'in this area';
+    const box = { w: Math.min(...lons) - pad, e: Math.max(...lons) + pad, s: Math.min(...lats) - pad, n: Math.max(...lats) + pad };
+    const east = (lon) => lon < 0 ? lon + 360 : lon;
+    // Each page tried up to four times (iNaturalist and GBIF are sometimes slow or busy)
+    const tries = async (u, slow) => { for (let t = 0; ; t++) { try { return await getJson(u); } catch (e) { if (t === 3 || !alive) throw e; if (slow) slow(); await new Promise(ok => setTimeout(ok, 1500 * (t + 1))); } } };
 
     function chips() {
       const count = (g) => species.filter(s => groupOf(s.ic) === g).length;
@@ -100,7 +107,8 @@
       c.innerHTML = '<button type="button" class="x" aria-label="Close" title="Close">✕</button>' +
         '<div class="spv"></div>' +
         '<div class="body"><b>' + esc(s.common || s.name) + '</b>' + (s.common ? ' <em>' + esc(s.name) + '</em>' : '') +
-        '<br>' + [nI ? nI + ' iNaturalist sighting' + (nI > 1 ? 's' : '') : '', nG ? nG + ' other record' + (nG > 1 ? 's' : '') + ' (GBIF)' : ''].filter(Boolean).join(', ') + ' here. Its dots are on the map.' +
+        '<br>' + [nI ? nI + ' iNaturalist sighting' + (nI > 1 ? 's' : '') : '', nG ? nG + ' other record' + (nG > 1 ? 's' : '') + ' (GBIF)' : ''].filter(Boolean).join(', ') +
+        (o.core ? (s.inCore ? '; ' + s.inCore + ' in the reserve' : '; all just outside the reserve') : ' here') + '. Its dots are on the map.' +
 
         '<div class="links"><a class="btn" href="' + (taxon ? 'https://www.inaturalist.org/taxa/' + taxon : 'https://www.inaturalist.org/search?q=' + encodeURIComponent(s.name)) + '" target="_blank" rel="noopener">Find out more</a></div></div>';
       c.hidden = false;
@@ -147,49 +155,57 @@
       try {
         const bq = 'swlat=' + box.s + '&swlng=' + box.w + '&nelat=' + box.n + '&nelng=' + box.e;
         for (let page = 1, idAbove = 0; page <= 15 && alive; page++) {
-          const j = await getJson('https://api.inaturalist.org/v1/observations?' + bq + '&photos=true&verifiable=true&per_page=200&order_by=id&order=asc' + (idAbove ? '&id_above=' + idAbove : ''));
+          note('Getting iNaturalist’s sightings… ' + (all.length ? all.length + ' so far' : ''));
+          const j = await tries('https://api.inaturalist.org/v1/observations?' + bq + '&photos=true&verifiable=true&per_page=200&order_by=id&order=asc' + (idAbove ? '&id_above=' + idAbove : ''),
+            () => note('iNaturalist is slow to answer; still trying… (' + all.length + ' sightings so far)'));
           all.push(...j.results); if (j.results.length < 200) break; idAbove = j.results[j.results.length - 1].id;
         }
-      } catch (e) { note('Couldn’t get iNaturalist’s sightings (' + e.message + ').'); }
+      } catch (e) { note('Couldn’t get iNaturalist’s sightings (' + e.message + '). Draw or pick it again to retry.'); }
       if (!alive) return;
       const by = new Map();
       for (const x of all) {
         const t = x.taxon, g = x.geojson && x.geojson.coordinates;
         if (!t || !g || !o.inside(g[1], g[0])) continue;
         const key = String(t.id);
-        if (!by.has(key)) by.set(key, { id: key, name: t.name, common: t.preferred_common_name || '', ic: t.iconic_taxon_name || '', obs: [], photo: null });
+        if (!by.has(key)) by.set(key, { id: key, name: t.name, common: t.preferred_common_name || '', ic: t.iconic_taxon_name || '', obs: [], photo: null, inCore: 0 });
         const s = by.get(key), ph = (x.photos || []).find(p => p.license_code);
-        s.obs.push({ id: x.id, ll: [g[1], g[0]], when: x.observed_on || '', who: (x.user && (x.user.name || x.user.login)) || '', ph: ph ? { url: ph.url, by: ph.attribution } : null });
+        if (o.core && o.core(g[1], g[0])) s.inCore++;
+        s.obs.push({ id: x.id, ll: [g[1], east(g[0])], when: x.observed_on || '', who: (x.user && (x.user.name || x.user.login)) || '', ph: ph ? { url: ph.url, by: ph.attribution } : null });
         if (!s.photo && ph) s.photo = { url: ph.url, by: ph.attribution };
       }
       species = [...by.values()]; sort();
+      if (o.onSightings) o.onSightings();
       const nI = all.length ? species.reduce((a, s) => a + s.obs.length, 0) : 0;
       q('.hsp-n').textContent = '· ' + species.length + ' kinds, ' + nI + ' sightings';
-      note('iNaturalist’s sightings in this area. Getting other records from GBIF…');
+      note('iNaturalist’s sightings ' + where + '. Getting other records from GBIF…');
       show();
       // GBIF: the other records inside the outline
       let nG = 0; const extra = new Map(), byName = new Map(species.map(s => [s.name, s]));
       try {
-        const gq = 'geometry=' + encodeURIComponent(wkt(o.ring)) + '&hasCoordinate=true&hasGeospatialIssue=false';
+        const gq = (pad || o.rings.length > 1 ? 'decimalLatitude=' + box.s + ',' + box.n + '&decimalLongitude=' + box.w + ',' + box.e : 'geometry=' + encodeURIComponent(wkt(o.rings[0]))) + '&hasCoordinate=true&hasGeospatialIssue=false';
+        let seen = 0;
         for (let off = 0; off < 9000 && alive; off += 300) {
-          const j = await getJson('https://api.gbif.org/v1/occurrence/search?' + gq + '&limit=300&offset=' + off);
+          const j = await tries('https://api.gbif.org/v1/occurrence/search?' + gq + '&limit=300&offset=' + off);
+          seen += j.results.length; note('iNaturalist’s sightings ' + where + '. Getting other records from GBIF… ' + seen + (j.count ? ' of about ' + j.count : ''));
           for (const x of j.results) {
             if (x.datasetKey === INAT_DATASET || !x.species || x.decimalLatitude == null || x.coordinateUncertaintyInMeters > 2000) continue;
+            if (!o.inside(x.decimalLatitude, x.decimalLongitude)) continue;
             let s = byName.get(x.species);
             if (s && !s.gbifKey) s.gbifKey = x.speciesKey;
-            if (!s) { s = { id: 'g' + x.speciesKey, gbifKey: x.speciesKey, name: x.species, common: '', ic: GBIF_IC(x), obs: [], photo: null, gbifOnly: true }; byName.set(x.species, s); extra.set(s.id, s); species.push(s); }
-            s.obs.push({ id: x.key, gbif: true, ll: [x.decimalLatitude, x.decimalLongitude], when: (x.eventDate || '').slice(0, 10) || (x.year ? String(x.year) : ''), who: x.datasetName || '' });
+            if (!s) { s = { id: 'g' + x.speciesKey, gbifKey: x.speciesKey, name: x.species, common: '', ic: GBIF_IC(x), obs: [], photo: null, gbifOnly: true, inCore: 0 }; byName.set(x.species, s); extra.set(s.id, s); species.push(s); }
+            if (o.core && o.core(x.decimalLatitude, x.decimalLongitude)) s.inCore++;
+            s.obs.push({ id: x.key, gbif: true, ll: [x.decimalLatitude, east(x.decimalLongitude)], when: (x.eventDate || '').slice(0, 10) || (x.year ? String(x.year) : ''), who: x.datasetName || '' });
             nG++;
           }
           if (j.endOfRecords) break;
         }
-      } catch (e) { note('iNaturalist’s sightings in this area. (Couldn’t get GBIF’s records: ' + e.message + '.)'); }
+      } catch (e) { note('iNaturalist’s sightings ' + where + '. (Couldn’t get GBIF’s records: ' + e.message + '.)'); }
       if (!alive) return;
       sort();
       const total = species.reduce((a, s) => a + s.obs.length, 0);
       q('.hsp-n').textContent = '· ' + species.length + ' kinds, ' + total + ' records';
-      if (!species.length) note('Nothing recorded in this area on iNaturalist or GBIF yet.');
-      else note('From iNaturalist' + (nG ? ', and GBIF (' + nG + ' more: eBird, museums, herbaria and surveys)' : '') + '. Click one for where it was seen.' + (nG ? ' Hollow dots are GBIF records.' : ''));
+      if (!species.length) note('Nothing recorded ' + where + ' on iNaturalist or GBIF yet.');
+      else note('From iNaturalist' + (nG ? ', and GBIF (' + nG + ' more: eBird, museums, herbaria and surveys)' : '') + ', ' + where + '. Click one for where it was seen.' + (nG ? ' Hollow dots are GBIF records.' : ''));
       show();
       // Names and photos from iNaturalist for the kinds that need them
       const need = [...extra.values()];
@@ -200,7 +216,7 @@
             const j = await getJson('https://api.inaturalist.org/v1/taxa?q=' + encodeURIComponent(s.name) + '&per_page=5');
             const t = (j.results || []).find(r => r.name === s.name) || (j.results || []).find(r => r.matched_term === s.name);
             const same = t && species.find(x => x.id === String(t.id) && x !== s);
-            if (same) { same.obs.push(...s.obs); species = species.filter(x => x !== s); continue; }
+            if (same) { same.obs.push(...s.obs); same.inCore = (same.inCore || 0) + (s.inCore || 0); species = species.filter(x => x !== s); continue; }
             if (t) { s.common = t.preferred_common_name || ''; if (t.iconic_taxon_name) s.ic = t.iconic_taxon_name; s.inat = t.id; const ph = t.default_photo; if (ph && ph.license_code && ph.square_url) s.photo = { url: ph.square_url, by: ph.attribution, ref: true }; }
           } catch (e) {}
           if (Date.now() - last > 1500) { last = Date.now(); show(); }
@@ -220,11 +236,14 @@
       await Promise.all([two(), two()]);
       const none = species.filter(s => !s.photo);
       await Promise.all([0, 1].map(async () => { for (let s; alive && (s = none.shift());) { const p = window.spFirst && await spFirst(s).catch(() => null); if (p) s.photo = { url: p.thumb, by: p.by, ref: true }; } }));
-      sort(); show();
+      sort(); show(); done = true; if (o.onDone) o.onDone();
     })();
 
+    const MARINE = ['Fish', 'Shellfish & snails', 'Other sea life', 'Seaweeds'];
     return {
       nearest,
+      seaPoints: () => species.filter(s => MARINE.includes(groupOf(s.ic)[0])).flatMap(s => s.obs.filter(x => !x.gbif).map(x => toNztm(x.ll[1] > 180 ? x.ll[1] - 360 : x.ll[1], x.ll[0]))),
+      ready: () => done,
       stop() { alive = false; layer.clearLayers(); map.off('mousemove', onMove); map.getContainer().removeEventListener('click', onPop); }
     };
   }
