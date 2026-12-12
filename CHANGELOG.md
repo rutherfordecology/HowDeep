@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2 (2026-12-12)
+
+- 3D tiles load three at a time.
+
 ## 0.6.1 (2026-12-12)
 
 - 3D: a loaded tile the view still wants (waiting for its siblings) is never let go, so detail can't go round in circles loading.

@@ -163,10 +163,10 @@
     if (sig !== v.baseSig) { v.baseSig = sig; v.sheet.geometry.setIndex(new THREE.BufferAttribute(sheetIndex(m.d, m.cell || 1, fine).idx, 1)); }
     v.tileQ = need.sort((a, q) => a.far / a.c - q.far / q.c); // near and coarse first
     $('v3dLod').textContent = 'Loading detail… ' + need.length; $('v3dLod').hidden = !need.length;
-    if (need.length && !v.tileBusy) loadTiles();
+    while (need.length && (v.workers || 0) < 3) loadTiles(); // three at a time: mostly waiting on the network
   }
   async function loadTiles() {
-    const v = view, m = model; v.tileBusy = true;
+    const v = view, m = model; v.workers = (v.workers || 0) + 1; v.tileBusy = true;
     try {
       while (v.tileQ.length && m === model) {
         const q = v.tileQ.shift(); if (v.tiles.has(q.k)) continue;
@@ -185,8 +185,9 @@
           for (const o of old.slice(0, v.tiles.size - KEEP)) { freeTile(o); v.tiles.delete(o.k); }
         }
         lod();
+        if (v.workers > Math.max(1, v.tileQ.length)) break;
       }
-    } finally { v.tileBusy = false; }
+    } finally { v.workers--; v.tileBusy = v.workers > 0; }
   }
   function build() {
     const d = model.d, v = view, cell = model.cell || 1;
