@@ -26,6 +26,10 @@ GEBCO's type identifier grid is packed in too, so each offshore reading says whe
 
 `web/index.html` is a computer version (`/web/`, linked from the phone version on a wide screen as **Computer version**). Draw an area (a shape, a rectangle or a circle, up to 100 ha) for the LiDAR under it: how much was surveyed, the deepest and shallowest water (marked on the map), the average depth and the share in each depth band. **View in 3D** shows that seabed as one point a square metre (three.js, after HowTall?'s 3D view). It has the profile across the bottom of the screen, the same map and Layers box, and Share. Only the LiDAR is used for an area; there's no point cloud, as LINZ's coastal point clouds are only on the LINZ Data Service, which a web page can't read.
 
+## Te Tapuwae o Rongokako
+
+`web/tetapuwaeorongokako/index.html` is a page for Te Tapuwae o Rongokako Marine Reserve: DOC's boundary (from DOC Marine Reserves, built in), the seabed's numbers from LINZ's coastal LiDAR, a 3D view of the reserve and about 300 m of shore (a point every 4 m: coastal LiDAR, then LINZ's land LiDAR, then GEBCO past where the laser reached; a no-reading patch the LiDAR closes round stays a hole), and the iNaturalist sightings with photos in the reserve or within about 300 m of it, read live. The 3D view is `web/view3d.js`, shared with HowDeep web.
+
 ## How it works
 
 Static files, no build step. `depth-core.js` holds what both pages share: LINZ's Cloud-Optimised GeoTIFFs (one per Topo50 sheet, with overviews) read block by block straight from the [nz-coastal](https://registry.opendata.aws/nz-coastal/) bucket, so new surveys appear when LINZ adds them; GEBCO; a spot's depth (a spot with no LiDAR value but LiDAR within about 50 m is a gap, not open sea); the depth shading and its colours; the Layers box; the profile; sharing. `howdeep.css` is the shared look. `index.html` (phones, and computers) and `web/index.html` (computers) each set up their own map and panel, so a fix to the depth maths is made once, in `depth-core.js`.

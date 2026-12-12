@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (2026-12-12)
+
+- Te Tapuwae o Rongokako Marine Reserve (`/web/tetapuwaeorongokako/`): DOC's boundary on the map; the seabed in numbers (how much the LiDAR covers, to what depth, the depth bands); the reserve and about 300 m of shore in 3D, a point every 4 m, joining LINZ's coastal LiDAR, LINZ's land LiDAR and, further out than the laser reached, the offshore grid (paler); and the species photographed in or within about 300 m of it on iNaturalist, by group, each with where it was seen.
+- The 3D view is its own file (`web/view3d.js`), shared by HowDeep web and the reserve page. The LiDAR reader can read LINZ's land LiDAR too.
+
 ## 0.3.5 (2026-12-12)
 
 - HowDeep web: Height × in the 3D view moves in steps of 0.1 and stretches the seabed from its middle height, so it no longer jumps up out of view as you drag.

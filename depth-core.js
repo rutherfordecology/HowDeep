@@ -16,6 +16,7 @@ const store = {
 /* ---------- LINZ's national coastal grid: one COG per Topo50 sheet, NZTM, with overviews ---------- */
 const BUCKET = 'https://nz-coastal.s3.ap-southeast-2.amazonaws.com/';
 const GRID = BUCKET + 'new-zealand/new-zealand/dem_1m/2193/';
+const LAND_GRID = 'https://nz-elevation.s3.ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dem_1m/2193/'; // LINZ's national land LiDAR, laid out the same way
 const SHEET_W = 24000, SHEET_H = 36000, BLOCK = 512, MAX_LEVEL = 6; // level k has 2^k m cells
 const MIN_ZOOM = 9, SURVEY_LINE_TO = 12; // LiDAR colours from zoom 9; the surveyed coast's pink outline up to zoom 12
 proj4.defs('EPSG:2193', '+proj=tmerc +lat_0=0 +lon_0=173 +k=0.9996 +x_0=1600000 +y_0=10000000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
@@ -47,15 +48,15 @@ async function steady(job) {
   } finally { const next = waiting.shift(); next ? next() : reading--; }
 }
 const tiffs = new Map(), blocks = new Map(), BLOCKS_MAX = 260; // a block is up to 1 MB
-const sheets = () => keep(tiffs, 'list', () => getJson(GRID + 'collection.json').then(c =>
+const sheets = (grid = GRID) => keep(tiffs, grid + 'list', () => getJson(grid + 'collection.json').then(c =>
   new Set(c.links.filter(l => l.rel === 'item').map(l => l.href.replace(/^.*\//, '').replace('.json', '')))));
-const levelImage = (sheet, k) => keep(tiffs, sheet + '/' + k, () =>
-  keep(tiffs, sheet, () => GeoTIFF.fromUrl(GRID + sheet + '.tiff')).then(f => f.getImage(k)));
-function block(sheet, k, bx, by) {
-  const key = sheet + '/' + k + '/' + bx + '/' + by, hit = blocks.get(key);
+const levelImage = (sheet, k, grid = GRID) => keep(tiffs, grid + sheet + '/' + k, () =>
+  keep(tiffs, grid + sheet, () => GeoTIFF.fromUrl(grid + sheet + '.tiff')).then(f => f.getImage(k)));
+function block(sheet, k, bx, by, grid = GRID) {
+  const key = grid + sheet + '/' + k + '/' + bx + '/' + by, hit = blocks.get(key);
   if (hit) { blocks.delete(key); blocks.set(key, hit); return hit; }
   const p = keep(blocks, key, () => steady(async () => {
-    const im = await levelImage(sheet, k), W = im.getWidth(), H = im.getHeight();
+    const im = await levelImage(sheet, k, grid), W = im.getWidth(), H = im.getHeight();
     const x0 = bx * BLOCK, y0 = by * BLOCK, w = Math.min(BLOCK, W - x0), h = Math.min(BLOCK, H - y0);
     if (w <= 0 || h <= 0) return null;
     const [d] = await im.readRasters({ window: [x0, y0, x0 + w, y0 + h] });
@@ -64,9 +65,10 @@ function block(sheet, k, bx, by) {
   while (blocks.size > BLOCKS_MAX) blocks.delete(blocks.keys().next().value);
   return p;
 }
-/* Loads the blocks under an NZTM box at one level, and gives back functions that look heights up in them. */
-async function reader(k, xMin, yMin, xMax, yMax) {
-  const have = await sheets(), res = 2 ** k, got = new Map(), jobs = [];
+/* Loads the blocks under an NZTM box at one level, and gives back functions that look heights up in them.
+   grid: the coastal LiDAR (GRID) unless another LINZ grid laid out the same way is given, such as LAND_GRID. */
+async function reader(k, xMin, yMin, xMax, yMax, grid = GRID) {
+  const have = await sheets(grid), res = 2 ** k, got = new Map(), jobs = [];
   const id = (row, col, bx, by) => row * 1e7 + col * 1e4 + by * 100 + bx;
   const clampBlock = (v, size) => Math.max(0, Math.min(Math.floor((size / res - 1e-6) / BLOCK), Math.floor(v / res / BLOCK)));
   for (let row = rowAt(yMax); row <= rowAt(yMin); row++) for (let col = colAt(xMin); col <= colAt(xMax); col++) {
@@ -75,7 +77,7 @@ async function reader(k, xMin, yMin, xMax, yMax) {
     const L = sheetLeft(col), T = sheetTop(row);
     for (let by = clampBlock(T - yMax, SHEET_H); by <= clampBlock(T - yMin, SHEET_H); by++)
       for (let bx = clampBlock(xMin - L, SHEET_W); bx <= clampBlock(xMax - L, SHEET_W); bx++)
-        jobs.push(block(s, k, bx, by).then(v => { if (v) got.set(id(row, col, bx, by), v); }));
+        jobs.push(block(s, k, bx, by, grid).then(v => { if (v) got.set(id(row, col, bx, by), v); }));
   }
   await Promise.all(jobs);
   let lk = -1, lb = null;

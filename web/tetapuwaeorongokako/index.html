@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b3a53">
+<title>Te Tapuwae o Rongokako Marine Reserve · HowDeep</title>
+<meta name="description" content="Te Tapuwae o Rongokako Marine Reserve, north of Gisborne: the seabed and shore from LINZ's LiDAR, in 3D, and the species photographed there on iNaturalist.">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="../../howdeep.css">
+<style>
+.panel { width: 430px; }
+.leaflet-top.leaflet-left { left: 454px; }
+.place h1 { font-size: 20px; line-height: 1.2; margin: 2px 0 4px; }
+.place .facts { font-size: 13px; color: var(--grey); line-height: 1.45; }
+.place .facts a { color: inherit; }
+.tools { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 10px; }
+.tools .btn { min-height: 36px; font-size: 13.5px; display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.sub { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--grey); margin: 14px 0 5px; }
+.note { font-size: 12.5px; color: var(--grey); line-height: 1.4; margin-top: 6px; }
+.classes { display: grid; grid-template-columns: 74px 1fr 40px; gap: 4px 8px; align-items: center; font-size: 12.5px; }
+.classes .bar { height: 10px; background: var(--wash); } .classes .bar i { display: block; height: 100%; }
+.classes .pct { text-align: right; color: var(--grey); font-variant-numeric: tabular-nums; }
+.stats { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13.5px; margin-bottom: 6px; }
+.stats dt { color: var(--grey); } .stats dd { font-weight: 500; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips button { border: 1px solid var(--rule); background: var(--bg); color: var(--text); font: 500 12.5px var(--font); padding: 4px 9px; cursor: pointer; }
+.chips button.on { background: var(--base); color: #fff; border-color: var(--base); }
+.chips button i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+.gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.sp { border: 1px solid var(--rule); background: var(--bg); color: var(--text); padding: 0; cursor: pointer; text-align: left; font: inherit; display: flex; flex-direction: column; }
+.sp.on { outline: 3px solid #ffd23f; outline-offset: -1px; }
+.sp .ph { display: block; aspect-ratio: 1; background: var(--wash) center / cover no-repeat; position: relative; }
+.sp .ph span { position: absolute; inset: auto 4px 4px auto; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; padding: 0 5px; }
+.sp .nm { padding: 4px 5px 5px; font-size: 11.5px; line-height: 1.25; }
+.sp .nm b { display: block; font-weight: 600; } .sp .nm em { color: var(--grey); }
+.sp .noph { display: grid; place-items: center; height: 100%; font-size: 11px; color: var(--grey); padding: 6px; text-align: center; }
+.obs-pop { width: 220px; font: 12.5px/1.4 var(--font); }
+.obs-pop img { width: 100%; display: block; margin-bottom: 5px; }
+.obs-pop a { color: var(--base-2); }
+.leaflet-popup-content { margin: 10px 12px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="brand">
+  <div class="brand-name">HowDeep <small style="opacity:.85">web</small><small id="ver"></small></div>
+  <a class="brand-by" href="https://www.rutherfordecology.co.nz/" target="_blank" rel="noopener" style="text-decoration:none">by <strong>Rutherford</strong>&nbsp;<em>ecology</em></a>
+</div>
+
+<div class="panel" id="panel">
+  <div class="scroll">
+    <div class="place">
+      <h1>Te Tapuwae o Rongokako Marine Reserve</h1>
+      <p class="facts">2,452 ha of sea off Pouawa and Whangara, about 16 km north of Gisborne, set up in 1999 with the support of Ngāti Konohi, who hold mana whenua here. Nothing may be taken. It runs out from mean high water springs. <a href="https://www.doc.govt.nz/te-tapuwae-o-rongokako" target="_blank" rel="noopener">DOC’s page</a></p>
+      <div class="tools">
+        <button class="btn" type="button" id="b3d" disabled>View in 3D</button>
+        <button class="btn ghost" type="button" id="shareBtn" title="Copy a link to this view">Share</button>
+        <a class="btn ghost" href="../" title="HowDeep for computers: any area round the coast">HowDeep web</a>
+      </div>
+    </div>
+    <div id="seabed"><div class="sub">The seabed</div><p class="note">Reading LINZ’s LiDAR for the reserve…</p></div>
+    <div id="spot"></div>
+    <div class="sub">Photographed here <span id="spN" style="text-transform:none;letter-spacing:0;font-weight:500"></span></div>
+    <div class="chips" id="chips"></div>
+    <p class="note" id="spNote">Getting the iNaturalist sightings…</p>
+    <div class="gallery" id="gallery"></div>
+  </div>
+  <p class="nav"><strong>Not for navigation.</strong> Depths are from roughly mean sea level: add or take off the tide.</p>
+  <div class="webnav" style="display:flex;justify-content:center;gap:8px;padding-top:6px"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog"><span data-icon="info" data-icon-size="15"></span>About</button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener"><span data-icon="coffee" data-icon-size="15"></span>Buy me a coffee</a></div>
+</div>
+
+<details class="layers" id="layers" open>
+  <summary>Layers</summary>
+  <div class="seg" id="baseSeg"><button type="button" data-v="aerial">Aerial</button><button type="button" data-v="map">Map</button></div>
+  <div class="row"><label for="opacity">Depths</label><input type="range" id="opacity" min="0" max="100" step="5"><output id="opacityOut"></output></div>
+  <div class="row"><label for="relief">Relief</label><input type="range" id="relief" min="0" max="10" step="1"><output id="reliefOut"></output></div>
+  <div class="row"><label for="scale">Darkest at</label><input type="range" id="scale" min="0" max="23" step="1" title="Far left: set from the water on screen"><output id="scaleOut"></output></div>
+  <div class="row"><label for="contours">Contours</label><select id="contours"><option value="0">Off</option><option value="-1">Auto</option><option value="1">1 m</option><option value="2">2 m</option><option value="5">5 m</option><option value="10">10 m</option><option value="20">20 m</option><option value="50">50 m</option><option value="100">100 m</option><option value="500">500 m</option></select><output id="contOut"></output></div>
+  <div class="row"><span>Offshore</span><div class="seg wide" id="offSeg"><button type="button" data-v="1">Show</button><button type="button" data-v="0">Hide</button></div></div>
+  <div class="row"><span>Sightings</span><div class="seg wide" id="obsSeg"><button type="button" data-v="1">Show</button><button type="button" data-v="0">Hide</button></div></div>
+  <div class="legend"><div class="ramp" id="ramp"></div><div class="ticks" id="ticks"></div></div>
+</details>
+<div class="cursor" id="cursor" hidden></div>
+<div class="busy" id="busy" role="status" hidden>Reading depths…</div>
+
+<dialog id="about">
+  <div class="about">
+    <h2>Te Tapuwae o Rongokako</h2>
+    <p>The reserve’s boundary is DOC’s. The map and the 3D view put together three sources. Near shore, LINZ’s 2025 coastal LiDAR (the Pariokonini Point to Young Nicks and Anaura Bay to Tolaga Bay surveys): a laser that reaches the seabed through clear water, a depth every metre, here about the inner half of the reserve. On land, LINZ’s national LiDAR. Further out, past where the laser reached, the GEBCO 2026 world grid: a depth every 400 m or so, shown paler in 3D. Where the laser got no reading close in (murky water, kelp or surf) there’s a hole rather than a guess.</p>
+    <p><strong>View in 3D</strong> shows the reserve and a strip of shore about 300 m wide, a point every 4 m. Drag to turn, right-drag to move, scroll to zoom, and click for a depth. <strong>Height ×</strong> stretches it upright.</p>
+    <h3>Species</h3>
+    <p>Sightings with photos on <a href="https://www.inaturalist.org/" target="_blank" rel="noopener">iNaturalist</a> inside the reserve or within about 300 m of it, so the shore’s birds and plants are in too. Read live, so new sightings appear. Photos are shown where the photographer has given them a Creative Commons licence, with their name; click a sighting on the map for the original. Where a sighting is in the wrong place or misnamed, fix it on iNaturalist.</p>
+    <h3>How far to trust it</h3>
+    <p><strong>Not for navigation.</strong> Depths are from roughly mean sea level (New Zealand Vertical Datum 2016); charts measure from about the lowest tide. The marine reserve’s rules and boundary are DOC’s: check them with DOC before you go.</p>
+    <h3>Sources</h3>
+    <p>Boundary: Department of Conservation, DOC Marine Reserves. LiDAR: Toitū Te Whenua Land Information New Zealand, CC BY 4.0. GEBCO Bathymetric Compilation Group 2026, The GEBCO_2026 Grid; GEBCO does not endorse this app. Sightings: iNaturalist and its observers, each photo under its own licence. Imagery © Esri and its data providers; © OpenStreetMap contributors. 3D: three.js.</p>
+    <p id="aboutVer" style="color:var(--grey);font-size:12px"></p>
+  </div>
+  <div class="about-foot"><button class="btn" type="button" id="aboutClose">Close</button></div>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
+<script src="../../icons.js"></script>
+<script src="../../depth-core.js"></script>
+<script src="../view3d.js"></script>
+<script>
+const VERSION = '0.4.0';
+$('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
+document.documentElement.style.setProperty('--panel-h', '0px');
+
+/* ---------- the reserve: DOC Marine Reserves (DOC's ArcGIS layer), lon, lat ---------- */
+const RESERVE = [[178.2691,-38.6003],[178.19766,-38.63891],[178.18379,-38.6097],[178.18445,-38.60946],[178.18508,-38.60855],[178.18538,-38.60829],[178.18584,-38.60812],[178.18666,-38.60793],[178.1895,-38.60762],[178.18984,-38.60746],[178.18989,-38.60734],[178.19109,-38.60712],[178.19138,-38.60721],[178.19207,-38.60715],[178.19239,-38.60725],[178.19321,-38.60721],[178.19542,-38.60695],[178.19652,-38.60669],[178.19706,-38.6065],[178.19796,-38.60605],[178.19884,-38.60551],[178.19916,-38.60518],[178.19984,-38.60412],[178.2001,-38.60331],[178.20063,-38.60215],[178.20079,-38.60135],[178.20015,-38.59951],[178.20005,-38.59813],[178.19976,-38.5966],[178.19994,-38.59535],[178.19989,-38.59392],[178.19975,-38.59291],[178.19984,-38.59215],[178.20011,-38.59157],[178.20126,-38.58969],[178.20166,-38.58914],[178.20245,-38.58828],[178.20277,-38.58776],[178.20309,-38.58739],[178.20475,-38.58616],[178.20666,-38.58457],[178.20791,-38.58371],[178.20959,-38.58214],[178.21029,-38.5816],[178.211,-38.58116],[178.21158,-38.58062],[178.21253,-38.57997],[178.21334,-38.57927],[178.21374,-38.57903],[178.21492,-38.57846],[178.21681,-38.57767],[178.21889,-38.57693],[178.22009,-38.57658],[178.22047,-38.57654],[178.2691,-38.6003]];
+const STRIP = 300; // metres of shore beyond the boundary, for the land and its sightings
+const RING = RESERVE.map(([x, y]) => toNztm(x, y));
+const insideReserve = (x, y) => { let o = false; for (let i = 0, j = RING.length - 1; i < RING.length; j = i++) { const [xi, yi] = RING[i], [xj, yj] = RING[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
+const fromEdge = (x, y) => { let best = Infinity; for (let i = 0; i + 1 < RING.length; i++) { const [ax, ay] = RING[i], [bx, by] = RING[i + 1], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy; let t = l2 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); best = Math.min(best, Math.hypot(ax + t * dx - x, ay + t * dy - y)); } return best; };
+const near = (x, y) => insideReserve(x, y) || fromEdge(x, y) <= STRIP;
+
+/* ---------- the map ---------- */
+const map = L.map('map', { zoomControl: false, minZoom: 4, maxZoom: 20, rotate: true, touchRotate: true, shiftKeyRotate: true, pitchDrag: true,
+  rotateControl: { position: 'topleft', closeOnZeroBearing: true, visualizePitch: false } });
+{ const turn = map._setPitchAndBearing.bind(map); map._setPitchAndBearing = (pitch, bearing) => turn(0, bearing); }
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+map.createPane('depths', map._rotatePane || undefined).style.zIndex = 300;
+map.createPane('reserve', map._rotatePane || undefined).style.zIndex = 420;
+const bases = {
+  aerial: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 18, attribution: 'Imagery © Esri and its data providers' }),
+  map: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' })
+};
+const depths = new DepthLayer({ pane: 'depths', minZoom: 4, maxZoom: 20, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1, attribution: 'Depths: <a href="https://registry.opendata.aws/nz-coastal/">Toitū Te Whenua LINZ</a>, CC BY 4.0; offshore <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa">GEBCO 2026</a>; boundary DOC; sightings <a href="https://www.inaturalist.org/">iNaturalist</a>' }).addTo(map);
+depths.on('load', autoScale); map.on('moveend', autoScale);
+const reserveLine = L.polygon(RESERVE.map(([x, y]) => [y, x]), { pane: 'reserve', color: '#ffd23f', weight: 3, dashArray: '8 5', fill: false, interactive: false }).addTo(map);
+const fitReserve = () => map.fitBounds(reserveLine.getBounds(), { paddingTopLeft: [460, 30], paddingBottomRight: [270, 30], animate: false });
+layersBox();
+
+/* ---------- a spot's depth ---------- */
+let spot = null, spotMark = null;
+async function readSpot(ll) {
+  spot = ll; setHash();
+  if (!spotMark) spotMark = L.circleMarker(ll, { radius: 6, color: '#111', weight: 2, fillColor: '#ffd23f', fillOpacity: 1, interactive: false }).addTo(map);
+  spotMark.setLatLng(ll).addTo(map);
+  $('spot').innerHTML = '<div class="sub">This spot</div><p class="note">Reading…</p>';
+  try {
+    const p = await depthOf(ll);
+    if (spot !== ll) return;
+    const sea = p.src === 'gebco', lon = west(ll.lng);
+    $('spot').innerHTML = '<div class="sub">This spot <button type="button" class="bmc" id="spotX" style="float:right;padding:0;font-size:12px">✕</button></div>' + (p.src
+      ? '<div class="big" style="margin-top:2px"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? 'deep, from roughly<br>mean sea level' : 'above roughly mean sea level') + '</span></div>'
+      : '<p class="none">No bathymetric data here</p>' + (p.why === 'gap' ? '<p class="note">The LiDAR survey got no reading here. Murky water, kelp or breaking waves can stop the laser.</p>' : '')) +
+      '<p class="note">' + (sea ? 'Offshore grid, a depth every 400 m or so. ' : p.src ? 'LiDAR. ' : '') + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + (insideReserve(p.x, p.y) ? ' · in the reserve' : '') + '</p>';
+    $('spotX').onclick = () => { spot = null; spotMark.remove(); $('spot').innerHTML = ''; setHash(); };
+  } catch (e) { if (spot === ll) $('spot').innerHTML = '<p class="note">Couldn’t read the depth (' + esc(e.message) + ').</p>'; }
+}
+map.on('click', (e) => readSpot(e.latlng));
+map.on('mousemove', (e) => {
+  if (failTimer) return;
+  const { h, off } = depths.depthAt(e.latlng);
+  $('cursor').hidden = !(h < 0);
+  if (h < 0) $('cursor').textContent = off ? '≈ ' + Math.round(-h) + ' m' : dep(h);
+});
+map.on('mouseout', () => { if (!failTimer) $('cursor').hidden = true; });
+
+/* ---------- the reserve's seabed and shore: a point every 4 m ---------- */
+const CELL = 4, LEVEL = 2; // LINZ's overview with 4 m cells
+const BANDS = [[0, 5], [5, 10], [10, 15], [15, 20], [20, 25], [25, Infinity]];
+let terrain = null;
+async function readTerrain() {
+  const xs = RING.map(p => p[0]), ys = RING.map(p => p[1]);
+  const X0 = Math.floor((Math.min(...xs) - STRIP) / CELL) * CELL, X1 = Math.max(...xs) + STRIP, Y0 = Math.floor((Math.min(...ys) - STRIP) / CELL) * CELL, Y1 = Math.max(...ys) + STRIP;
+  const lls = RESERVE.map(p => p[0]), las = RESERVE.map(p => p[1]);
+  busy(1);
+  try {
+    const [coast, land, sea] = await Promise.all([reader(LEVEL, X0, Y0, X1, Y1), reader(LEVEL, X0, Y0, X1, Y1, LAND_GRID).catch(() => ({ any: false })),
+      seaReader(Math.min(...lls) - .02, Math.min(...las) - .02, Math.max(...lls) + .02, Math.max(...las) + .02)]);
+    const W = Math.ceil((X1 - X0) / CELL), H = Math.ceil((Y1 - Y0) / CELL), C = new Float32Array(W * H).fill(NaN);
+    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) C[r * W + c] = coast.any ? coast.at(X0 + (c + .5) * CELL, Y0 + (r + .5) * CELL) : NaN;
+    // Where the laser got no reading: a patch joined to the open sea past the survey gets the offshore grid;
+    // a patch the LiDAR closes round (kelp, murk, surf) stays a hole rather than a guess.
+    const inRm = new Uint8Array(W * H), fill = new Uint8Array(W * H), todo = [];
+    for (let r = 0; r < H; r++) { const y = Y0 + (r + .5) * CELL; for (let c = 0; c < W; c++) inRm[r * W + c] = insideReserve(X0 + (c + .5) * CELL, y) ? 1 : 0; }
+    const R = Math.round(50 / CELL), wide = new Uint8Array(W * H), nearL = new Uint8Array(W * H); // LiDAR within about 50 m, in two passes
+    for (let r = 0; r < H; r++) { let run = 0; for (let c = 0; c < W + R; c++) { if (c < W && C[r * W + c] === C[r * W + c]) run = R * 2 + 1; else if (run) run--; const t = c - R; if (t >= 0 && t < W && run) wide[r * W + t] = 1; } }
+    for (let c = 0; c < W; c++) { let run = 0; for (let r = 0; r < H + R; r++) { if (r < H && wide[r * W + c]) run = R * 2 + 1; else if (run) run--; const t = r - R; if (t >= 0 && t < H && run) nearL[t * W + c] = 1; } }
+    for (let i = 0; i < W * H; i++) if (inRm[i] && !(C[i] === C[i]) && !nearL[i]) { fill[i] = 1; todo.push(i); } // seeds: well away from any LiDAR
+    while (todo.length) { // spread through the no-reading cells joined to them
+      const i = todo.pop(), c = i % W;
+      for (const j of [c > 0 ? i - 1 : -1, c < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < W * H && !fill[j] && inRm[j] && !(C[j] === C[j])) { fill[j] = 1; todo.push(j); }
+    }
+    const ox = Math.round((X0 + X1) / 2), oy = Math.round((Y0 + Y1) / 2), cap = W * H;
+    const PX = new Float32Array(cap), PY = new Float32Array(cap), PH = new Float32Array(cap), PK = new Uint8Array(cap);
+    let n = 0, cells = 0, lidarWet = 0, sum = 0, deepL = 0, deepAll = 0; const bands = BANDS.map(() => 0);
+    for (let r = 0; r < H; r++) {
+      const y = Y0 + (r + .5) * CELL;
+      for (let c = 0; c < W; c++) {
+        const x = X0 + (c + .5) * CELL, inR = inRm[r * W + c] === 1;
+        if (!inR && fromEdge(x, y) > STRIP) continue;
+        let h = C[r * W + c], k = 0;
+        if (!(h === h)) { const l = land.any ? land.at(x, y) : NaN; if (l === l) { h = l; k = 1; } }
+        if (!(h === h) && inR && fill[r * W + c]) { const q = toLonLat(x, y), g = sea.at(east(q[0]), q[1]); if (g < 0) { h = g; k = 2; } }
+        if (inR) {
+          cells++;
+          if (h < 0) { deepAll = Math.max(deepAll, -h); if (k === 0) { lidarWet++; sum += -h; deepL = Math.max(deepL, -h); for (let i = 0; i < BANDS.length; i++) if (-h >= BANDS[i][0] && -h < BANDS[i][1]) { bands[i]++; break; } } }
+        } else if (!(h >= 0)) continue; // beside the reserve, only the shore
+        if (!(h === h)) continue;
+        PX[n] = x - ox; PY[n] = y - oy; PH[n] = h; PK[n] = k; n++;
+      }
+      if (r % 40 === 39) await new Promise(ok => setTimeout(ok));
+    }
+    terrain = { d: { n, X: PX.subarray(0, n), Y: PY.subarray(0, n), H: PH.subarray(0, n), K: PK.subarray(0, n), ox, oy }, w: X1 - X0, h: Y1 - Y0, cells, lidarWet, sum, deepL, deepAll, bands };
+    showSeabed();
+  } catch (e) { $('seabed').innerHTML = '<div class="sub">The seabed</div><p class="note">Couldn’t read LINZ’s LiDAR (' + esc(e.message) + '). Reload to retry.</p>'; }
+  finally { busy(-1); }
+}
+function showSeabed() {
+  const t = terrain, pct = Math.round(100 * t.lidarWet / t.cells), top = Math.max(...t.bands, 1);
+  const col = ([a, b]) => { const m = b === Infinity ? a + 3 : (a + b) / 2, i = Math.min(256, Math.round(Math.min(1, m / 30) * 256)) * 3; return RAMP[i] + ',' + RAMP[i + 1] + ',' + RAMP[i + 2]; };
+  $('seabed').innerHTML = '<div class="sub">The seabed</div>' +
+    '<dl class="stats"><dt>LiDAR seabed</dt><dd>' + pct + '% of the reserve, inshore, to ' + t.deepL.toFixed(1) + ' m</dd>' +
+    '<dt>Average</dt><dd>' + (t.sum / Math.max(1, t.lidarWet)).toFixed(1) + ' m deep, where the LiDAR reached</dd>' +
+    '<dt>Further out</dt><dd>to about ' + Math.round(t.deepAll) + ' m, from the offshore grid</dd></dl>' +
+    '<div class="classes">' + BANDS.map((b, i) => '<span>' + (b[1] === Infinity ? b[0] + ' m +' : b[0] + '–' + b[1] + ' m') + '</span><span class="bar"><i style="width:' + (100 * t.bands[i] / top).toFixed(1) + '%;background:rgb(' + col(b) + ')"></i></span><span class="pct">' + Math.round(100 * t.bands[i] / Math.max(1, t.lidarWet)) + '%</span>').join('') + '</div>' +
+    '<p class="note">Depth bands of the LiDAR seabed, from roughly mean sea level.</p>';
+  $('b3d').disabled = false;
+}
+$('b3d').onclick = () => terrain && open3d({ d: terrain.d, cell: CELL, w: terrain.w, h: terrain.h, title: 'Te Tapuwae o Rongokako in 3D',
+  foot: 'Drag to turn, right-drag to move, scroll to zoom; click for a depth. A point every 4 m: the reserve and about 300 m of shore. LiDAR seabed inshore; paler further out is the offshore grid (GEBCO, a depth every 400 m or so); holes are where the laser got no reading. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0.' });
+
+/* ---------- what's been photographed here: iNaturalist ---------- */
+const GROUPS = [
+  ['Fish', ['Actinopterygii'], '#2b87b0'], ['Shellfish & snails', ['Mollusca'], '#b07cc6'], ['Other sea life', ['Animalia'], '#e07a3f'],
+  ['Seaweeds', ['Chromista', 'Protozoa'], '#7a6230'], ['Plants', ['Plantae'], '#4e9a3a'], ['Birds', ['Aves'], '#d64550'], ['Mammals', ['Mammalia'], '#444'],
+  ['Insects & spiders', ['Insecta', 'Arachnida'], '#c9a227'], ['Other', [], '#999']];
+const groupOf = (ic) => GROUPS.find(g => g[1].includes(ic)) || GROUPS[GROUPS.length - 1];
+const obsLayer = L.layerGroup().addTo(map);
+let species = [], group = null, chosen = null, obsShown = true;
+async function readSightings() {
+  const lo = RESERVE.map(p => p[0]), la = RESERVE.map(p => p[1]), pad = .005;
+  const q = 'swlat=' + (Math.min(...la) - pad) + '&swlng=' + (Math.min(...lo) - pad) + '&nelat=' + (Math.max(...la) + pad) + '&nelng=' + (Math.max(...lo) + pad);
+  const all = [];
+  try {
+    for (let page = 1, idAbove = 0; page <= 15; page++) {
+      const j = await fetch('https://api.inaturalist.org/v1/observations?' + q + '&photos=true&verifiable=true&per_page=200&order_by=id&order=asc' + (idAbove ? '&id_above=' + idAbove : ''), { headers: { Accept: 'application/json' } }).then(r => { if (!r.ok) throw new Error('iNaturalist returned ' + r.status); return r.json(); });
+      all.push(...j.results);
+      if (j.results.length < 200) break;
+      idAbove = j.results[j.results.length - 1].id;
+    }
+  } catch (e) { $('spNote').textContent = 'Couldn’t get the iNaturalist sightings (' + e.message + '). Reload to retry.'; return; }
+  const by = new Map();
+  for (const o of all) {
+    const t = o.taxon, g = o.geojson && o.geojson.coordinates;
+    if (!t || !g) continue;
+    const [x, y] = toNztm(g[0], g[1]);
+    if (!near(x, y)) continue;
+    const key = t.id; // a sighting named only to genus or family is its own entry
+    if (!by.has(key)) by.set(key, { id: t.id, name: t.name, common: t.preferred_common_name || '', rank: t.rank, ic: t.iconic_taxon_name || '', obs: [], photo: null, inReserve: 0 });
+    const s = by.get(key), ph = (o.photos || []).find(p => p.license_code);
+    s.obs.push({ id: o.id, ll: [g[1], g[0]], when: o.observed_on || '', who: (o.user && (o.user.name || o.user.login)) || '', ph: ph ? { url: ph.url, by: ph.attribution, lic: ph.license_code } : null, cc: !!ph });
+    if (insideReserve(x, y)) s.inReserve++;
+    if (!s.photo && ph) s.photo = { url: ph.url, by: ph.attribution };
+  }
+  species = [...by.values()].sort((a, b) => b.obs.length - a.obs.length || (a.common || a.name).localeCompare(b.common || b.name));
+  const nObs = species.reduce((a, s) => a + s.obs.length, 0);
+  $('spN').textContent = '· ' + species.length + ' kinds, ' + nObs + ' sightings';
+  $('spNote').textContent = 'From iNaturalist, in the reserve or within about 300 m of it. Click one for where it was seen.';
+  showChips(); showGallery(); showMarks();
+}
+function showChips() {
+  const count = (g) => species.filter(s => groupOf(s.ic) === g).length;
+  $('chips').innerHTML = '<button type="button" data-g="" class="' + (group === null ? 'on' : '') + '">All ' + species.length + '</button>' +
+    GROUPS.filter(g => count(g)).map(g => '<button type="button" data-g="' + esc(g[0]) + '" class="' + (group === g[0] ? 'on' : '') + '"><i style="background:' + g[2] + '"></i>' + esc(g[0]) + ' ' + count(g) + '</button>').join('');
+  $('chips').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; group = b.dataset.g || null; chosen = null; showChips(); showGallery(); showMarks(); setHash(); };
+}
+const photoUrl = (u, size) => u.replace('/square.', '/' + size + '.');
+function showGallery() {
+  const list = species.filter(s => !group || groupOf(s.ic)[0] === group);
+  $('gallery').innerHTML = list.map(s => '<button type="button" class="sp' + (chosen === s.id ? ' on' : '') + '" data-id="' + s.id + '" title="' + esc((s.common ? s.common + ' · ' : '') + s.name) + '">' +
+    (s.photo ? '<span class="ph" style="background-image:url(\'' + esc(photoUrl(s.photo.url, 'small')) + '\')"><span>' + s.obs.length + '</span></span>' : '<span class="ph"><span class="noph">no photo we can show</span><span>' + s.obs.length + '</span></span>') +
+    '<span class="nm"><b>' + esc(s.common || s.name) + '</b>' + (s.common ? '<em>' + esc(s.name) + '</em>' : '') + '</span></button>').join('');
+  $('gallery').onclick = (e) => { const b = e.target.closest('.sp'); if (!b) return; const id = +b.dataset.id; chosen = chosen === id ? null : id; showGallery(); showMarks(true); setHash(); };
+}
+function popup(s, o) {
+  return '<div class="obs-pop">' + (o.ph ? '<img src="' + esc(photoUrl(o.ph.url, 'small')) + '" alt="">' : '') + '<b>' + esc(s.common || s.name) + '</b>' + (s.common ? ' <em>' + esc(s.name) + '</em>' : '') +
+    '<br>' + esc(o.when) + (o.who ? ', ' + esc(o.who) : '') + (o.ph ? '<br><small>' + esc(o.ph.by) + '</small>' : '<br><small>Photo not licensed for reuse: see it on iNaturalist.</small>') +
+    '<br><a href="https://www.inaturalist.org/observations/' + o.id + '" target="_blank" rel="noopener">On iNaturalist</a></div>';
+}
+function showMarks(zoom) {
+  obsLayer.clearLayers();
+  if (!obsShown) return;
+  const list = species.filter(s => (!group || groupOf(s.ic)[0] === group) && (!chosen || s.id === chosen)), pts = [];
+  for (const s of list) {
+    const col = groupOf(s.ic)[2];
+    for (const o of s.obs) { pts.push(o.ll); L.circleMarker(o.ll, { radius: chosen ? 7 : 5, color: '#fff', weight: 1.5, fillColor: col, fillOpacity: .95 }).bindPopup(() => popup(s, o)).addTo(obsLayer); }
+  }
+  if (zoom && chosen && pts.length) map.fitBounds(L.latLngBounds(pts).pad(.3), { paddingTopLeft: [460, 30], paddingBottomRight: [270, 30], maxZoom: 16 });
+}
+$('obsSeg').onclick = (e) => { if (!e.target.dataset.v) return; obsShown = e.target.dataset.v === '1'; for (const b of $('obsSeg').children) b.classList.toggle('on', b.dataset.v === e.target.dataset.v); showMarks(); };
+$('obsSeg').children[0].classList.add('on');
+
+/* ---------- links: #v=zoom/lat/lon&b=bearing&d=spot&g=group&s=species ---------- */
+const ll5 = (l) => l.lat.toFixed(5) + ',' + l.lng.toFixed(5);
+let ready = false;
+function setHash() {
+  if (!ready) return;
+  const c = map.getCenter(), b = Math.round(map.getBearing()) % 360;
+  history.replaceState(null, '', '#v=' + map.getZoom() + '/' + c.lat.toFixed(5) + '/' + c.lng.toFixed(5) + (b ? '&b=' + b : '') + (spot ? '&d=' + ll5(spot) : '') +
+    (group ? '&g=' + encodeURIComponent(group) : '') + (chosen ? '&s=' + chosen : ''));
+}
+const q = Object.fromEntries(location.hash.slice(1).split('&').map(s => s.split('=')));
+const [z, a, b] = (q.v || '').split('/').map(Number);
+if (z >= 4 && z <= 20 && a < -24 && b > 150) map.setView([a, b], z, { animate: false }); else fitReserve();
+map.setBearing(+q.b || 0);
+group = q.g ? decodeURIComponent(q.g) : null; chosen = +q.s || null;
+ready = true;
+if (q.d) { const [p1, p2] = decodeURIComponent(q.d).split(',').map(Number); if (p1 < -24 && p2 > 150) readSpot(L.latLng(p1, p2)); }
+map.on('moveend', setHash);
+let rotT; map.on('rotate', () => { clearTimeout(rotT); rotT = setTimeout(setHash, 300); });
+$('shareBtn').onclick = () => { setHash(); shareLink($('shareBtn'), 'Te Tapuwae o Rongokako Marine Reserve · HowDeep'); };
+$('aboutBtn').onclick = () => $('about').showModal();
+$('aboutClose').onclick = () => $('about').close();
+$('about').onclick = (e) => { if (e.target === $('about')) $('about').close(); };
+
+readTerrain();
+readSightings();
+</script>
+</body>
+</html>

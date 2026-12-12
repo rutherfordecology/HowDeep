@@ -134,3 +134,22 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   .navline .nav { border: 0; margin: 0; padding: 0; font-size: 11.5px; flex: 1; }
   .navline .foot { padding: 0; gap: 0; } .navline .bmc { padding: 4px; } .bmc .lbl { display: none; }
 }
+/* The 3D view (web/view3d.js) */
+.v3d { position: fixed; inset: 0; z-index: 3000; background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
+.v3d[hidden], .v3d-msg[hidden], .v3d-info[hidden] { display: none; }
+.v3d-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--rule); font-size: 13px; }
+.v3d-bar .brand { position: static; box-shadow: none; }
+.v3d-bar b { font-size: 16px; font-weight: 700; margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3d-bar label { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.v3d-bar input[type=range] { width: 90px; accent-color: var(--base); }
+.v3d-bar .seg button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.v3d-bar .btn { flex: 0 0 auto; min-height: 34px; padding: 0 16px; font-size: 14px; }
+.v3d-view { flex: 1; min-height: 0; position: relative; }
+.v3d-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.v3d-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--bg); border: 1px solid var(--rule); padding: 10px 14px; font-size: 13px; max-width: min(420px, 90%); text-align: center; z-index: 2; }
+.v3d-info { position: absolute; z-index: 3; width: 260px; background: var(--bg); border: 1px solid var(--rule); box-shadow: 0 2px 10px rgba(0,0,0,.25); padding: 10px 12px; font-size: 12.5px; line-height: 1.45; }
+.v3d-info-x { float: right; background: none; border: 0; cursor: pointer; color: var(--grey); font-size: 13px; padding: 0 0 4px 8px; }
+.v3d-foot { padding: 6px 16px 8px; border-top: 1px solid var(--rule); font-size: 11.5px; color: var(--grey); line-height: 1.45; }
+.v3d-key { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; margin-bottom: 3px; color: var(--text); }
+.v3d-key .ramp { display: inline-block; width: 160px; height: 9px; vertical-align: -1px; margin: 0 5px; }
+.v3d-key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
