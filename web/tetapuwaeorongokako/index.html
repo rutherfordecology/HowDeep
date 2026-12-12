@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.5.3">
+<link rel="stylesheet" href="../../howdeep.css?v=0.5.4">
 <style>
 .panel { width: 430px; }
 .leaflet-top.leaflet-left { left: 454px; }
@@ -113,10 +113,10 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.5.3"></script>
-<script src="../view3d.js?v=0.5.3"></script>
+<script src="../../depth-core.js?v=0.5.4"></script>
+<script src="../view3d.js?v=0.5.4"></script>
 <script>
-const VERSION = '0.5.3';
+const VERSION = '0.5.4';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -242,7 +242,7 @@ function showSeabed() {
     '<div class="classes">' + BANDS.map((b, i) => '<span>' + (b[1] === Infinity ? b[0] + ' m +' : b[0] + '–' + b[1] + ' m') + '</span><span class="bar"><i style="width:' + (100 * t.bands[i] / top).toFixed(1) + '%;background:rgb(' + col(b) + ')"></i></span><span class="pct">' + Math.round(100 * t.bands[i] / Math.max(1, t.lidarWet)) + '%</span>').join('') + '</div>' +
     '<p class="note">Depth bands of the LiDAR seabed, from roughly mean sea level.</p>';
 }
-const FOOT = (what) => 'Drag to turn, right-drag to move, scroll to zoom; click for a depth. ' + what + ' LiDAR seabed inshore; paler further out is the offshore grid (GEBCO, a depth every 400 m or so); holes are where the laser got no reading. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0.';
+const FOOT = (what) => 'Drag to turn, right-drag to move, scroll to zoom; click for a depth. ' + what + ' LiDAR seabed inshore; paler further out is the offshore grid (GEBCO, a depth every 400 m or so); where the laser got no reading, holes up to about 100 m across are filled in from the readings round them, and bigger ones stay holes. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0.';
 const zoomedIn = () => map.getZoom() >= 15;
 let viewModel = null, viewKey = '';
 async function busyBtn(btn, job) { const was = btn.textContent; btn.disabled = true; btn.textContent = 'Reading the LiDAR…'; busy(1); try { return await job(); } finally { busy(-1); btn.disabled = false; btn.textContent = was; } }
