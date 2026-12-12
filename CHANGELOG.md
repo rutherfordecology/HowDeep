@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 (2026-12-13)
+
+- Species load by period, newest first: the last 5 years, then 5–10 years ago, 10–20, and older; iNaturalist then GBIF in each, shown as they arrive. When a period adds hardly any new kinds (fewer than 3, or under 5% more), older records wait for "Load older records".
+
 ## 1.0.5 (2026-12-13)
 
 - A reserve's species are from inside its boundary only (no 100 m strip).
