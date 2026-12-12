@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 (2026-12-12)
+
+- HowDeep web: the 3D view draws the seabed as a solid sheet, shaded as if lit from the north-west, or as points (Sheet | Points). Gaps with no LiDAR reading stay holes. Click the sheet for the depth at its nearest square metre.
+
 ## 0.3.0 (2026-12-12)
 
 - HowDeep web (`/web/`), for computers. Draw an area, a rectangle or a circle (up to 100 ha) for the LiDAR under it: how much was surveyed, the deepest and shallowest water, marked on the map, the average depth, the share in each depth band, and every square metre as XYZ (up to 25 ha). View in 3D shows that seabed as one point a square metre. The profile runs across the bottom of the screen.

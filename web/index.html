@@ -97,6 +97,7 @@
   <div class="v3d-bar">
     <div class="brand"><div class="brand-name">HowDeep <small style="opacity:.85">web</small></div></div>
     <b id="v3dTitle">The seabed in 3D</b>
+    <span class="seg" role="group" aria-label="Draw as"><button type="button" data-draw="sheet" title="A solid surface, shaded as if lit from the north-west">Sheet</button><button type="button" data-draw="points" title="One point a square metre">Points</button></span>
     <label>Height × <input type="range" id="v3dExag" min="1" max="10" step="0.5" value="3"><span id="v3dExagVal">3×</span></label>
     <label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>
     <label><input type="checkbox" id="v3dDark"> Dark</label>
@@ -132,7 +133,7 @@
 <script src="../icons.js"></script>
 <script src="../depth-core.js"></script>
 <script>
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -332,8 +333,8 @@ function wireArea() {
 /* ---------- the area's seabed in 3D: one point a square metre (after HowTall?'s 3D view) ---------- */
 const THREE_JS = 'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js';
 const ORBIT_JS = 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js';
-const v3 = { exag: 3, size: 2, dark: false };
-try { v3.dark = localStorage.getItem('howdeep.web.dark') === '1'; v3.size = Number(localStorage.getItem('howdeep.web.size')) || 2; } catch (e) {}
+const v3 = { exag: 3, size: 2, dark: false, draw: 'sheet' };
+try { v3.dark = localStorage.getItem('howdeep.web.dark') === '1'; v3.size = Number(localStorage.getItem('howdeep.web.size')) || 2; v3.draw = localStorage.getItem('howdeep.web.draw') === 'points' ? 'points' : 'sheet'; } catch (e) {}
 const script = (u) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error('couldn’t load ' + u.split('/').pop())); document.head.appendChild(s); });
 let threeP = null;
 const threeLibs = () => threeP || (threeP = (window.THREE ? Promise.resolve() : script(THREE_JS)).then(() => THREE.OrbitControls ? null : script(ORBIT_JS)).catch(e => { threeP = null; throw e; }));
@@ -363,6 +364,26 @@ function v3Build() {
   geo.setAttribute('color', new THREE.BufferAttribute(out, 3));
   v.pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: v3.size, sizeAttenuation: false, vertexColors: true }));
   v.group.add(v.pts); v.group.scale.y = v3.exag; v.d = d; v.lo = lo;
+  // The sheet: two triangles between each square metre and its neighbours east, south and south-east. A gap (no reading) stays a hole.
+  if (v.sheet) { v.group.remove(v.sheet); v.sheet.geometry.dispose(); v.sheet.material.dispose(); v.sheet = null; }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let k = 0; k < d.n; k++) { if (d.X[k] < x0) x0 = d.X[k]; if (d.X[k] > x1) x1 = d.X[k]; if (d.Y[k] < y0) y0 = d.Y[k]; if (d.Y[k] > y1) y1 = d.Y[k]; }
+  const W = Math.round(x1 - x0) + 1, Hh = Math.round(y1 - y0) + 1, at = new Int32Array(W * Hh).fill(-1);
+  for (let k = 0; k < d.n; k++) at[Math.round(d.Y[k] - y0) * W + Math.round(d.X[k] - x0)] = k;
+  const tri = []; // Uint32 indices, built in pieces so a big area doesn't make one huge plain array
+  let idx = new Uint32Array(Math.min(d.n * 6, 6e7)), m = 0;
+  for (let r = 0; r + 1 < Hh; r++) for (let c = 0; c + 1 < W; c++) {
+    const a = at[r * W + c], b = at[r * W + c + 1], e = at[(r + 1) * W + c], f = at[(r + 1) * W + c + 1];
+    if (a < 0 || b < 0 || e < 0 || f < 0 || m + 6 > idx.length) continue;
+    idx[m++] = a; idx[m++] = e; idx[m++] = b; idx[m++] = b; idx[m++] = e; idx[m++] = f;
+  }
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', geo.getAttribute('position')); sg.setAttribute('color', geo.getAttribute('color'));
+  sg.setIndex(new THREE.BufferAttribute(idx.subarray(0, m), 1));
+  sg.computeVertexNormals();
+  v.sheet = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  v.group.add(v.sheet);
+  v3Show();
   // The sea surface, faint, at mean sea level
   if (v.sea) { v.group.remove(v.sea); v.sea.geometry.dispose(); v.sea.material.dispose(); v.sea = null; }
   if (lo < 0) {
@@ -391,6 +412,9 @@ async function v3dOpen() {
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
+    // Light for the sheet: from the north-west and above, like the map's relief, with a soft fill from the sky
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, .75));
+    const sun = new THREE.DirectionalLight(0xffffff, .7); sun.position.set(-1, 1.4, -1); scene.add(sun);
     const camera = new THREE.PerspectiveCamera(40, 1, 1, 1e5), controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     view = { renderer, scene, group, camera, controls, pts: null, sea: null, d: null, raf: 0 };
@@ -407,6 +431,14 @@ async function v3dOpen() {
   const tick = () => { view.raf = requestAnimationFrame(tick); view.controls.update(); view.renderer.render(view.scene, view.camera); };
   tick();
 }
+function v3Show() { // Sheet or Points
+  if (!view) return;
+  if (view.pts) view.pts.visible = v3.draw === 'points';
+  if (view.sheet) view.sheet.visible = v3.draw === 'sheet';
+  document.querySelectorAll('[data-draw]').forEach(b => { b.classList.toggle('on', b.dataset.draw === v3.draw); b.setAttribute('aria-pressed', b.dataset.draw === v3.draw); });
+  $('v3dSize').parentElement.style.display = v3.draw === 'points' ? '' : 'none';
+}
+document.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { v3.draw = b.dataset.draw; try { localStorage.setItem('howdeep.web.draw', v3.draw); } catch (e) {} v3Show(); });
 function v3Pick(ev) {
   const box = $('v3dInfo'), v = view, d = v && v.d;
   if (!d || !v.pts) return;
@@ -414,9 +446,14 @@ function v3Pick(ev) {
   rc.setFromCamera(new THREE.Vector2((ev.clientX - rect.left) / rect.width * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1), v.camera);
   const dist = v.camera.position.distanceTo(v.controls.target), mpp = dist * 2 * Math.tan(v.camera.fov * Math.PI / 360) / rect.height;
   rc.params.Points.threshold = Math.max(0.3, 4 * mpp);
-  const hit = rc.intersectObject(v.pts, false)[0];
+  const sheet = v3.draw === 'sheet' && v.sheet, hit = rc.intersectObject(sheet ? v.sheet : v.pts, false)[0];
   if (!hit) { box.hidden = true; return; }
-  const k = hit.index, h = d.H[k], q = toLonLat(d.X[k] + d.ox, d.Y[k] + d.oy);
+  let k = hit.index;
+  if (sheet) { // the corner of the triangle nearest where it was clicked
+    const p = v.sheet.worldToLocal(hit.point.clone()), pos = v.sheet.geometry.getAttribute('position');
+    k = [hit.face.a, hit.face.b, hit.face.c].reduce((best, i) => Math.hypot(pos.getX(i) - p.x, pos.getY(i) - p.y, pos.getZ(i) - p.z) < Math.hypot(pos.getX(best) - p.x, pos.getY(best) - p.y, pos.getZ(best) - p.z) ? i : best);
+  }
+  const h = d.H[k], q = toLonLat(d.X[k] + d.ox, d.Y[k] + d.oy);
   box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><b>' + (h < 0 ? (-h).toFixed(1) + ' m deep' : h.toFixed(1) + ' m above mean sea level') + '</b><br>' + ddm(q[1], 'N', 'S') + ', ' + ddm(q[0], 'E', 'W');
   box.hidden = false;
   const vr = $('v3dView').getBoundingClientRect();
