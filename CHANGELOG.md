@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3 (2026-12-13)
+
+- No seabed figures panel anywhere: drawn areas lose it too (deepest, average, LiDAR cover, depth bands). An area shows its size, any reserves it overlaps, 3D and species.
+
 ## 1.1.2 (2026-12-13)
 
 - Marine reserves: no seabed figures panel again (it came back with the move into HowDeep web). Drawn areas keep theirs.

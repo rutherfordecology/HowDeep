@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b3a53">
 <title>HowDeep web · Rutherford Ecology</title>
-<meta name="description" content="HowDeep for computers: the seabed round New Zealand's coast from LINZ's coastal LiDAR, with depths over an area you draw, the seabed in 3D, and profiles.">
+<meta name="description" content="HowDeep for computers: the seabed round New Zealand's coast from LINZ's coastal LiDAR, with the seabed in 3D and the species recorded in an area you draw or a marine reserve, and profiles.">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.1.2">
+<link rel="stylesheet" href="../howdeep.css?v=1.1.3">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -64,7 +64,7 @@
   <div class="scroll">
     <div id="areaBox" hidden></div>
     <div id="areaSp" hidden></div>
-    <div id="spot"><p class="hint">Click the sea for its depth. <strong>Draw an area</strong> (or use the square and circle on the map) for the depths across it, the seabed in 3D, and the species recorded there. <strong>Draw a profile</strong> for the seabed side on.</p></div>
+    <div id="spot"><p class="hint">Click the sea for its depth. <strong>Draw an area</strong> (or use the square and circle on the map) for the seabed in 3D and the species recorded there. <strong>Draw a profile</strong> for the seabed side on.</p></div>
     <div id="profHome">
       <div id="profile" hidden>
         <div class="big"><b id="pDeep"></b><span id="pWhat"></span></div>
@@ -117,14 +117,14 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=1.1.2"></script>
-<script src="photos.js?v=1.1.2"></script>
-<script src="reserves/reserves.js?v=1.1.2"></script>
-<script src="place3d.js?v=1.1.2"></script>
-<script src="species.js?v=1.1.2"></script>
-<script src="view3d.js?v=1.1.2"></script>
+<script src="../depth-core.js?v=1.1.3"></script>
+<script src="photos.js?v=1.1.3"></script>
+<script src="reserves/reserves.js?v=1.1.3"></script>
+<script src="place3d.js?v=1.1.3"></script>
+<script src="species.js?v=1.1.3"></script>
+<script src="view3d.js?v=1.1.3"></script>
 <script>
-const VERSION = '1.1.2';
+const VERSION = '1.1.3';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -231,11 +231,8 @@ $('pCsv').onclick = () => saveFile('howdeep-profile.csv', 'text/csv', profileCsv
 let resizeT; addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (profile && profile.s && !$('profile').hidden) showProfile(); }, 200); });
 
 /* ---------- an area: one you draw, or a marine reserve (web/reserves/reserves.js); its depths, species and 3D ---------- */
-const AREA_MAX_KM2 = 2000; // depth figures up to this; bigger areas get them on a coarser grid, the biggest none
 const areaLayer = L.layerGroup().addTo(map), spLayer = L.layerGroup().addTo(map);
 let areaSp = null, area3d = null, areaRun = 0;
-const BANDS = [[0, 2], [2, 5], [5, 10], [10, 15], [15, 20], [20, 30], [30, Infinity]];
-const bandLabel = ([a, b]) => b === Infinity ? a + ' m and over' : a + '–' + b + ' m';
 const fmtHa = (m2) => m2 >= 1e8 ? Math.round(m2 / 1e6).toLocaleString('en-NZ') + ' km²' : m2 >= 1e4 ? (m2 / 1e4).toFixed(m2 >= 1e5 ? 0 : 1).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' ha' : Math.round(m2).toLocaleString() + ' m²';
 // The shape in NZTM: rings (a drawn outline, or a reserve's), or a circle
 function shapeNztm(sh) {
@@ -279,61 +276,11 @@ async function readArea(sh) {
       ' <a href="' + esc(X.doc || 'https://www.doc.govt.nz/search-results/?q=' + encodeURIComponent(R.short)) + '" target="_blank" rel="noopener">DOC’s page</a></p>'
     : '<div class="sub">This area · ' + fmtHa(g.m2) + '</div>' + (touch.length ? '<p class="hint">' + (touch.length === 1 ? 'In or overlapping ' : 'Overlapping ') + touch.map(r => '<a href="#" data-r="' + r.slug + '">' + esc(r.name) + '</a>').join(', ') + '.</p>' : '')) +
     '<div class="btns"><button class="btn" type="button" id="a3d">View in 3D</button>' + (R ? '<button class="btn ghost" type="button" id="aOther">Choose another reserve</button>' : '') + '<button class="btn ghost" type="button" id="aClear">Clear</button></div>' +
-    '<div id="aFig"><p class="note">Reading the seabed under it…</p></div>';
+    '';
   wireArea();
   startSpecies(sh, g, R);
-  // Depth figures: 1 m LiDAR under a small area; a coarser grid of it under a big one (a reserve can be thousands of hectares)
-  const fig = $('aFig');
-  if (R) { fig.remove(); return; } // a reserve: no depth figures (its introduction, species and 3D say more)
-  if (g.m2 > AREA_MAX_KM2 * 1e6) { fig.innerHTML = '<p class="note">Too big for depth figures (' + fmtHa(g.m2) + '); click the sea for a depth, or draw a smaller area.</p>'; return; }
-  const level = Math.max(0, Math.min(6, Math.ceil(Math.log2(Math.sqrt(g.m2 / 1.5e6))))), cell = 2 ** level, c2 = cell * cell;
-  busy(1);
-  try {
-    const r = await reader(level, g.x0 - cell, g.y0 - cell, g.x1 + cell, g.y1 + cell);
-    if (run !== areaRun) return;
-    const st = { inside: 0, n: 0, wet: 0, sum: 0, deep: null, shallow: null, dry: null, bands: BANDS.map(() => 0), cell };
-    for (let y = Math.floor(g.y0 / cell) * cell + cell / 2, row = 0; y < g.y1; y += cell, row++) {
-      for (const [xa, xb] of spans(g, y)) for (let x = Math.ceil((xa - cell / 2) / cell) * cell + cell / 2; x <= xb; x += cell) {
-        st.inside++;
-        const h = r.any ? r.at(x, y) : NaN;
-        if (!(h === h)) continue;
-        st.n++;
-        if (h < 0) {
-          st.wet++; st.sum += -h;
-          if (!st.deep || h < st.deep[2]) st.deep = [x, y, h];
-          if (!st.shallow || h > st.shallow[2]) st.shallow = [x, y, h];
-          for (let i = 0; i < BANDS.length; i++) if (-h >= BANDS[i][0] && -h < BANDS[i][1]) { st.bands[i]++; break; }
-        } else if (!st.dry || h > st.dry[2]) st.dry = [x, y, h];
-      }
-      if (row % 200 === 199) { await new Promise(ok => setTimeout(ok)); if (run !== areaRun) return; }
-    }
-    showFigures(st, c2);
-  } catch (e) {
-    if (run === areaRun) fig.innerHTML = '<p class="note err">Couldn’t read the LiDAR (' + esc(e.message) + '). Select it again to retry.</p>';
-  } finally { busy(-1); }
 }
-function showFigures(st, c2) {
-  const fig = $('aFig'), g = area.g;
-  if (!st.n) { fig.innerHTML = '<p class="note"><strong>No coastal LiDAR under it</strong>: it hasn’t been surveyed, or the laser got no reading (murky water, kelp or surf). Click a spot for the offshore grid’s depth' + (area.sh.kind === 'reserve' ? ', or View in 3D for the coarse grid' : '') + '.</p>'; return; }
-  const dry = st.n - st.wet, gap = Math.max(0, st.inside - st.n), pct = (v) => (100 * v / st.inside).toFixed(v / st.inside < .1 ? 1 : 0) + '%';
-  const llOf = (p) => { const q = toLonLat(p[0], p[1]); return L.latLng(q[1], east(q[0])); };
-  const mark = (p, fill, tip) => L.circleMarker(llOf(p), { radius: 6, color: '#111', weight: 2, fillColor: fill, fillOpacity: 1 }).bindTooltip(tip, { className: 'place-label', direction: 'right', offset: [8, 0] }).addTo(areaLayer);
-  if (st.deep) mark(st.deep, '#0e1c54', 'Deepest: ' + (-st.deep[2]).toFixed(1) + ' m');
-  if (st.shallow && st.shallow !== st.deep) mark(st.shallow, '#f7f0c4', 'Shallowest underwater: ' + (-st.shallow[2]).toFixed(1) + ' m');
-  const top = Math.max(...st.bands, 1);
-  let html = '<div class="sub">The seabed</div>' + (st.wet ? '<div class="big" style="margin-top:4px"><b>' + (-st.deep[2]).toFixed(1) + ' m</b><span>deepest; ' + (st.sum / st.wet).toFixed(1) + ' m on average<br>where it’s under water</span></div>' : '<p class="note">All of the surveyed part is above mean sea level.</p>') +
-    '<dl class="stats" style="margin-top:8px"><dt>LiDAR reaches</dt><dd>' + pct(st.n) + (gap ? ' (' + fmtHa(gap * c2) + ' with no reading)' : '') + '</dd>' +
-    (st.wet ? '<dt>Under water</dt><dd>' + fmtHa(st.wet * c2) + '</dd><dt>Shallowest</dt><dd>' + (-st.shallow[2]).toFixed(1) + ' m (marked)</dd>' : '') +
-    (dry ? '<dt>Above sea level</dt><dd>' + fmtHa(dry * c2) + (st.dry ? ', highest ' + st.dry[2].toFixed(1) + ' m' : '') + '</dd>' : '') + '</dl>';
-  if (st.wet) html += '<div class="classes">' + BANDS.map((b, i) =>
-    '<span>' + bandLabel(b) + '</span><span class="bar"><i style="width:' + (100 * st.bands[i] / top).toFixed(1) + '%;background:rgb(' + bandColour(b) + ')"></i></span><span class="pct">' + (100 * st.bands[i] / st.wet).toFixed(st.bands[i] && st.bands[i] / st.wet < .01 ? 1 : 0) + '%</span>').join('') + '</div>';
-  html += '<p class="note">From LINZ’s coastal LiDAR, ' + (st.cell === 1 ? 'one depth a square metre' : 'a depth every ' + st.cell + ' m') + ', from roughly mean sea level.' + (gap ? ' No reading means murky water, kelp or surf stopped the laser, or the survey didn’t reach.' : '') + '</p>';
-  fig.innerHTML = html;
-}
-function bandColour([a, b]) { // the map's own colours, at the middle of the band, with the darkest at 30 m
-  const mid = b === Infinity ? a + 5 : (a + b) / 2, t = Math.min(256, Math.round(Math.min(1, mid / 30) * 256)) * 3;
-  return [RAMP[t], RAMP[t + 1], RAMP[t + 2]].map(Math.round).join(',');
-}
+
 // What's been recorded in it (web/species.js): inside the outline only
 function startSpecies(sh, g, R) {
   const el = $('areaSp'); el.hidden = false;
