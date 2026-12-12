@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4 (2026-12-13)
+
+- A drawn area opened from a link says which reserves it overlaps once the reserves list is in.
+
 ## 1.1.3 (2026-12-13)
 
 - No seabed figures panel anywhere: drawn areas lose it too (deepest, average, LiDAR cover, depth bands). An area shows its size, any reserves it overlaps, 3D and species.

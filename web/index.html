@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.1.3">
+<link rel="stylesheet" href="../howdeep.css?v=1.1.4">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -117,14 +117,14 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=1.1.3"></script>
-<script src="photos.js?v=1.1.3"></script>
-<script src="reserves/reserves.js?v=1.1.3"></script>
-<script src="place3d.js?v=1.1.3"></script>
-<script src="species.js?v=1.1.3"></script>
-<script src="view3d.js?v=1.1.3"></script>
+<script src="../depth-core.js?v=1.1.4"></script>
+<script src="photos.js?v=1.1.4"></script>
+<script src="reserves/reserves.js?v=1.1.4"></script>
+<script src="place3d.js?v=1.1.4"></script>
+<script src="species.js?v=1.1.4"></script>
+<script src="view3d.js?v=1.1.4"></script>
 <script>
-const VERSION = '1.1.3';
+const VERSION = '1.1.4';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -274,7 +274,7 @@ async function readArea(sh) {
   const box = $('areaBox'); box.hidden = false;
   box.innerHTML = (R ? '<h2 class="aname">' + esc(R.name) + '</h2><p class="facts">' + esc(X.facts || 'About ' + fmtHa(g.m2) + ', ' + R.group + '.') +
       ' <a href="' + esc(X.doc || 'https://www.doc.govt.nz/search-results/?q=' + encodeURIComponent(R.short)) + '" target="_blank" rel="noopener">DOC’s page</a></p>'
-    : '<div class="sub">This area · ' + fmtHa(g.m2) + '</div>' + (touch.length ? '<p class="hint">' + (touch.length === 1 ? 'In or overlapping ' : 'Overlapping ') + touch.map(r => '<a href="#" data-r="' + r.slug + '">' + esc(r.name) + '</a>').join(', ') + '.</p>' : '')) +
+    : '<div class="sub">This area · ' + fmtHa(g.m2) + '</div><div id="aTouch">' + touchHtml(touch) + '</div>') +
     '<div class="btns"><button class="btn" type="button" id="a3d">View in 3D</button>' + (R ? '<button class="btn ghost" type="button" id="aOther">Choose another reserve</button>' : '') + '<button class="btn ghost" type="button" id="aClear">Clear</button></div>' +
     '';
   wireArea();
@@ -289,6 +289,7 @@ function startSpecies(sh, g, R) {
   areaSp = speciesIn({ el, map, layer: spLayer, rings: ringsLL(sh, g), inside: core,
     where: R ? 'in the reserve' : 'in this area', onSightings: () => { if (R && area3d) area3d.prep().catch(() => {}); } });
 }
+const touchHtml = (t) => t.length ? '<p class="hint">' + (t.length === 1 ? 'In or overlapping ' : 'Overlapping ') + t.map(r => '<a href="#" data-r="' + r.slug + '">' + esc(r.name) + '</a>').join(', ') + '.</p>' : '';
 function clearArea() { areaRun++; area = null; area3d = null; areaLayer.clearLayers(); drop3d(); $('areaBox').hidden = true; if (areaSp) { areaSp.stop(); areaSp = null; } $('areaSp').hidden = true; $('areaSp').innerHTML = ''; setHash(); }
 function wireArea() {
   $('aClear').onclick = clearArea;
@@ -324,7 +325,10 @@ function showAllReserves() {
 }
 $('mrBar').onclick = (e) => { e.preventDefault(); showAllReserves(); };
 $('mrBtn').onclick = showAllReserves;
-const mrReady = mrList().then(l => { MR = l; drawReserves(); }).catch(e => console.warn('reserves', e));
+const mrReady = mrList().then(l => {
+  MR = l; drawReserves();
+  if (area && area.sh.kind !== 'reserve' && $('aTouch')) { $('aTouch').innerHTML = touchHtml(mrTouching(MR, ringsLL(area.sh, area.g))); wireArea(); } // an area opened from a link before the list was in
+}).catch(e => console.warn('reserves', e));
 
 /* ---------- links: #v=zoom/lat/lon&b=bearing&d=spot&p=profile&a=area (lat,lon;…) or c=circle (lat,lon,radius) ---------- */
 const ll5 = (l) => l.lat.toFixed(5) + ',' + l.lng.toFixed(5);
