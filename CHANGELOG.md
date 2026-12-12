@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (2026-12-12)
+
+- HowDeep web (`/web/`), for computers. Draw an area, a rectangle or a circle (up to 100 ha) for the LiDAR under it: how much was surveyed, the deepest and shallowest water, marked on the map, the average depth, the share in each depth band, and every square metre as XYZ (up to 25 ha). View in 3D shows that seabed as one point a square metre. The profile runs across the bottom of the screen.
+- The phone version links to it on a wide screen (Computer version), and it links back.
+- Share (was Copy link): the phone's share sheet on a touch screen, the link copied elsewhere. Links keep which way the map is turned, and on the web version the area.
+- The shared code (`depth-core.js`) and look (`howdeep.css`) are in their own files, used by both versions.
+
 ## 0.2.0 (2026-12-12)
 
 - Phones: a compact bottom panel. Draw a profile and Copy link on one row; Your points (type, paste or open a file) folded away at the bottom; a depth's position, survey and offshore note under Details.

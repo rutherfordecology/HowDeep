@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b3a53">
+<title>HowDeep web · Rutherford Ecology</title>
+<meta name="description" content="HowDeep for computers: the seabed round New Zealand's coast from LINZ's coastal LiDAR, with depths over an area you draw, the seabed in 3D, and profiles.">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
+<link rel="stylesheet" href="../howdeep.css">
+<style>
+/* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
+.panel { width: 380px; }
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tools .btn { min-height: 36px; font-size: 13.5px; }
+.tools .btn.on { background: var(--base-2); }
+.sub { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--grey); margin: 14px 0 4px; }
+.stats { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13.5px; }
+.stats dt { color: var(--grey); } .stats dd { font-weight: 500; font-variant-numeric: tabular-nums; }
+.classes { display: grid; grid-template-columns: 74px 1fr 44px; gap: 4px 8px; align-items: center; font-size: 12.5px; margin-top: 4px; }
+.classes .bar { height: 10px; background: var(--wash); } .classes .bar i { display: block; height: 100%; }
+.classes span:last-child, .classes .pct { text-align: right; color: var(--grey); font-variant-numeric: tabular-nums; }
+.note { font-size: 12.5px; color: var(--grey); line-height: 1.4; margin-top: 8px; }
+.err { color: #b3261e; }
+.webnav { display: flex; justify-content: center; gap: 8px; padding-top: 6px; }
+.leaflet-top.leaflet-left { left: 404px; }
+.v3d { position: fixed; inset: 0; z-index: 3000; background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
+.v3d[hidden], .v3d-msg[hidden], .v3d-info[hidden] { display: none; }
+.v3d-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--rule); font-size: 13px; }
+.v3d-bar .brand { position: static; box-shadow: none; }
+.v3d-bar b { font-size: 16px; font-weight: 700; margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3d-bar label { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.v3d-bar input[type=range] { width: 90px; accent-color: var(--base); }
+.v3d-bar .seg button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.v3d-bar .btn { flex: 0 0 auto; min-height: 34px; padding: 0 16px; font-size: 14px; }
+.v3d-view { flex: 1; min-height: 0; position: relative; }
+.v3d-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.v3d-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--bg); border: 1px solid var(--rule); padding: 10px 14px; font-size: 13px; max-width: min(420px, 90%); text-align: center; z-index: 2; }
+.v3d-info { position: absolute; z-index: 3; width: 260px; background: var(--bg); border: 1px solid var(--rule); box-shadow: 0 2px 10px rgba(0,0,0,.25); padding: 10px 12px; font-size: 12.5px; line-height: 1.45; }
+.v3d-info-x { float: right; background: none; border: 0; cursor: pointer; color: var(--grey); font-size: 13px; padding: 0 0 4px 8px; }
+.v3d-foot { padding: 6px 16px 8px; border-top: 1px solid var(--rule); font-size: 11.5px; color: var(--grey); line-height: 1.45; }
+.v3d-key { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; margin-bottom: 3px; color: var(--text); }
+.v3d-key .ramp { display: inline-block; width: 160px; height: 9px; vertical-align: -1px; margin: 0 5px; }
+.v3d-key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="brand">
+  <div class="brand-name">HowDeep <small style="opacity:.85">web</small><small id="ver"></small></div>
+  <a class="brand-by" href="https://www.rutherfordecology.co.nz/" target="_blank" rel="noopener" style="text-decoration:none">by <strong>Rutherford</strong>&nbsp;<em>ecology</em></a>
+</div>
+
+<div class="panel" id="panel">
+  <div class="tools">
+    <button class="btn" type="button" id="areaBtn" title="Draw a shape on the map: corners with clicks, double-click to finish. The square and circle buttons on the map draw those.">Draw an area</button>
+    <button class="btn" type="button" id="profBtn">Draw a profile</button>
+    <button class="btn ghost" type="button" id="shareBtn" title="Copy a link to this view: the map, which way it's turned, and the spot, area and profile on it">Share</button>
+    <a class="btn ghost" id="phoneLink" href="../" title="The phone version, with your saved points" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Phone version</a>
+  </div>
+  <div class="scroll">
+    <div id="areaBox" hidden></div>
+    <div id="spot"><p class="hint">Click the sea for its depth. <strong>Draw an area</strong> (or use the square and circle on the map) for the depths across it and the seabed in 3D. <strong>Draw a profile</strong> for the seabed side on.</p></div>
+    <div id="profHome">
+      <div id="profile" hidden>
+        <div class="big"><b id="pDeep"></b><span id="pWhat"></span></div>
+        <svg id="chart" role="img" aria-label="Seabed profile"></svg>
+        <div class="readout" id="pRead"></div>
+        <div class="btns"><button class="btn ghost" type="button" id="pCsv">Profile CSV</button><button class="btn ghost" type="button" id="pClear">Clear</button></div>
+      </div>
+    </div>
+  </div>
+  <p class="nav"><strong>Not for navigation.</strong> Depths are from roughly mean sea level: add or take off the tide.</p>
+  <div class="webnav"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog"><span data-icon="info" data-icon-size="15"></span>About</button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener"><span data-icon="coffee" data-icon-size="15"></span>Buy me a coffee</a></div>
+</div>
+
+<details class="layers" id="layers" open>
+  <summary>Layers</summary>
+  <div class="seg" id="baseSeg"><button type="button" data-v="aerial">Aerial</button><button type="button" data-v="map">Map</button></div>
+  <div class="row"><label for="opacity">Depths</label><input type="range" id="opacity" min="0" max="100" step="5"><output id="opacityOut"></output></div>
+  <div class="row"><label for="relief">Relief</label><input type="range" id="relief" min="0" max="10" step="1"><output id="reliefOut"></output></div>
+  <div class="row"><label for="scale">Darkest at</label><input type="range" id="scale" min="0" max="23" step="1" title="Far left: set from the water on screen"><output id="scaleOut"></output></div>
+  <div class="row"><label for="contours">Contours</label><select id="contours"><option value="0">Off</option><option value="-1">Auto</option><option value="1">1 m</option><option value="2">2 m</option><option value="5">5 m</option><option value="10">10 m</option><option value="20">20 m</option><option value="50">50 m</option><option value="100">100 m</option><option value="500">500 m</option></select><output id="contOut"></output></div>
+  <div class="row"><span>Offshore</span><div class="seg wide" id="offSeg"><button type="button" data-v="1">Show</button><button type="button" data-v="0">Hide</button></div></div>
+  <div class="legend"><div class="ramp" id="ramp"></div><div class="ticks" id="ticks"></div></div>
+</details>
+<div class="cursor" id="cursor" hidden></div>
+<div class="pbar" id="pbar" hidden></div>
+<div class="busy" id="busy" role="status" hidden>Reading depths…</div>
+
+<div class="v3d" id="v3d" hidden role="dialog" aria-label="The seabed in 3D">
+  <div class="v3d-bar">
+    <div class="brand"><div class="brand-name">HowDeep <small style="opacity:.85">web</small></div></div>
+    <b id="v3dTitle">The seabed in 3D</b>
+    <label>Height × <input type="range" id="v3dExag" min="1" max="10" step="0.5" value="3"><span id="v3dExagVal">3×</span></label>
+    <label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>
+    <label><input type="checkbox" id="v3dDark"> Dark</label>
+    <button class="btn" type="button" id="v3dClose">Close</button>
+  </div>
+  <div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div class="v3d-info" id="v3dInfo" hidden></div></div>
+  <div class="v3d-foot"><div class="v3d-key" id="v3dKey"></div><div id="v3dFoot"></div></div>
+</div>
+
+<dialog id="about">
+  <div class="about">
+    <h2>HowDeep web</h2>
+    <p>HowDeep for a computer. The seabed round New Zealand: LINZ's coastal LiDAR close to shore, where it's been flown, with a depth every metre; the GEBCO 2026 world grid, one depth every 400 m or so, everywhere else. The phone version, with your saved points, is <a href="../">here</a>.</p>
+    <h3>An area</h3>
+    <p><strong>Draw an area</strong>, or use the square or circle on the map, up to 100 ha. HowDeep reads LINZ's 1 m LiDAR under it and gives how much of it was surveyed, the shallowest and deepest water, the average depth and how much lies in each depth band. The deepest spot and the shallowest underwater spot are marked on the map. <strong>View in 3D</strong> shows the seabed there as one point a square metre; drag to turn, right-drag to move, scroll to zoom, click a point for its depth. <strong>Depths (XYZ)</strong> downloads every square metre as easting, northing and height (up to 25 ha). Only the LiDAR is used: an area with no LiDAR has no numbers.</p>
+    <p>LiDAR gives one height a square metre: the seabed, with what grows on it taken off. Where the laser got no reading (murky water, kelp or surf) there's a gap, counted as not surveyed.</p>
+    <h3>The map</h3>
+    <p>Move the mouse over the sea for a quick depth; <strong>click</strong> for the full reading. <strong>Draw a profile</strong> shows the seabed side on along a line, across the bottom of the screen. Right-drag turns the map; the compass puts north back up. <strong>Share</strong> copies a link to what's on screen.</p>
+    <h3>How far to trust it</h3>
+    <p><strong>Not for navigation.</strong> Rocks, wrecks and structures can be missing, and sand moves. Use the official charts. LiDAR depths are from New Zealand Vertical Datum 2016, roughly mean sea level; charts measure from about the lowest tide, so they give smaller numbers.</p>
+    <h3>Sources</h3>
+    <p><a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">New Zealand Coastal Elevation</a>, Toitū Te Whenua Land Information New Zealand, CC BY 4.0. GEBCO Bathymetric Compilation Group 2026, <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">The GEBCO_2026 Grid</a>; GEBCO does not endorse this app. Imagery © Esri and its data providers; © OpenStreetMap contributors. The 3D view uses three.js.</p>
+    <p id="aboutVer" style="color:var(--grey);font-size:12px"></p>
+  </div>
+  <div class="about-foot"><button class="btn" type="button" id="aboutClose">Close</button></div>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
+<script src="../icons.js"></script>
+<script src="../depth-core.js"></script>
+<script>
+const VERSION = '0.3.0';
+$('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
+document.documentElement.style.setProperty('--panel-h', '0px');
+
+/* ---------- the map (as the phone version's) ---------- */
+const map = L.map('map', { zoomControl: false, minZoom: 4, maxZoom: 20, rotate: true, touchRotate: true, shiftKeyRotate: true, pitchDrag: true,
+  rotateControl: { position: 'topleft', closeOnZeroBearing: true, visualizePitch: false } }).setView([-41, 173.5], 6);
+{ const turn = map._setPitchAndBearing.bind(map); map._setPitchAndBearing = (pitch, bearing) => turn(0, bearing); } // turn only: no 3D tilt
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+map.createPane('depths', map._rotatePane || undefined).style.zIndex = 300;
+const bases = {
+  aerial: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 18, attribution: 'Imagery © Esri and its data providers' }),
+  map: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' })
+};
+const depths = new DepthLayer({ pane: 'depths', minZoom: 4, maxZoom: 20, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1, attribution: 'Depths: <a href="https://registry.opendata.aws/nz-coastal/">Toitū Te Whenua LINZ</a>, CC BY 4.0; offshore <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa">GEBCO 2026</a>' }).addTo(map);
+showSurveyCoast();
+depths.on('load', autoScale); map.on('moveend', autoScale);
+layersBox();
+
+/* ---------- a spot's depth ---------- */
+let spot = null, spotMark = null, drawing = false, drawEndedAt = 0, profile = null, area = null;
+async function readSpot(ll) {
+  spot = ll; setHash();
+  if (!spotMark) spotMark = L.circleMarker(ll, { radius: 6, color: '#111', weight: 2, fillColor: '#ffd23f', fillOpacity: 1, interactive: false }).addTo(map);
+  spotMark.setLatLng(ll).addTo(map);
+  $('spot').innerHTML = '<p class="hint">Reading…</p>';
+  try {
+    const p = await depthOf(ll), sv = p.src === 'linz' ? await surveyAt(p.x, p.y).catch(() => []) : [];
+    if (spot !== ll) return;
+    const lon = west(ll.lng), sea = p.src === 'gebco';
+    $('spot').innerHTML = '<div class="sub">This spot</div>' + (p.src
+      ? '<div class="big" style="margin-top:4px"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? 'deep, from roughly<br>mean sea level' : 'above roughly mean sea level:<br>land, or shore that dries') + '</span></div>'
+      : '<p class="none">No bathymetric data here</p>' + (p.why === 'gap' ? '<p class="hint">The LiDAR survey got no reading here. Murky water, kelp or breaking waves can stop the laser.</p>' : p.why === 'outside' ? '<p class="hint">This is outside the area HowDeep covers.</p>' : '')) +
+      (sea ? '<p class="hint">Offshore grid, one depth every 400 m or so. ' + (p.h < 0 ? 'Here: ' + seaHow(p.type) + '. ' : '') + 'A reef or pin smaller than that won’t show.</p>' : '') +
+      '<dl><dt>Plotter</dt><dd>' + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + '</dd><dt>Decimal</dt><dd>' + ll.lat.toFixed(6) + ', ' + lon.toFixed(6) + '</dd><dt>NZTM2000</dt><dd>' + Math.round(p.x) + ' E, ' + Math.round(p.y) + ' N</dd>' +
+      (sv.length ? '<dt>Survey</dt><dd>LINZ LiDAR, ' + sv.map(q => esc(q.name) + ', ' + esc(q.when)).join('<br>') + '</dd>' : '') + '</dl>';
+  } catch (e) {
+    if (spot === ll) $('spot').innerHTML = '<p class="hint">Couldn’t read the depth (' + esc(e.message) + '). Click again to retry.</p>';
+  }
+}
+map.on('click', (e) => { if (!drawing && Date.now() - drawEndedAt > 400) readSpot(e.latlng); });
+map.on('mousemove', (e) => {
+  if (failTimer) return;
+  const { h, off } = depths.depthAt(e.latlng);
+  $('cursor').hidden = !(h < 0);
+  if (h < 0) $('cursor').textContent = off ? '≈ ' + Math.round(-h) + ' m' : dep(h);
+});
+map.on('mouseout', () => { if (!failTimer) $('cursor').hidden = true; });
+
+/* ---------- drawing: a profile line, or an area (shape, square or circle) ---------- */
+const LINE = { color: '#ffd23f', weight: 3, opacity: 1 };
+const AREA = { color: '#ffd23f', weight: 3, opacity: 1, fill: true, fillOpacity: .08, interactive: false };
+L.drawLocal.draw.toolbar.buttons.polyline = 'Profile: draw a line across the seabed';
+L.drawLocal.draw.toolbar.buttons.polygon = 'Area: draw its outline';
+L.drawLocal.draw.toolbar.buttons.rectangle = 'Area: a rectangle';
+L.drawLocal.draw.toolbar.buttons.circle = 'Area: a circle';
+const drawControl = new L.Control.Draw({ position: 'topleft', draw: {
+  polyline: { shapeOptions: LINE, metric: true, feet: false },
+  polygon: { shapeOptions: AREA, allowIntersection: false, showArea: true, metric: true },
+  rectangle: { shapeOptions: AREA, metric: true, showArea: true },
+  circle: { shapeOptions: AREA, metric: true, feet: false },
+  marker: false, circlemarker: false } });
+map.addControl(drawControl);
+const tool = (k) => drawControl._toolbars.draw._modes[k].handler;
+map.on('draw:drawstart', (e) => { map.doubleClickZoom.disable(); drawing = e.layerType; $('map').classList.add('drawing');
+  $('profBtn').textContent = e.layerType === 'polyline' ? 'Cancel line' : 'Draw a profile'; $('areaBtn').textContent = e.layerType === 'polygon' ? 'Cancel area' : 'Draw an area'; });
+map.on('draw:drawstop', () => { setTimeout(() => map.doubleClickZoom.enable(), 400); drawing = false; drawEndedAt = Date.now(); $('map').classList.remove('drawing'); $('profBtn').textContent = 'Draw a profile'; $('areaBtn').textContent = 'Draw an area'; });
+map.on('draw:created', (e) => {
+  const t = e.layerType, l = e.layer;
+  if (t === 'polyline') readProfile(l.getLatLngs());
+  else if (t === 'circle') readArea({ kind: 'circle', c: l.getLatLng(), r: l.getRadius() });
+  else readArea({ kind: 'poly', lls: l.getLatLngs()[0] });
+});
+$('profBtn').onclick = () => drawing === 'polyline' ? tool('polyline').disable() : tool('polyline').enable();
+$('areaBtn').onclick = () => drawing === 'polygon' ? tool('polygon').disable() : tool('polygon').enable();
+
+/* ---------- the profile, across the bottom of the screen ---------- */
+const profLayer = L.layerGroup().addTo(map);
+const hoverMark = L.circleMarker([0, 0], { radius: 6, color: '#111', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false });
+function placeProfile() {
+  const bar = !$('profile').hidden;
+  (bar ? $('pbar') : $('profHome')).appendChild($('profile'));
+  $('pbar').hidden = !bar;
+  document.documentElement.style.setProperty('--bar-h', bar ? $('pbar').offsetHeight + 12 + 'px' : '0px');
+  if (profile && profile.s) showProfile();
+}
+$('pClear').onclick = () => { profile = null; profLayer.clearLayers(); hoverMark.remove(); $('profile').hidden = true; placeProfile(); setHash(); };
+$('pCsv').onclick = () => saveFile('howdeep-profile.csv', 'text/csv', profileCsv());
+let resizeT; addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (profile && profile.s && !$('profile').hidden) showProfile(); }, 200); });
+
+/* ---------- an area: the 1 m LiDAR under a drawn shape ---------- */
+const AREA_MAX_HA = 100, XYZ_MAX_HA = 25;
+const areaLayer = L.layerGroup().addTo(map);
+const BANDS = [[0, 2], [2, 5], [5, 10], [10, 15], [15, 20], [20, 30], [30, Infinity]];
+const bandLabel = ([a, b]) => b === Infinity ? a + ' m and over' : a + '–' + b + ' m';
+const fmtHa = (m2) => m2 >= 1e4 ? (m2 / 1e4).toFixed(m2 >= 1e5 ? 0 : 1) + ' ha' : Math.round(m2).toLocaleString() + ' m²';
+// The shape in NZTM: a ring of points, or a circle; and, for each row of cells, the runs of cells inside it.
+function shapeNztm(sh) {
+  if (sh.kind === 'circle') { const [x, y] = toNztm(sh.c.lng, sh.c.lat); return { circle: true, cx: x, cy: y, r: sh.r, x0: x - sh.r, x1: x + sh.r, y0: y - sh.r, y1: y + sh.r, m2: Math.PI * sh.r * sh.r }; }
+  const ring = sh.lls.map(l => toNztm(l.lng, l.lat));
+  let m2 = 0; for (let i = 0; i < ring.length; i++) { const [a, b] = ring[i], [c, d] = ring[(i + 1) % ring.length]; m2 += a * d - c * b; }
+  const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
+  return { ring, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), m2: Math.abs(m2) / 2 };
+}
+function spans(g, y) { // where the row through y crosses the shape: [[xa, xb], ...]
+  if (g.circle) { const dy = y - g.cy; if (Math.abs(dy) > g.r) return []; const w = Math.sqrt(g.r * g.r - dy * dy); return [[g.cx - w, g.cx + w]]; }
+  const xs = [], r = g.ring;
+  for (let i = 0; i < r.length; i++) {
+    const [ax, ay] = r[i], [bx, by] = r[(i + 1) % r.length];
+    if ((ay <= y) !== (by <= y)) xs.push(ax + (y - ay) / (by - ay) * (bx - ax));
+  }
+  xs.sort((a, b) => a - b);
+  const out = []; for (let i = 0; i + 1 < xs.length; i += 2) out.push([xs[i], xs[i + 1]]);
+  return out;
+}
+let areaRun = 0;
+async function readArea(sh) {
+  const run = ++areaRun, g = shapeNztm(sh);
+  area = { sh, g };
+  setHash();
+  areaLayer.clearLayers(); v3dDrop();
+  (sh.kind === 'circle' ? L.circle(sh.c, { ...AREA, radius: sh.r }) : L.polygon(sh.lls, AREA)).addTo(areaLayer);
+  const box = $('areaBox'); box.hidden = false;
+  if (g.m2 > AREA_MAX_HA * 1e4) { box.innerHTML = '<div class="sub">This area</div><p class="note err">That’s ' + fmtHa(g.m2) + '. Areas go up to ' + AREA_MAX_HA + ' ha: draw a smaller one.</p>' + areaClearBtn(); wireArea(); return; }
+  box.innerHTML = '<div class="sub">This area</div><p class="note">Reading the LiDAR under ' + fmtHa(g.m2) + '…</p>';
+  busy(1);
+  try {
+    const r = await reader(0, g.x0 - 1, g.y0 - 1, g.x1 + 1, g.y1 + 1);
+    if (run !== areaRun) return;
+    let n = 0, cap = Math.ceil(g.m2 * 1.05) + 1024, X = new Float32Array(cap), Y = new Float32Array(cap), H = new Float32Array(cap), inside = 0;
+    const ox = Math.round((g.x0 + g.x1) / 2), oy = Math.round((g.y0 + g.y1) / 2);
+    for (let y = Math.floor(g.y0) + .5, row = 0; y < g.y1; y++, row++) {
+      for (const [xa, xb] of spans(g, y)) for (let x = Math.ceil(xa - .5) + .5; x <= xb; x++) {
+        inside++;
+        const h = r.any ? r.at(x, y) : NaN;
+        if (h === h) {
+          if (n === cap) { cap *= 2; const grow = (a) => { const b = new Float32Array(cap); b.set(a); return b; }; X = grow(X); Y = grow(Y); H = grow(H); }
+          X[n] = x - ox; Y[n] = y - oy; H[n] = h; n++;
+        }
+      }
+      if (row % 200 === 199) { await new Promise(ok => setTimeout(ok)); if (run !== areaRun) return; }
+    }
+    area.data = { n, X: X.subarray(0, n), Y: Y.subarray(0, n), H: H.subarray(0, n), ox, oy, inside };
+    showArea();
+  } catch (e) {
+    if (run === areaRun) { box.innerHTML = '<div class="sub">This area</div><p class="note err">Couldn’t read the LiDAR (' + esc(e.message) + '). Draw it again to retry.</p>' + areaClearBtn(); wireArea(); }
+  } finally { busy(-1); }
+}
+const areaClearBtn = () => '<div class="btns"><button class="btn ghost" type="button" id="aClear">Clear</button></div>';
+function showArea() {
+  const { g, data: d } = area, box = $('areaBox');
+  if (!d.n) { box.innerHTML = '<div class="sub">This area</div><p class="note">' + fmtHa(g.m2) + '. <strong>No LiDAR here</strong>: it hasn’t been surveyed, or the laser got no reading (murky water, kelp or surf). Click a spot for the offshore grid’s depth.</p>' + areaClearBtn(); wireArea(); return; }
+  let wet = 0, sum = 0, deepK = -1, shallowK = -1, dryK = -1;
+  const bands = BANDS.map(() => 0);
+  for (let k = 0; k < d.n; k++) {
+    const h = d.H[k];
+    if (h < 0) {
+      wet++; sum += -h;
+      if (deepK < 0 || h < d.H[deepK]) deepK = k;
+      if (shallowK < 0 || h > d.H[shallowK]) shallowK = k;
+      const dd = -h; for (let i = 0; i < BANDS.length; i++) if (dd >= BANDS[i][0] && dd < BANDS[i][1]) { bands[i]++; break; }
+    } else if (dryK < 0 || h > d.H[dryK]) dryK = k;
+  }
+  const dry = d.n - wet, gap = Math.max(0, d.inside - d.n), pct = (v) => (100 * v / d.inside).toFixed(v / d.inside < .1 ? 1 : 0) + '%';
+  const llOf = (k) => { const q = toLonLat(d.X[k] + d.ox, d.Y[k] + d.oy); return L.latLng(q[1], q[0] < 0 ? q[0] + 360 : q[0]); };
+  areaLayer.eachLayer(l => { if (l.options.radius === 6) areaLayer.removeLayer(l); });
+  const mark = (k, fill, tip) => L.circleMarker(llOf(k), { radius: 6, color: '#111', weight: 2, fillColor: fill, fillOpacity: 1 }).bindTooltip(tip, { className: 'place-label', direction: 'right', offset: [8, 0] }).addTo(areaLayer);
+  if (deepK >= 0) mark(deepK, '#0e1c54', 'Deepest: ' + (-d.H[deepK]).toFixed(1) + ' m');
+  if (shallowK >= 0 && shallowK !== deepK) mark(shallowK, '#f7f0c4', 'Shallowest underwater: ' + (-d.H[shallowK]).toFixed(1) + ' m');
+  const top = Math.max(...bands, 1);
+  let html = '<div class="sub">This area · ' + fmtHa(g.m2) + '</div>' +
+    (wet ? '<div class="big" style="margin-top:4px"><b>' + (-d.H[deepK]).toFixed(1) + ' m</b><span>deepest; ' + (sum / wet).toFixed(1) + ' m on average<br>where it’s under water</span></div>' : '<p class="note">All of the surveyed part is above mean sea level.</p>') +
+    '<dl class="stats" style="margin-top:8px">' +
+    '<dt>Surveyed</dt><dd>' + pct(d.n) + (gap ? ' (' + fmtHa(gap) + ' with no reading)' : '') + '</dd>' +
+    (wet ? '<dt>Under water</dt><dd>' + fmtHa(wet) + '</dd><dt>Shallowest</dt><dd>' + (-d.H[shallowK]).toFixed(1) + ' m (marked)</dd>' : '') +
+    (dry ? '<dt>Above sea level</dt><dd>' + fmtHa(dry) + (dryK >= 0 ? ', highest ' + d.H[dryK].toFixed(1) + ' m' : '') + '</dd>' : '') + '</dl>';
+  if (wet) html += '<div class="sub">Depths</div><div class="classes">' + BANDS.map((b, i) =>
+    '<span>' + bandLabel(b) + '</span><span class="bar"><i style="width:' + (100 * bands[i] / top).toFixed(1) + '%;background:rgb(' + bandColour(b) + ')"></i></span><span class="pct">' + (100 * bands[i] / wet).toFixed(bands[i] && bands[i] / wet < .01 ? 1 : 0) + '%</span>').join('') + '</div>';
+  html += '<p class="note">From LINZ’s 1 m coastal LiDAR only, one depth a square metre, from roughly mean sea level.' + (gap ? ' No reading means murky water, kelp or surf stopped the laser, or the survey didn’t reach.' : '') + '</p>' +
+    '<div class="btns"><button class="btn" type="button" id="a3d">View in 3D</button><button class="btn ghost" type="button" id="aXyz"' + (g.m2 > XYZ_MAX_HA * 1e4 ? ' disabled title="Up to ' + XYZ_MAX_HA + ' ha"' : '') + '>Depths (XYZ)</button><button class="btn ghost" type="button" id="aClear">Clear</button></div>';
+  box.innerHTML = html;
+  wireArea();
+}
+function bandColour([a, b]) { // the map's own colours, at the middle of the band, with the darkest at 30 m
+  const mid = b === Infinity ? a + 5 : (a + b) / 2, t = Math.min(256, Math.round(Math.min(1, mid / 30) * 256)) * 3;
+  return [RAMP[t], RAMP[t + 1], RAMP[t + 2]].map(Math.round).join(',');
+}
+function wireArea() {
+  if ($('aClear')) $('aClear').onclick = () => { areaRun++; area = null; areaLayer.clearLayers(); v3dDrop(); $('areaBox').hidden = true; setHash(); };
+  if ($('a3d')) $('a3d').onclick = v3dOpen;
+  if ($('aXyz')) $('aXyz').onclick = () => {
+    const d = area.data, rows = ['easting_nztm,northing_nztm,height_m,depth_m'];
+    for (let k = 0; k < d.n; k++) rows.push((d.X[k] + d.ox).toFixed(1) + ',' + (d.Y[k] + d.oy).toFixed(1) + ',' + d.H[k].toFixed(2) + ',' + (d.H[k] < 0 ? (-d.H[k]).toFixed(2) : ''));
+    saveFile('howdeep-area-xyz.csv', 'text/csv', rows.join('\r\n') + '\r\n');
+  };
+}
+
+/* ---------- the area's seabed in 3D: one point a square metre (after HowTall?'s 3D view) ---------- */
+const THREE_JS = 'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js';
+const ORBIT_JS = 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js';
+const v3 = { exag: 3, size: 2, dark: false };
+try { v3.dark = localStorage.getItem('howdeep.web.dark') === '1'; v3.size = Number(localStorage.getItem('howdeep.web.size')) || 2; } catch (e) {}
+const script = (u) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error('couldn’t load ' + u.split('/').pop())); document.head.appendChild(s); });
+let threeP = null;
+const threeLibs = () => threeP || (threeP = (window.THREE ? Promise.resolve() : script(THREE_JS)).then(() => THREE.OrbitControls ? null : script(ORBIT_JS)).catch(e => { threeP = null; throw e; }));
+let view = null, viewRun = 0;
+const v3Msg = (t) => { $('v3dMsg').hidden = !t; $('v3dMsg').textContent = t || ''; };
+const LAND = [0.62, 0.55, 0.45];
+function v3Colours(d) {
+  let deep = 1; for (let k = 0; k < d.n; k++) if (-d.H[k] > deep) deep = -d.H[k];
+  const out = new Float32Array(d.n * 3);
+  for (let k = 0; k < d.n; k++) {
+    const h = d.H[k], j = k * 3;
+    if (h >= 0) { const f = Math.min(1, .85 + h / 40); out[j] = LAND[0] * f; out[j + 1] = LAND[1] * f; out[j + 2] = LAND[2] * f; continue; }
+    const t = Math.min(256, Math.round(Math.sqrt(-h / deep) * 256)) * 3;
+    out[j] = RAMP[t] / 255; out[j + 1] = RAMP[t + 1] / 255; out[j + 2] = RAMP[t + 2] / 255;
+  }
+  return { out, deep };
+}
+function v3Build() {
+  const d = area.data, v = view;
+  if (v.pts) { v.group.remove(v.pts); v.pts.geometry.dispose(); v.pts.material.dispose(); v.pts = null; }
+  let lo = Infinity, hi = -Infinity; for (let k = 0; k < d.n; k++) { if (d.H[k] < lo) lo = d.H[k]; if (d.H[k] > hi) hi = d.H[k]; }
+  const P = new Float32Array(d.n * 3);
+  for (let k = 0; k < d.n; k++) { P[k * 3] = d.X[k]; P[k * 3 + 1] = d.H[k] - lo; P[k * 3 + 2] = -d.Y[k]; } // x east, y up, z south
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  const { out, deep } = v3Colours(d);
+  geo.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  v.pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: v3.size, sizeAttenuation: false, vertexColors: true }));
+  v.group.add(v.pts); v.group.scale.y = v3.exag; v.d = d; v.lo = lo;
+  // The sea surface, faint, at mean sea level
+  if (v.sea) { v.group.remove(v.sea); v.sea.geometry.dispose(); v.sea.material.dispose(); v.sea = null; }
+  if (lo < 0) {
+    const g = area.g, w = g.x1 - g.x0, h = g.y1 - g.y0;
+    v.sea = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0x5fb0cf, transparent: true, opacity: .12, side: THREE.DoubleSide, depthWrite: false }));
+    v.sea.rotation.x = -Math.PI / 2; v.sea.position.set(0, -lo, 0); v.group.add(v.sea);
+  }
+  const span = Math.max(area.g.x1 - area.g.x0, area.g.y1 - area.g.y0, 10), rise = (hi - lo) * v3.exag;
+  v.camera.near = span / 1000; v.camera.far = span * 20; v.camera.updateProjectionMatrix();
+  v.camera.position.set(0, span * .55 + rise / 2, span * .85);
+  v.controls.target.set(0, rise / 3, 0); v.controls.update();
+  const g = '<span class="ramp" style="background:linear-gradient(90deg,' + [0, .25, .5, .75, 1].map(t => { const i = Math.round(t * 256) * 3; return 'rgb(' + RAMP[i] + ',' + RAMP[i + 1] + ',' + RAMP[i + 2] + ')'; }).join(',') + ')"></span>';
+  $('v3dKey').innerHTML = '<span>Depth: 0 m</span>' + g + '<span>' + deep.toFixed(1) + ' m</span>' + (hi >= 0 ? '<span><i style="background:#9e8c73"></i>above mean sea level</span>' : '') + (lo < 0 ? '<span><i style="background:#5fb0cf;opacity:.5"></i>sea surface (mean sea level)</span>' : '');
+  $('v3dFoot').textContent = 'Drag to turn, right-drag to move, scroll to zoom; click a point for its depth. ' + d.n.toLocaleString() + ' points, one a square metre; gaps are where the laser got no reading. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0.';
+  $('v3dTitle').textContent = 'The seabed in 3D · ' + fmtHa(area.g.m2);
+}
+async function v3dOpen() {
+  if (!area || !area.data || !area.data.n) return;
+  const el = $('v3d'), box = $('v3dView');
+  el.hidden = false; $('v3dDark').checked = v3.dark; $('v3dExag').value = v3.exag; $('v3dExagVal').textContent = v3.exag + '×'; $('v3dSize').value = v3.size; $('v3dSizeVal').textContent = v3.size;
+  const my = ++viewRun;
+  v3Msg('Loading the 3D viewer…');
+  try { await threeLibs(); } catch (e) { v3Msg('Couldn’t load the 3D viewer: ' + e.message); return; }
+  if (el.hidden || my !== viewRun) return;
+  if (!view) {
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+    const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
+    const camera = new THREE.PerspectiveCamera(40, 1, 1, 1e5), controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    view = { renderer, scene, group, camera, controls, pts: null, sea: null, d: null, raf: 0 };
+    new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }).observe(box);
+    box.insertBefore(renderer.domElement, $('v3dMsg'));
+    let down = null;
+    renderer.domElement.addEventListener('pointerdown', ev => { down = [ev.clientX, ev.clientY]; });
+    renderer.domElement.addEventListener('pointerup', ev => { if (!down || ev.button !== 0 || Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) return; down = null; v3Pick(ev); });
+  }
+  view.renderer.setClearColor(v3.dark ? 0x000000 : 0xdfe6ea);
+  if (view.d !== area.data) { v3Msg('Building the seabed…'); await new Promise(ok => setTimeout(ok, 30)); if (my !== viewRun) return; v3Build(); }
+  v3Msg('');
+  cancelAnimationFrame(view.raf);
+  const tick = () => { view.raf = requestAnimationFrame(tick); view.controls.update(); view.renderer.render(view.scene, view.camera); };
+  tick();
+}
+function v3Pick(ev) {
+  const box = $('v3dInfo'), v = view, d = v && v.d;
+  if (!d || !v.pts) return;
+  const rect = v.renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster();
+  rc.setFromCamera(new THREE.Vector2((ev.clientX - rect.left) / rect.width * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1), v.camera);
+  const dist = v.camera.position.distanceTo(v.controls.target), mpp = dist * 2 * Math.tan(v.camera.fov * Math.PI / 360) / rect.height;
+  rc.params.Points.threshold = Math.max(0.3, 4 * mpp);
+  const hit = rc.intersectObject(v.pts, false)[0];
+  if (!hit) { box.hidden = true; return; }
+  const k = hit.index, h = d.H[k], q = toLonLat(d.X[k] + d.ox, d.Y[k] + d.oy);
+  box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><b>' + (h < 0 ? (-h).toFixed(1) + ' m deep' : h.toFixed(1) + ' m above mean sea level') + '</b><br>' + ddm(q[1], 'N', 'S') + ', ' + ddm(q[0], 'E', 'W');
+  box.hidden = false;
+  const vr = $('v3dView').getBoundingClientRect();
+  let x = ev.clientX - vr.left + 12, y = ev.clientY - vr.top + 12;
+  if (x + box.offsetWidth > vr.width - 8) x = Math.max(8, ev.clientX - vr.left - box.offsetWidth - 12);
+  if (y + box.offsetHeight > vr.height - 8) y = Math.max(8, vr.height - box.offsetHeight - 8);
+  box.style.left = x + 'px'; box.style.top = y + 'px';
+}
+function v3dClose() { $('v3dInfo').hidden = true; $('v3d').hidden = true; viewRun++; if (view) cancelAnimationFrame(view.raf); }
+function v3dDrop() { // a new area: the old points leave the graphics memory
+  if (!$('v3d').hidden) v3dClose();
+  if (view && view.pts) { view.group.remove(view.pts); view.pts.geometry.dispose(); view.pts.material.dispose(); view.pts = null; view.d = null; }
+}
+$('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
+$('v3dClose').onclick = v3dClose;
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('v3d').hidden) v3dClose(); });
+$('v3dExag').oninput = (e) => { v3.exag = +e.target.value; $('v3dExagVal').textContent = v3.exag + '×'; if (view) view.group.scale.y = v3.exag; };
+$('v3dSize').oninput = (e) => { v3.size = +e.target.value; $('v3dSizeVal').textContent = v3.size; try { localStorage.setItem('howdeep.web.size', v3.size); } catch (er) {} if (view && view.pts) view.pts.material.size = v3.size; };
+$('v3dDark').onchange = (e) => { v3.dark = e.target.checked; try { localStorage.setItem('howdeep.web.dark', v3.dark ? '1' : '0'); } catch (er) {} if (view) view.renderer.setClearColor(v3.dark ? 0x000000 : 0xdfe6ea); };
+
+/* ---------- links: #v=zoom/lat/lon&b=bearing&d=spot&p=profile&a=area (lat,lon;…) or c=circle (lat,lon,radius) ---------- */
+const ll5 = (l) => l.lat.toFixed(5) + ',' + l.lng.toFixed(5);
+let ready = false;
+function setHash() {
+  if (!ready) return;
+  const c = map.getCenter(), b = Math.round(map.getBearing ? map.getBearing() : 0) % 360, sh = area && area.sh;
+  history.replaceState(null, '', '#v=' + map.getZoom() + '/' + c.lat.toFixed(5) + '/' + c.lng.toFixed(5) + (b ? '&b=' + b : '') + (spot ? '&d=' + ll5(spot) : '') +
+    (profile ? '&p=' + profile.lls.map(ll5).join(';') : '') +
+    (sh ? sh.kind === 'circle' ? '&c=' + ll5(sh.c) + ',' + Math.round(sh.r) : '&a=' + sh.lls.map(ll5).join(';') : ''));
+  $('phoneLink').href = '../' + location.hash.replace(/&(a|c)=[^&]*/g, '');
+}
+function openHash() {
+  const q = Object.fromEntries(location.hash.slice(1).split('&').map(s => s.split('=')));
+  const pt = (s) => { const [a, b] = decodeURIComponent(s || '').split(',').map(Number); return a < -24 && a > -57 && b > 150 && b < 200 ? L.latLng(a, b) : null; };
+  const [z, a, b] = (q.v || '').split('/').map(Number), c = pt(a + ',' + b);
+  const d = pt(q.d), p = decodeURIComponent(q.p || '').split(';').map(pt), ar = decodeURIComponent(q.a || '').split(';').map(pt), ci = decodeURIComponent(q.c || '').split(',');
+  ready = false;
+  if (c && z >= 4 && z <= 20) map.setView(c, z, { animate: false });
+  map.setBearing(+q.b || 0);
+  ready = true;
+  if (d) readSpot(d);
+  if (p.length > 1 && p.length <= 200 && p.every(Boolean)) readProfile(p);
+  if (ar.length > 2 && ar.length <= 500 && ar.every(Boolean)) readArea({ kind: 'poly', lls: ar });
+  else if (ci.length === 3 && pt(ci[0] + ',' + ci[1]) && +ci[2] > 0) readArea({ kind: 'circle', c: pt(ci[0] + ',' + ci[1]), r: +ci[2] });
+  setHash();
+}
+map.on('moveend', setHash);
+let rotT; map.on('rotate', () => { clearTimeout(rotT); rotT = setTimeout(setHash, 300); });
+addEventListener('hashchange', openHash);
+openHash();
+$('shareBtn').onclick = () => { setHash(); shareLink($('shareBtn'), 'HowDeep: the seabed here'); };
+$('aboutBtn').onclick = () => $('about').showModal();
+$('aboutClose').onclick = () => $('about').close();
+$('about').onclick = (e) => { if (e.target === $('about')) $('about').close(); };
+</script>
+</body>
+</html>
