@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="HowDeep">
+  <rect width="64" height="64" rx="14" fill="#0b3a53"/>
+  <g fill="none" stroke="#fdf8f0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 16c4-4 8-4 12 0s8 4 12 0 5-3 7-2"/>
+    <path d="M9 30c7 1 8 17 16 20s11 2 15 2"/>
+  </g>
+  <g fill="none" stroke="#ffd23f" stroke-width="3" stroke-linecap="round">
+    <line x1="50" y1="15" x2="50" y2="52"/><line x1="46" y1="15" x2="54" y2="15"/><line x1="46" y1="52" x2="54" y2="52"/>
+  </g>
+</svg>
