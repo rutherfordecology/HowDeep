@@ -155,45 +155,58 @@ const seaFile = (name, w, h) => keep(seaFiles, name, async () => {
   for (let y = 0, q = 0; y < h; y++) for (let x = 0, last = 0; x < w; x++, q++) d[q] = last = (last + b[q] + (b[n + q] << 8)) << 16 >> 16;
   return { d, t: b.subarray(2 * n) };
 });
-/* NIWA's New Zealand bathymetry (2016, 250 m; Mitchell et al.), read live from GNS Science's open image service in 1° blocks
-   of 7.5 arc-second cells, as needed. Used before GEBCO wherever it has a depth; if the service doesn't answer, GEBCO alone. */
-const NIWA_URL = 'https://gis.gns.cri.nz/server/rest/services/basemaps/NIWA_BathymetricElevationModel_NZCS/ImageServer/exportImage';
-const NIWA_PER = 480, NIWA_MAX = 12, niwaBlocks = new Map(); let niwaFails = 0;
-function niwaBlock(bx, by) { // the block from bx to bx+1 degrees east (0 to 360), by to by+1 degrees north
-  const key = bx + ',' + by, hit = niwaBlocks.get(key);
+/* Offshore grids finer than GEBCO, read live from open image services in blocks, as needed, best first; GEBCO wherever none
+   has a depth, or if a service doesn't answer (after 3 failures in a row it isn't asked again this visit).
+   - NIWA's Bay of Plenty bathymetry (2018, 25 m; Lamarche et al.), from NIWA's image service: 0.25° blocks of 1 arc-second cells, in decimetres.
+   - NIWA's New Zealand bathymetry (2016, 250 m; Mitchell et al.), from GNS Science's image service: 1° blocks of 7.5 arc-second cells. */
+const SEA_GRIDS = [
+  { type: 98, name: 'NIWA’s Bay of Plenty bathymetry, a depth every 25 m', deg: .25, per: 900, max: 16, box: [175.62, -38.11, 178.28, -36.77],
+    url: 'https://gis.niwa.co.nz/raster/rest/services/Bay_of_Plenty_25m_DTM/ImageServer/exportImage', pix: 'S16', nod: -32768, scale: 10, // decimetres: a third of the bytes of floats
+    extra: '&renderingRule=' + encodeURIComponent(JSON.stringify({ rasterFunction: 'Arithmetic', rasterFunctionArguments: { Raster: '$$', Raster2: 10, Operation: 3 }, outputPixelType: 'F32' })) },
+  { type: 99, name: 'NIWA’s New Zealand bathymetry, a depth every 250 m', deg: 1, per: 480, max: 12, box: [160, -58, 190, -28],
+    url: 'https://gis.gns.cri.nz/server/rest/services/basemaps/NIWA_BathymetricElevationModel_NZCS/ImageServer/exportImage', pix: 'S16', nod: -32768 },
+].map(g => Object.assign(g, { blocks: new Map(), fails: 0, cpd: g.per / g.deg }));
+function gridBlock(g, bx, by) { // block bx, by counted in blocks of g.deg degrees from 0° east (0 to 360) and 0° north
+  const key = bx + ',' + by, hit = g.blocks.get(key);
   if (hit) return hit;
-  const p = keep(niwaBlocks, key, async () => {
-    const w = bx > 180 ? bx - 360 : bx, ac = new AbortController(), t = setTimeout(() => ac.abort(), 12000);
+  const p = keep(g.blocks, key, async () => {
+    let w = bx * g.deg; if (w > 180) w -= 360;
+    const s = by * g.deg, ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
     try {
-      const r = await fetch(NIWA_URL + '?bbox=' + w + ',' + by + ',' + (w + 1) + ',' + (by + 1) + '&bboxSR=4326&imageSR=4326&size=' + NIWA_PER + ',' + NIWA_PER +
-        '&format=tiff&pixelType=S16&noData=-32768&interpolation=RSP_BilinearInterpolation&compression=LZ77&f=image', { signal: ac.signal });
-      if (!r.ok) throw new Error('NIWA bathymetry: ' + r.status);
+      const r = await fetch(g.url + '?bbox=' + w + ',' + s + ',' + (w + g.deg) + ',' + (s + g.deg) + '&bboxSR=4326&imageSR=4326&size=' + g.per + ',' + g.per +
+        '&format=tiff&pixelType=' + g.pix + '&noData=' + g.nod + '&interpolation=RSP_BilinearInterpolation&compression=LZ77&f=image' + (g.extra || ''), { signal: ac.signal });
+      if (!r.ok) throw new Error(g.name + ': ' + r.status);
       const im = await (await GeoTIFF.fromArrayBuffer(await r.arrayBuffer())).getImage(), [d] = await im.readRasters();
-      niwaFails = 0; return d;
-    } catch (e) { niwaFails++; throw e; } finally { clearTimeout(t); }
+      g.fails = 0; return d;
+    } catch (e) { g.fails++; throw e; } finally { clearTimeout(t); }
   });
-  while (niwaBlocks.size > 60) niwaBlocks.delete(niwaBlocks.keys().next().value);
+  while (g.blocks.size > 60) g.blocks.delete(g.blocks.keys().next().value);
   return p;
 }
-async function niwaReader(lonMin, latMin, lonMax, latMax) {
-  const x0 = Math.floor(lonMin), x1 = Math.floor(lonMax), y0 = Math.floor(latMin), y1 = Math.floor(latMax);
-  if (niwaFails >= 3 || (x1 - x0 + 1) * (y1 - y0 + 1) > NIWA_MAX || lonMax < 160 || lonMin > 190 || latMin > -28 || latMax < -58) return null;
+async function gridReader(g, lonMin, latMin, lonMax, latMax) {
+  const [e, s, w, n] = [Math.max(lonMin, g.box[0]), Math.max(latMin, g.box[1]), Math.min(lonMax, g.box[2]), Math.min(latMax, g.box[3])];
+  if (g.fails >= 3 || e > w || s > n) return null;
+  const x0 = Math.floor(e / g.deg), x1 = Math.floor(w / g.deg), y0 = Math.floor(s / g.deg), y1 = Math.floor(n / g.deg);
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > g.max) return null;
   const got = new Map();
-  await Promise.all([...Array(y1 - y0 + 1).keys()].flatMap(j => [...Array(x1 - x0 + 1).keys()].map(i => niwaBlock(x0 + i, y0 + j).then(d => got.set((x0 + i) + ',' + (y0 + j), d), () => {}))));
+  await Promise.all([...Array(y1 - y0 + 1).keys()].flatMap(j => [...Array(x1 - x0 + 1).keys()].map(i => gridBlock(g, x0 + i, y0 + j).then(d => got.set((x0 + i) + ',' + (y0 + j), d), () => {}))));
   if (!got.size) return null;
-  const cell = (cx, cy) => { // cell column cx, row cy counted from 0° and 0° (rows north from the equator, negative south)
-    const bx = Math.floor(cx / NIWA_PER), by = Math.floor(cy / NIWA_PER), d = got.get(bx + ',' + by); if (!d) return NaN;
-    const v = d[(NIWA_PER - 1 - (cy - by * NIWA_PER)) * NIWA_PER + (cx - bx * NIWA_PER)]; return v === -32768 ? NaN : v;
+  const P = g.per, cell = (cx, cy) => { // cell column cx, row cy counted from 0° and 0° (rows north from the equator, negative south)
+    const bx = Math.floor(cx / P), by = Math.floor(cy / P), d = got.get(bx + ',' + by); if (!d) return NaN;
+    const v = d[(P - 1 - (cy - by * P)) * P + (cx - bx * P)]; return v === g.nod || v !== v ? NaN : v / (g.scale || 1);
   };
-  return (lon, lat) => { // bilinear; NaN where any corner has no value (GEBCO then)
-    const fx = lon * NIWA_PER - .5, fy = lat * NIWA_PER - .5, x = Math.floor(fx), y = Math.floor(fy), u = fx - x, v = fy - y;
+  return (lon, lat) => { // bilinear; NaN where any corner has no value (the next grid then)
+    const fx = lon * g.cpd - .5, fy = lat * g.cpd - .5, x = Math.floor(fx), y = Math.floor(fy), u = fx - x, v = fy - y;
     return (cell(x, y) * (1 - u) + cell(x + 1, y) * u) * (1 - v) + (cell(x, y + 1) * (1 - u) + cell(x + 1, y + 1) * u) * v;
   };
 }
 async function seaReader(lonMin, latMin, lonMax, latMax, coarse) {
-  const [g, niwa] = await Promise.all([gebcoReader(lonMin, latMin, lonMax, latMax, coarse), coarse ? null : niwaReader(lonMin, latMin, lonMax, latMax).catch(() => null)]);
-  if (!niwa) return g;
-  return { any: true, at: (lon, lat) => { const v = niwa(lon, lat); return v === v ? v : g.at(lon, lat); }, type: (lon, lat) => niwa(lon, lat) === niwa(lon, lat) ? 99 : g.type(lon, lat) };
+  const [gb, ...fine] = await Promise.all([gebcoReader(lonMin, latMin, lonMax, latMax, coarse),
+    ...SEA_GRIDS.map(g => coarse ? null : gridReader(g, lonMin, latMin, lonMax, latMax).catch(() => null))]);
+  const use = SEA_GRIDS.map((g, i) => [g.type, fine[i]]).filter(f => f[1]);
+  if (!use.length) return gb;
+  const pick = (lon, lat) => { for (const [t, f] of use) { const v = f(lon, lat); if (v === v) return [v, t]; } return null; };
+  return { any: true, at: (lon, lat) => { const p = pick(lon, lat); return p ? p[0] : gb.at(lon, lat); }, type: (lon, lat) => { const p = pick(lon, lat); return p ? p[1] : gb.type(lon, lat); } };
 }
 async function gebcoReader(lonMin, latMin, lonMax, latMax, coarse) {
   const per = coarse ? 60 : 240, size = coarse ? 1320 : SEA.size, tall = coarse ? 1080 : SEA.size, got = {}, jobs = [];
@@ -281,7 +294,7 @@ async function seaEdge(x0, y0, x1, y1) {
   return adj;
 }
 // GEBCO's source types: 10 to 17 were measured, the rest worked out
-const seaHow = (t) => t === 99 ? 'NIWA’s New Zealand bathymetry, a depth every 250 m' : t === 11 ? 'sonar survey (multibeam)' : t === 10 ? 'single-beam echo sounder' : t >= 10 && t <= 17 ? 'measured' : t === 40 ? 'estimated from satellite gravity, not measured' : t === 44 || t === 42 || t === 43 ? 'from chart soundings' : 'estimated between measurements';
+const seaHow = (t) => t >= 98 ? SEA_GRIDS.find(g => g.type === t).name : t === 11 ? 'sonar survey (multibeam)' : t === 10 ? 'single-beam echo sounder' : t >= 10 && t <= 17 ? 'measured' : t === 40 ? 'estimated from satellite gravity, not measured' : t === 44 || t === 42 || t === 43 ? 'from chart soundings' : 'estimated between measurements';
 /* One place's depth: the coastal LiDAR if it's there, else GEBCO. */
 // LiDAR within about 50 m means a missing value is a hole in the survey (no laser return), not open sea past its edge.
 async function nearLidar(x, y) {

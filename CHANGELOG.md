@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+- Bay of Plenty: offshore depths now come from NIWA's 25 m Bay of Plenty bathymetry (Lamarche et al. 2018), read live from NIWA's image service, ten times finer than the 250 m New Zealand grid. Covers Tūhua and Te Paepae o Aotea.
+- Offshore grids are now a list, finest first, so more regional grids can be added.
+- Phone: "You are here" now says "Your phone puts you here (to within N m)" and shows the blue dot and accuracy ring instead of the red spot, since a phone's fix can be hundreds of metres out.
+
 ## 1.3.0 (2026-12-13)
 
 - Offshore depths round New Zealand are NIWA's New Zealand Region Bathymetry (2016, 250 m), read live from GNS Science's open image service in 1° blocks of 7.5 arc-second cells; GEBCO where NIWA has no value, far zoomed out, or if the service doesn't answer (three failures and it stops asking). The spot readout says which. Credited under the NIWA Open Data Licence BY-NN-NC-SA.
