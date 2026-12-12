@@ -17,7 +17,7 @@ const store = {
 const BUCKET = 'https://nz-coastal.s3.ap-southeast-2.amazonaws.com/';
 const GRID = BUCKET + 'new-zealand/new-zealand/dem_1m/2193/';
 const SHEET_W = 24000, SHEET_H = 36000, BLOCK = 512, MAX_LEVEL = 6; // level k has 2^k m cells
-const MIN_ZOOM = 9;
+const MIN_ZOOM = 9, SURVEY_LINE_TO = 12; // LiDAR colours from zoom 9; the surveyed coast's pink outline up to zoom 12
 proj4.defs('EPSG:2193', '+proj=tmerc +lat_0=0 +lon_0=173 +k=0.9996 +x_0=1600000 +y_0=10000000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
 const conv = proj4('EPSG:4326', 'EPSG:2193');
 const toNztm = (lon, lat) => conv.forward([lon, lat]), toLonLat = (x, y) => conv.inverse([x, y]);
@@ -319,7 +319,13 @@ let surveyed = null;
 function showSurveyCoast() {
 map.createPane('surveys', map._rotatePane || undefined).style.zIndex = 350;
 surveyed = L.layerGroup();
-const showSurveyed = () => map.getZoom() < MIN_ZOOM ? surveyed.addTo(map) : surveyed.remove();
+// Solid pink zoomed out; from zoom 9, where the LiDAR's own colours start, just the outline, so they show through; gone from zoom 13.
+const showSurveyed = () => {
+  const z = map.getZoom();
+  if (z > SURVEY_LINE_TO) { surveyed.remove(); return; }
+  surveyed.eachLayer(l => l.setStyle(z < MIN_ZOOM ? { weight: 3, fillOpacity: .45 } : { weight: 2, fillOpacity: 0 }));
+  surveyed.addTo(map);
+};
 fetch(HD_ROOT + 'surveys.json').then(r => r.ok ? r.json() : Promise.reject(new Error(r.status))).then(j => {
   for (const ring of j.rings) { // thousandths of a degree: the first point, then changes
     const ll = [];

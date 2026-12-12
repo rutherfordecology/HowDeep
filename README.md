@@ -30,7 +30,7 @@ GEBCO's type identifier grid is packed in too, so each offshore reading says whe
 
 Static files, no build step. `depth-core.js` holds what both pages share: LINZ's Cloud-Optimised GeoTIFFs (one per Topo50 sheet, with overviews) read block by block straight from the [nz-coastal](https://registry.opendata.aws/nz-coastal/) bucket, so new surveys appear when LINZ adds them; GEBCO; a spot's depth (a spot with no LiDAR value but LiDAR within about 50 m is a gap, not open sea); the depth shading and its colours; the Layers box; the profile; sharing. `howdeep.css` is the shared look. `index.html` (phones, and computers) and `web/index.html` (computers) each set up their own map and panel, so a fix to the depth maths is made once, in `depth-core.js`.
 
-GEBCO ships in `gebco/` (about 16 MB in 100 files of 2° squares, plus an overview used when zoomed out); `tools/bake-gebco.mjs` made them and says how. `surveys.json` (10 KB) is LINZ's survey outlines, simplified, drawn in pink when zoomed out; `tools/bake-surveys.mjs` remakes it (re-run and push when LINZ adds a survey).
+GEBCO ships in `gebco/` (about 16 MB in 100 files of 2° squares, plus an overview used when zoomed out); `tools/bake-gebco.mjs` made them and says how. `surveys.json` (10 KB) is LINZ's survey outlines, simplified, drawn in pink when zoomed out (an outline only from zoom 9 to 12); `tools/bake-surveys.mjs` remakes it (re-run and push when LINZ adds a survey).
 
 Serve the folder (`python -m http.server`) and open it, or `/web/`.
 

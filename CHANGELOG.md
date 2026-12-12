@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3 (2026-12-12)
+
+- The surveyed coast stays on the map closer in: solid pink below zoom 9 as before, then just its pink outline up to zoom 12, so the LiDAR depths show inside it.
+
 ## 0.3.2 (2026-12-12)
 
 - HowDeep web: the Depths (XYZ) download is gone from an area's panel.
