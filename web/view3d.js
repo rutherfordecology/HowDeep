@@ -139,9 +139,10 @@
     const inside = (bx, c) => bx[0] >= c[0] && bx[2] <= c[2] && bx[1] >= c[1] && bx[3] <= c[3];
     const meets = (bx, c) => bx[0] < c[2] && bx[2] > c[0] && bx[1] < c[3] && bx[3] > c[1];
     const key = (c, ix, iy) => c + '/' + ix + '/' + iy, given = (bx, c) => c >= b.cell && inside(bx, cov); // the opening model has it
-    const ready = (c, ix, iy) => { const bx = tileBox(c, ix, iy); if (!meets(bx, e) || given(bx, c)) return true; const t = v.tiles.get(key(c, ix, iy)); return !!(t && t.done); };
+    const ready = (c, ix, iy) => { const bx = tileBox(c, ix, iy); if (!meets(bx, e) || given(bx, c)) return true; const t = v.tiles.get(key(c, ix, iy)); if (t) t.used = now; return !!(t && t.done); }; // used: wanted in this pass, so kept
     const need = [], on = new Set();
-    const ask = (c, ix, iy) => { const k = key(c, ix, iy); if (v.tiles.has(k)) return; const bx = tileBox(c, ix, iy); need.push({ k, c, bx, far: Math.hypot((bx[0] + bx[2]) / 2 - camX, (bx[1] + bx[3]) / 2 - camY) }); };
+    v.lodAt = now;
+    const ask = (c, ix, iy) => { const k = key(c, ix, iy); if (v.tiles.has(k)) { v.tiles.get(k).used = now; return; } const bx = tileBox(c, ix, iy); need.push({ k, c, bx, far: Math.hypot((bx[0] + bx[2]) / 2 - camX, (bx[1] + bx[3]) / 2 - camY) }); };
     const visit = (c, ix, iy) => {
       const bx = tileBox(c, ix, iy); if (!meets(bx, e)) return;
       if (c > 1 && want(bx) < c && seen(bx)) {
@@ -169,7 +170,7 @@
     try {
       while (v.tileQ.length && m === model) {
         const q = v.tileQ.shift(); if (v.tiles.has(q.k)) continue;
-        const t = { k: q.k, c: q.c, bx: q.bx, done: false, used: performance.now(), on: false }; v.tiles.set(q.k, t);
+        const t = { k: q.k, c: q.c, bx: q.bx, done: false, used: v.lodAt, on: false }; v.tiles.set(q.k, t);
         let d; try { d = await m.refine(q.bx[0] - q.c, q.bx[1] - q.c, q.bx[2] + q.c, q.bx[3] + q.c, q.c); } catch (er) { console.warn(er); v.tiles.delete(q.k); break; }
         if (m !== model || !view.base) return;
         t.done = true;
@@ -180,7 +181,7 @@
           Object.assign(t, { pts: sh.pts, sheet: sh.sheet, d });
         }
         if (v.tiles.size > KEEP) { // let the least lately used go
-          const old = [...v.tiles.values()].filter(o => o.done && !o.on).sort((a, c) => a.used - c.used);
+          const old = [...v.tiles.values()].filter(o => o.done && !o.on && o.used < v.lodAt).sort((a, c) => a.used - c.used); // never one this view still wants
           for (const o of old.slice(0, v.tiles.size - KEEP)) { freeTile(o); v.tiles.delete(o.k); }
         }
         lod();

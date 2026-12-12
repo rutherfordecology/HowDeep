@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 (2026-12-12)
+
+- 3D: a loaded tile the view still wants (waiting for its siblings) is never let go, so detail can't go round in circles loading.
+
 ## 0.6.0 (2026-12-12)
 
 - 3D detail by distance: tiles of 256 x 256 cells at 8, 4, 2 and 1 m, each chosen by how near it is to you and swapped in only once loaded, so the near ground is sharp in a tilted view and nothing drops back to coarse as you move. The last 60 tiles are kept. Replaces the single sharp patch.
