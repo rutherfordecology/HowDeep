@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 (2026-12-12)
+
+- Te Tapuwae o Rongokako: sighting dots stay their size (0.6.6 undone); those within 18 px of the pointer grow by half, and a click that near opens the nearest one instead of reading the depth.
+
 ## 0.7.0 (2026-12-12)
 
 - Te Tapuwae o Rongokako: the species card's sightings link opens exactly those sightings on iNaturalist (one opens it; several open as a list of them by id), instead of a map search that could land on the species.

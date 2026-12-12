@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.7.0">
+<link rel="stylesheet" href="../../howdeep.css?v=0.7.1">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -129,10 +129,10 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.7.0"></script>
-<script src="../view3d.js?v=0.7.0"></script>
+<script src="../../depth-core.js?v=0.7.1"></script>
+<script src="../view3d.js?v=0.7.1"></script>
 <script>
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -180,7 +180,7 @@ async function readSpot(ll) {
     $('spotX').onclick = () => { spot = null; spotMark.remove(); $('spot').innerHTML = ''; setHash(); };
   } catch (e) { if (spot === ll) $('spot').innerHTML = '<p class="note">Couldn’t read the depth (' + esc(e.message) + ').</p>'; }
 }
-map.on('click', (e) => readSpot(e.latlng));
+map.on('click', (e) => { const m = obsShown && nearestDot(e.containerPoint); if (m) { m.openPopup(); return; } readSpot(e.latlng); });
 map.on('mousemove', (e) => {
   if (failTimer) return;
   const { h, off } = depths.depthAt(e.latlng);
@@ -456,8 +456,25 @@ function popup(s, o) {
     '<br>' + esc(o.when) + (o.who ? ', ' + esc(o.who) : '') + (o.ph ? '<br><small>' + esc(o.ph.by) + '</small>' : '<br><small>This sighting’s photo isn’t licensed for reuse: see it on iNaturalist.</small>') +
     '<br><a href="https://www.inaturalist.org/observations/' + o.id + '" target="_blank" rel="noopener">On iNaturalist</a></div>';
 }
-const dotR = (r) => map.getZoom() >= 16 ? r * 1.5 : r; // half as big again when you're close in, easier to click
-map.on('zoomend', () => obsLayer.eachLayer(m => m.setRadius(dotR(m.options.r0))));
+const dotR = (r) => r;
+/* Easier to click: dots within NEAR pixels of the pointer grow by half, and a click that near opens the nearest one */
+const NEAR = 18;
+function nearestDot(pt) {
+  let best = null, bd = NEAR;
+  obsLayer.eachLayer(m => { const d = map.latLngToContainerPoint(m.getLatLng()).distanceTo(pt); if (d < bd) { bd = d; best = m; } });
+  return best;
+}
+let grown = [], hoverRaf = 0;
+map.on('mousemove', (e) => {
+  cancelAnimationFrame(hoverRaf);
+  hoverRaf = requestAnimationFrame(() => {
+    for (const m of grown) m.setRadius(m.options.r0);
+    grown = [];
+    obsLayer.eachLayer(m => { if (map.latLngToContainerPoint(m.getLatLng()).distanceTo(e.containerPoint) < NEAR) { m.setRadius(m.options.r0 * 1.5); grown.push(m); } });
+    map.getContainer().style.cursor = grown.length ? 'pointer' : '';
+  });
+});
+map.on('mouseout', () => { for (const m of grown) m.setRadius(m.options.r0); grown = []; map.getContainer().style.cursor = ''; });
 function showMarks(zoom) {
   obsLayer.clearLayers();
   if (!obsShown) return;
