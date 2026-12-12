@@ -178,8 +178,9 @@ async function seaReader(lonMin, latMin, lonMax, latMax, coarse) {
 }
 const SEA_PAD = 1 / 120;
 /* Where the LiDAR stops and the offshore grid takes over there can be a step: the grid's 400 m cells blend in shallows near shore,
-   so they're often metres shallower (or deeper) than the LiDAR's last readings. Within BLEND_M of the LiDAR's edge the grid is
-   shifted to meet the edge's depth, fading back to its own value. Worked out on 16 m cells, in 2 km blocks, as they're needed. */
+   so they're often metres shallower (or deeper) than the LiDAR's last readings. Within BLEND_M of the LiDAR's edge the depth is
+   a blend of the edge's depth and the grid's, all edge at the edge and all grid 500 m out, so it never goes past either.
+   Worked out on 16 m cells, in 2 km blocks, as they're needed. */
 const BLEND_M = 500, EB = 2048, EC = 16, EK = 4, edgeBlocks = new Map();
 function edgeBlock(bx, by) {
   const key = bx + ',' + by, hit = edgeBlocks.get(key);
@@ -191,21 +192,18 @@ function edgeBlock(bx, by) {
     const Lg = new Float32Array(N); let any = false;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = r.at(x0 + (i + .5) * EC, y0 + (j + .5) * EC); Lg[j * n + i] = v; if (v === v) any = true; }
     if (!any) return null;
-    const ll = [[x0, y0], [x0 + n * EC, y0], [x0, y0 + n * EC], [x0 + n * EC, y0 + n * EC]].map(([x, y]) => toLonLat(x, y)), lo = ll.map(q => east(q[0])), la = ll.map(q => q[1]);
-    const sea = await seaReader(Math.min(...lo) - SEA_PAD, Math.min(...la) - SEA_PAD, Math.max(...lo) + SEA_PAD, Math.max(...la) + SEA_PAD);
-    // The edge: LiDAR seabed beside a cell with none; there the offset is LiDAR minus grid
+    // The edge: LiDAR seabed beside a cell with none, and its depth
     const off = new Float32Array(N).fill(NaN), dist = new Float32Array(N).fill(Infinity), D2 = Math.SQRT2;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const k = j * n + i, v = Lg[k]; if (!(v < 0)) continue;
       if (!((i > 0 && !(Lg[k - 1] === Lg[k - 1])) || (i < n - 1 && !(Lg[k + 1] === Lg[k + 1])) || (j > 0 && !(Lg[k - n] === Lg[k - n])) || (j < n - 1 && !(Lg[k + n] === Lg[k + n])))) continue;
-      const q = toLonLat(x0 + (i + .5) * EC, y0 + (j + .5) * EC), g = sea.at(east(q[0]), q[1]);
-      if (g < 0) { off[k] = v - g; dist[k] = 0; }
+      off[k] = v; dist[k] = 0;
     }
-    // Out from the edge: each cell takes its nearest edge cell's offset (two chamfer passes)
+    // Out from the edge: each cell takes its nearest edge cell's depth (two chamfer passes)
     const step = (k, m, c) => { if (dist[m] + c < dist[k]) { dist[k] = dist[m] + c; off[k] = off[m]; } };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (i > 0) step(k, k - 1, 1); if (j > 0) { step(k, k - n, 1); if (i > 0) step(k, k - n - 1, D2); if (i < n - 1) step(k, k - n + 1, D2); } }
     for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const k = j * n + i; if (i < n - 1) step(k, k + 1, 1); if (j < n - 1) { step(k, k + n, 1); if (i < n - 1) step(k, k + n + 1, D2); if (i > 0) step(k, k + n - 1, D2); } }
-    // Smoothed across, so neighbouring edge cells with different offsets don't leave seams (about 80 m each way)
+    // Smoothed across, so neighbouring edge cells with different depths don't leave seams (about 80 m each way)
     const R = 5, sm = new Float32Array(N).fill(NaN), tmp = new Float32Array(N).fill(NaN);
     for (const [a, b, len, stride, dst, src] of [[n, n, n, 1, tmp, off], [n, n, n, n, sm, tmp]]) {
       for (let line = 0; line < a; line++) {
@@ -218,7 +216,7 @@ function edgeBlock(bx, by) {
   while (edgeBlocks.size > 80) edgeBlocks.delete(edgeBlocks.keys().next().value);
   return p;
 }
-// adj(x, y, g): the grid's depth g at NZTM x, y, blended into the LiDAR near its edge; adj.w(x, y) is how much (0 to 1)
+// adj(x, y, g): the grid's depth g at NZTM x, y, blended with the LiDAR's edge depth near it; adj.w(x, y) is how much (0 to 1)
 async function seaEdge(x0, y0, x1, y1) {
   const got = new Map(), jobs = [];
   for (let by = Math.floor(y0 / EB); by <= Math.floor(y1 / EB); by++) for (let bx = Math.floor(x0 / EB); bx <= Math.floor(x1 / EB); bx++)
@@ -231,7 +229,7 @@ async function seaEdge(x0, y0, x1, y1) {
     if (!(d < BLEND_M) || !(o === o)) return null;
     const t = d / BLEND_M; return { o, w: 1 - t * t * (3 - 2 * t) };
   };
-  const adj = (x, y, g) => { if (!(g < 0)) return g; const e = look(x, y); return e ? Math.min(-.1, g + e.o * e.w) : g; };
+  const adj = (x, y, g) => { if (!(g < 0)) return g; const e = look(x, y); return e ? Math.min(-.1, e.o * e.w + g * (1 - e.w)) : g; };
   adj.w = (x, y) => { const e = look(x, y); return e ? e.w : 0; };
   adj.any = got.size > 0;
   return adj;

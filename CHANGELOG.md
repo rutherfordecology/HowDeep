@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1 (2026-12-12)
+
+- The LiDAR-to-grid easing is a blend of the edge's depth and the grid's (shifting the grid carried over its steep near-shore slope and overshot by 4–5 m).
+
 ## 0.9.0 (2026-12-12)
 
 - Where the LiDAR stops, the offshore grid is eased to meet it: within 500 m of the LiDAR's edge, GEBCO's depths are shifted by the difference at the edge (LiDAR minus grid, on 16 m cells, smoothed), fading back to the grid's own value. No more step (Tonga Island: 18.6 m of LiDAR beside 11.2 m of grid). On the map from zoom 11, in tapped depths (noted), profiles, and the reserves' 3D.
