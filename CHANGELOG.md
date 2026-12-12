@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5 (2026-12-12)
+
+- Te Tapuwae o Rongokako: the 3D button is 3D View; the land in 3D reaches about 200 m further inland (500 m of shore round the reserve).
+
 ## 0.4.4 (2026-12-12)
 
 - Te Tapuwae o Rongokako: View in 3D goes straight to where people snorkel at the Pouawa end, the seabed and shore round the cluster of sea-life sightings, a point every metre. The separate snorkel button and its outline are gone.
