@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2 (2026-12-12)
+
+- HowDeep web: "Explore our amazing marine reserves" bar across the top of the map; no Phone version button.
+
 ## 0.8.1 (2026-12-12)
 
 - Marine reserves: the page's map wasn't shared with depth-core.js (the page is a module), so it stopped at the layers box. Fixed.

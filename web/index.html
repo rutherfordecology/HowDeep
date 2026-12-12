@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=0.8.1">
+<link rel="stylesheet" href="../howdeep.css?v=0.8.2">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -29,10 +29,19 @@
 .err { color: #b3261e; }
 .webnav { display: flex; justify-content: center; gap: 8px; padding-top: 6px; }
 .leaflet-top.leaflet-left { left: 404px; }
+.mrbar { position: fixed; z-index: 1001; top: calc(var(--safe-t, 0px) + 12px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  padding: 9px 18px; background: linear-gradient(90deg, #0b3a53, #12668a); color: #fff; font: 600 15px var(--font); text-decoration: none; letter-spacing: .01em;
+  box-shadow: 0 2px 10px rgba(0,0,0,.35); border-radius: 999px; white-space: nowrap; }
+.mrbar:hover { background: linear-gradient(90deg, #0e4664, #1678a2); }
+.mrbar-dot { width: 10px; height: 10px; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 0 3px rgba(255,210,63,.3); }
+.mrbar-go { font-size: 17px; transition: transform .15s; } .mrbar:hover .mrbar-go { transform: translateX(3px); }
+@media (max-width: 1100px) { .mrbar { top: auto; bottom: calc(var(--safe-b, 0px) + 14px); font-size: 14px; padding: 8px 14px; } }
+@media (max-width: 760px) { .mrbar { display: none; } }
 </style>
 </head>
 <body>
 <div id="map"></div>
+<a class="mrbar" href="reserves/" title="New Zealand's marine reserves: each one's seabed in 3D and what's been recorded there"><span class="mrbar-dot"></span>Explore our amazing marine reserves<span class="mrbar-go">→</span></a>
 <div class="brand">
   <div class="brand-name">HowDeep <small style="opacity:.85">web</small><small id="ver"></small></div>
   <a class="brand-by" href="https://www.rutherfordecology.co.nz/" target="_blank" rel="noopener" style="text-decoration:none">by <strong>Rutherford</strong>&nbsp;<em>ecology</em></a>
@@ -44,7 +53,6 @@
     <button class="btn" type="button" id="profBtn">Draw a profile</button>
     <button class="btn ghost" type="button" id="shareBtn" title="Copy a link to this view: the map, which way it's turned, and the spot, area and profile on it">Share</button>
     <a class="btn ghost" href="reserves/" title="New Zealand's marine reserves: each one's seabed in 3D and what's been recorded there" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Marine reserves</a>
-    <a class="btn ghost" id="phoneLink" href="../" title="The phone version, with your saved points" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Phone version</a>
   </div>
   <div class="scroll">
     <div id="areaBox" hidden></div>
@@ -101,11 +109,11 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=0.8.1"></script>
-<script src="species.js?v=0.8.1"></script>
-<script src="view3d.js?v=0.8.1"></script>
+<script src="../depth-core.js?v=0.8.2"></script>
+<script src="species.js?v=0.8.2"></script>
+<script src="view3d.js?v=0.8.2"></script>
 <script>
-const VERSION = '0.8.1';
+const VERSION = '0.8.2';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -335,7 +343,6 @@ function setHash() {
   history.replaceState(null, '', '#v=' + map.getZoom() + '/' + c.lat.toFixed(5) + '/' + c.lng.toFixed(5) + (b ? '&b=' + b : '') + (spot ? '&d=' + ll5(spot) : '') +
     (profile ? '&p=' + profile.lls.map(ll5).join(';') : '') +
     (sh ? sh.kind === 'circle' ? '&c=' + ll5(sh.c) + ',' + Math.round(sh.r) : '&a=' + sh.lls.map(ll5).join(';') : ''));
-  $('phoneLink').href = '../' + location.hash.replace(/&(a|c)=[^&]*/g, '');
 }
 function openHash() {
   const q = Object.fromEntries(location.hash.slice(1).split('&').map(s => s.split('=')));
