@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=0.7.3">
+<link rel="stylesheet" href="../howdeep.css?v=0.7.4">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -47,7 +47,8 @@
   </div>
   <div class="scroll">
     <div id="areaBox" hidden></div>
-    <div id="spot"><p class="hint">Click the sea for its depth. <strong>Draw an area</strong> (or use the square and circle on the map) for the depths across it and the seabed in 3D. <strong>Draw a profile</strong> for the seabed side on.</p></div>
+    <div id="areaSp" hidden></div>
+    <div id="spot"><p class="hint">Click the sea for its depth. <strong>Draw an area</strong> (or use the square and circle on the map) for the depths across it, the seabed in 3D, and the species recorded there. <strong>Draw a profile</strong> for the seabed side on.</p></div>
     <div id="profHome">
       <div id="profile" hidden>
         <div class="big"><b id="pDeep"></b><span id="pWhat"></span></div>
@@ -87,7 +88,7 @@
     <h3>How far to trust it</h3>
     <p><strong>Not for navigation.</strong> Rocks, wrecks and structures can be missing, and sand moves. Use the official charts. LiDAR depths are from New Zealand Vertical Datum 2016, roughly mean sea level; charts measure from about the lowest tide, so they give smaller numbers.</p>
     <h3>Sources</h3>
-    <p><a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">New Zealand Coastal Elevation</a>, Toitū Te Whenua Land Information New Zealand, CC BY 4.0. GEBCO Bathymetric Compilation Group 2026, <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">The GEBCO_2026 Grid</a>; GEBCO does not endorse this app. Imagery © Esri and its data providers; © OpenStreetMap contributors. The 3D view uses three.js.</p>
+    <p><a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">New Zealand Coastal Elevation</a>, Toitū Te Whenua Land Information New Zealand, CC BY 4.0. GEBCO Bathymetric Compilation Group 2026, <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">The GEBCO_2026 Grid</a>; GEBCO does not endorse this app. Imagery © Esri and its data providers; © OpenStreetMap contributors. Species in an area: iNaturalist and its observers, and GBIF.org and its publishers (chiefly eBird, museums and herbaria); each photo and record under its own licence. The 3D view uses three.js.</p>
     <p id="aboutVer" style="color:var(--grey);font-size:12px"></p>
   </div>
   <div class="about-foot"><button class="btn" type="button" id="aboutClose">Close</button></div>
@@ -99,10 +100,11 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=0.7.3"></script>
-<script src="view3d.js?v=0.7.3"></script>
+<script src="../depth-core.js?v=0.7.4"></script>
+<script src="species.js?v=0.7.4"></script>
+<script src="view3d.js?v=0.7.4"></script>
 <script>
-const VERSION = '0.7.3';
+const VERSION = '0.7.4';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -143,7 +145,7 @@ async function readSpot(ll) {
     if (spot === ll) $('spot').innerHTML = '<p class="hint">Couldn’t read the depth (' + esc(e.message) + '). Click again to retry.</p>';
   }
 }
-map.on('click', (e) => { if (!drawing && Date.now() - drawEndedAt > 400) readSpot(e.latlng); });
+map.on('click', (e) => { if (drawing || Date.now() - drawEndedAt <= 400) return; const m = areaSp && areaSp.nearest(e.containerPoint); if (m) { m.openPopup(); return; } readSpot(e.latlng); });
 map.on('mousemove', (e) => {
   if (failTimer) return;
   const { h, off } = depths.depthAt(e.latlng);
@@ -205,7 +207,18 @@ let resizeT; addEventListener('resize', () => { clearTimeout(resizeT); resizeT =
 
 /* ---------- an area: the 1 m LiDAR under a drawn shape ---------- */
 const AREA_MAX_HA = 100;
-const areaLayer = L.layerGroup().addTo(map);
+const areaLayer = L.layerGroup().addTo(map), spLayer = L.layerGroup().addTo(map);
+let areaSp = null; // what's been recorded in the area (web/species.js)
+const SP_MAX_KM2 = 50;
+function startSpecies(sh, g) {
+  if (areaSp) { areaSp.stop(); areaSp = null; }
+  const el = $('areaSp'); el.hidden = false;
+  if (g.m2 > SP_MAX_KM2 * 1e6) { el.innerHTML = '<div class="sub">Recorded here</div><p class="note">Species lists go up to ' + SP_MAX_KM2 + ' km²: draw a smaller area.</p>'; return; }
+  const ring = g.circle ? Array.from({ length: 48 }, (_, i) => { const q = toLonLat(g.cx + g.r * Math.cos(i * Math.PI / 24), g.cy + g.r * Math.sin(i * Math.PI / 24)); return [q[0], q[1]]; }) : sh.lls.map(l => [l.lng > 180 ? l.lng - 360 : l.lng, l.lat]);
+  const inside = (lat, lon) => { const [x, y] = toNztm(lon, lat); if (g.circle) return Math.hypot(x - g.cx, y - g.cy) <= g.r; let o = false; const r = g.ring; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
+  areaSp = speciesIn({ el, map, layer: spLayer, ring, inside });
+}
+function stopSpecies() { if (areaSp) { areaSp.stop(); areaSp = null; } $('areaSp').hidden = true; $('areaSp').innerHTML = ''; }
 const BANDS = [[0, 2], [2, 5], [5, 10], [10, 15], [15, 20], [20, 30], [30, Infinity]];
 const bandLabel = ([a, b]) => b === Infinity ? a + ' m and over' : a + '–' + b + ' m';
 const fmtHa = (m2) => m2 >= 1e4 ? (m2 / 1e4).toFixed(m2 >= 1e5 ? 0 : 1) + ' ha' : Math.round(m2).toLocaleString() + ' m²';
@@ -236,7 +249,8 @@ async function readArea(sh) {
   areaLayer.clearLayers(); v3dDrop();
   (sh.kind === 'circle' ? L.circle(sh.c, { ...AREA, radius: sh.r }) : L.polygon(sh.lls, AREA)).addTo(areaLayer);
   const box = $('areaBox'); box.hidden = false;
-  if (g.m2 > AREA_MAX_HA * 1e4) { box.innerHTML = '<div class="sub">This area</div><p class="note err">That’s ' + fmtHa(g.m2) + '. Areas go up to ' + AREA_MAX_HA + ' ha: draw a smaller one.</p>' + areaClearBtn(); wireArea(); return; }
+  startSpecies(sh, g);
+  if (g.m2 > AREA_MAX_HA * 1e4) { box.innerHTML = '<div class="sub">This area</div><p class="note err">That’s ' + fmtHa(g.m2) + '. Depths go up to ' + AREA_MAX_HA + ' ha: draw a smaller one for those.</p>' + areaClearBtn(); wireArea(); return; }
   box.innerHTML = '<div class="sub">This area</div><p class="note">Reading the LiDAR under ' + fmtHa(g.m2) + '…</p>';
   busy(1);
   try {
@@ -301,7 +315,7 @@ function bandColour([a, b]) { // the map's own colours, at the middle of the ban
   return [RAMP[t], RAMP[t + 1], RAMP[t + 2]].map(Math.round).join(',');
 }
 function wireArea() {
-  if ($('aClear')) $('aClear').onclick = () => { areaRun++; area = null; areaLayer.clearLayers(); v3dDrop(); $('areaBox').hidden = true; setHash(); };
+  if ($('aClear')) $('aClear').onclick = () => { areaRun++; area = null; areaLayer.clearLayers(); v3dDrop(); $('areaBox').hidden = true; stopSpecies(); setHash(); };
   if ($('a3d')) $('a3d').onclick = v3dOpen;
 }
 

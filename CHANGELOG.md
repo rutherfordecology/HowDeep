@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4 (2026-12-12)
+
+- HowDeep web: an area you draw also lists what's been recorded in it (up to 50 km²; depths still up to 100 ha): iNaturalist's sightings and GBIF's other records, with the gallery, groups, large card, photos and map dots of the reserve page. Shared as web/species.js.
+
 ## 0.7.3 (2026-12-12)
 
 - Te Tapuwae o Rongokako: no seabed figures panel (and the whole reserve is no longer read for it, so the page is lighter).
