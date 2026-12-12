@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=0.8.4">
+<link rel="stylesheet" href="../howdeep.css?v=0.8.5">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -74,7 +74,7 @@
 <details class="layers" id="layers" open>
   <summary>Layers</summary>
   <div class="seg" id="baseSeg"><button type="button" data-v="aerial">Aerial</button><button type="button" data-v="map">Map</button></div>
-  <div class="row"><label for="opacity">Depths</label><input type="range" id="opacity" min="0" max="100" step="5"><output id="opacityOut"></output></div>
+  <div class="row"><label for="opacity">Seafloor</label><input type="range" id="opacity" min="0" max="100" step="5"><output id="opacityOut"></output></div>
   <div class="row"><label for="relief">Relief</label><input type="range" id="relief" min="0" max="10" step="1"><output id="reliefOut"></output></div>
   <div class="row"><label for="scale">Darkest at</label><input type="range" id="scale" min="0" max="23" step="1" title="Far left: set from the water on screen"><output id="scaleOut"></output></div>
   <div class="row"><label for="contours">Contours</label><select id="contours"><option value="0">Off</option><option value="-1">Auto</option><option value="1">1 m</option><option value="2">2 m</option><option value="5">5 m</option><option value="10">10 m</option><option value="20">20 m</option><option value="50">50 m</option><option value="100">100 m</option><option value="500">500 m</option></select><output id="contOut"></output></div>
@@ -109,11 +109,11 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=0.8.4"></script>
-<script src="species.js?v=0.8.4"></script>
-<script src="view3d.js?v=0.8.4"></script>
+<script src="../depth-core.js?v=0.8.5"></script>
+<script src="species.js?v=0.8.5"></script>
+<script src="view3d.js?v=0.8.5"></script>
 <script>
-const VERSION = '0.8.4';
+const VERSION = '0.8.5';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 

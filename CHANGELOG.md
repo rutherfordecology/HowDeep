@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.5 (2026-12-12)
+
+- The Depths slider in Layers is called Seafloor.
+- Marine reserve pages show LINZ's coastal LiDAR in pink when zoomed out, as the key says.
+
 ## 0.8.4 (2026-12-12)
 
 - Marine reserves: a reserve's page has "Choose another reserve" instead of the drop-down: it zooms the map out to all the reserves (yellow with coastal LiDAR, white without, and the key), and you click one. The overview keeps the drop-down, and now starts out showing the Kermadecs to Campbell Island.
