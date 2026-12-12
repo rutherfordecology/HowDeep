@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.3 (2026-12-12)
+
+- Te Tapuwae o Rongokako: drag the left column's right edge to widen it; the species gallery fits more to a row (remembered; double-click the edge to reset).
+
 ## 0.6.2 (2026-12-12)
 
 - 3D tiles load three at a time.

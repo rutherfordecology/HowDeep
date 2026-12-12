@@ -11,10 +11,16 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.6.2">
+<link rel="stylesheet" href="../../howdeep.css?v=0.6.3">
 <style>
-.panel { width: 430px; }
-.leaflet-top.leaflet-left { left: 454px; }
+@media (min-width: 761px) {
+  .panel { width: var(--pw, 430px); }
+  .leaflet-top.leaflet-left { left: calc(var(--pw, 430px) + 24px); }
+}
+.grip { position: absolute; top: 0; right: -5px; width: 10px; height: 100%; cursor: ew-resize; z-index: 2; touch-action: none; }
+.grip::after { content: ''; position: absolute; top: 50%; left: 3px; width: 4px; height: 36px; margin-top: -18px; border-left: 1px solid var(--grey); border-right: 1px solid var(--grey); opacity: .5; }
+.grip:hover::after { opacity: 1; }
+@media (max-width: 760px) { .grip { display: none; } }
 .place h1 { font-size: 20px; line-height: 1.2; margin: 2px 0 4px; }
 .place .facts { font-size: 13px; color: var(--grey); line-height: 1.45; }
 .place .facts a { color: inherit; }
@@ -31,7 +37,7 @@
 .chips button { border: 1px solid var(--rule); background: var(--bg); color: var(--text); font: 500 12.5px var(--font); padding: 4px 9px; cursor: pointer; }
 .chips button.on { background: var(--base); color: #fff; border-color: var(--base); }
 .chips button i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
-.gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; margin-top: 8px; }
 .sp { border: 1px solid var(--rule); background: var(--bg); color: var(--text); padding: 0; cursor: pointer; text-align: left; font: inherit; display: flex; flex-direction: column; }
 .sp.on { outline: 3px solid #ffd23f; outline-offset: -1px; }
 .sp .ph { display: block; aspect-ratio: 1; background: var(--wash) center / cover no-repeat; position: relative; }
@@ -59,6 +65,7 @@
 </div>
 
 <div class="panel" id="panel">
+  <div class="grip" id="grip" title="Drag to make this column wider or narrower"></div>
   <div class="scroll">
     <div class="place">
       <h1>Te Tapuwae o Rongokako Marine Reserve</h1>
@@ -109,14 +116,14 @@
 </dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.3/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.6.2"></script>
-<script src="../view3d.js?v=0.6.2"></script>
+<script src="../../depth-core.js?v=0.6.3"></script>
+<script src="../view3d.js?v=0.6.3"></script>
 <script>
-const VERSION = '0.6.2';
+const VERSION = '0.6.3';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -142,7 +149,7 @@ const bases = {
 const depths = new DepthLayer({ pane: 'depths', minZoom: 4, maxZoom: 20, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1, attribution: 'Depths: <a href="https://registry.opendata.aws/nz-coastal/">Toitū Te Whenua LINZ</a>, CC BY 4.0; offshore <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa">GEBCO 2026</a>; boundary DOC; sightings <a href="https://www.inaturalist.org/">iNaturalist</a>' }).addTo(map);
 depths.on('load', autoScale); map.on('moveend', autoScale);
 const reserveLine = L.polygon(RESERVE.map(([x, y]) => [y, x]), { pane: 'reserve', color: '#ffd23f', weight: 3, dashArray: '8 5', fill: false, interactive: false }).addTo(map);
-const fitReserve = () => map.fitBounds(reserveLine.getBounds(), { paddingTopLeft: [460, 30], paddingBottomRight: [270, 30], animate: false });
+const fitReserve = () => map.fitBounds(reserveLine.getBounds(), { paddingTopLeft: [panelW() + 30, 30], paddingBottomRight: [270, 30], animate: false });
 layersBox();
 
 /* ---------- a spot's depth ---------- */
@@ -353,7 +360,7 @@ function showMarks(zoom) {
     const col = groupOf(s.ic)[2];
     for (const o of s.obs) { pts.push(o.ll); L.circleMarker(o.ll, { radius: chosen ? 7 : 5, color: '#fff', weight: 1.5, fillColor: col, fillOpacity: .95 }).bindPopup(() => popup(s, o)).addTo(obsLayer); }
   }
-  if (zoom && chosen && pts.length) map.fitBounds(L.latLngBounds(pts).pad(.3), { paddingTopLeft: [460, 30], paddingBottomRight: [270, 30], maxZoom: 16 });
+  if (zoom && chosen && pts.length) map.fitBounds(L.latLngBounds(pts).pad(.3), { paddingTopLeft: [panelW() + 30, 30], paddingBottomRight: [270, 30], maxZoom: 16 });
 }
 $('obsSeg').onclick = (e) => { if (!e.target.dataset.v) return; obsShown = e.target.dataset.v === '1'; for (const b of $('obsSeg').children) b.classList.toggle('on', b.dataset.v === e.target.dataset.v); showMarks(); };
 $('obsSeg').children[0].classList.add('on');
@@ -386,6 +393,20 @@ map.getContainer().addEventListener('click', (e) => {
   lb.showModal();
 });
 lb.onclick = (e) => { if (e.target.tagName !== 'A') lb.close(); };
+
+/* ---------- the left column: drag its right edge to widen it (more species a row) ---------- */
+function panelW() { return wide() ? $('panel').offsetWidth + 12 : 0; } // (hoisted: the map's first fit uses it)
+{
+  const set = (w) => { w = Math.round(Math.max(380, Math.min(innerWidth - 320, w))); document.documentElement.style.setProperty('--pw', w + 'px'); return w; };
+  const saved = +store.get('tetapuwae.pw', 0); if (saved) set(saved);
+  $('grip').addEventListener('pointerdown', (e) => {
+    e.preventDefault(); const g = $('grip'), x0 = e.clientX, w0 = $('panel').offsetWidth; g.setPointerCapture(e.pointerId);
+    const move = (ev) => set(w0 + ev.clientX - x0);
+    const up = () => { g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); store.set('tetapuwae.pw', $('panel').offsetWidth); map.invalidateSize(); };
+    g.addEventListener('pointermove', move); g.addEventListener('pointerup', up);
+  });
+  $('grip').ondblclick = () => { document.documentElement.style.removeProperty('--pw'); store.set('tetapuwae.pw', 0); };
+}
 
 $('aboutBtn').onclick = () => $('about').showModal();
 $('aboutClose').onclick = () => $('about').close();
