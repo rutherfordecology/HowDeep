@@ -24,7 +24,7 @@ GEBCO's type identifier grid is packed in too, so each offshore reading says whe
 
 ## HowDeep web
 
-`web/index.html` is a computer version (`/web/`, linked from the phone version on a wide screen as **Computer version**). Draw an area (a shape, a rectangle or a circle, up to 100 ha) for the LiDAR under it: how much was surveyed, the deepest and shallowest water (marked on the map), the average depth and the share in each depth band, and every square metre as an XYZ CSV (up to 25 ha). **View in 3D** shows that seabed as one point a square metre (three.js, after HowTall?'s 3D view). It has the profile across the bottom of the screen, the same map and Layers box, and Share. Only the LiDAR is used for an area; there's no point cloud, as LINZ's coastal point clouds are only on the LINZ Data Service, which a web page can't read.
+`web/index.html` is a computer version (`/web/`, linked from the phone version on a wide screen as **Computer version**). Draw an area (a shape, a rectangle or a circle, up to 100 ha) for the LiDAR under it: how much was surveyed, the deepest and shallowest water (marked on the map), the average depth and the share in each depth band. **View in 3D** shows that seabed as one point a square metre (three.js, after HowTall?'s 3D view). It has the profile across the bottom of the screen, the same map and Layers box, and Share. Only the LiDAR is used for an area; there's no point cloud, as LINZ's coastal point clouds are only on the LINZ Data Service, which a web page can't read.
 
 ## How it works
 

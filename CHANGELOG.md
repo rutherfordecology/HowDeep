@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 (2026-12-12)
+
+- HowDeep web: the Depths (XYZ) download is gone from an area's panel.
+
 ## 0.3.1 (2026-12-12)
 
 - HowDeep web: the 3D view draws the seabed as a solid sheet, shaded as if lit from the north-west, or as points (Sheet | Points). Gaps with no LiDAR reading stay holes. Click the sheet for the depth at its nearest square metre.

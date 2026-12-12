@@ -112,7 +112,7 @@
     <h2>HowDeep web</h2>
     <p>HowDeep for a computer. The seabed round New Zealand: LINZ's coastal LiDAR close to shore, where it's been flown, with a depth every metre; the GEBCO 2026 world grid, one depth every 400 m or so, everywhere else. The phone version, with your saved points, is <a href="../">here</a>.</p>
     <h3>An area</h3>
-    <p><strong>Draw an area</strong>, or use the square or circle on the map, up to 100 ha. HowDeep reads LINZ's 1 m LiDAR under it and gives how much of it was surveyed, the shallowest and deepest water, the average depth and how much lies in each depth band. The deepest spot and the shallowest underwater spot are marked on the map. <strong>View in 3D</strong> shows the seabed there as one point a square metre; drag to turn, right-drag to move, scroll to zoom, click a point for its depth. <strong>Depths (XYZ)</strong> downloads every square metre as easting, northing and height (up to 25 ha). Only the LiDAR is used: an area with no LiDAR has no numbers.</p>
+    <p><strong>Draw an area</strong>, or use the square or circle on the map, up to 100 ha. HowDeep reads LINZ's 1 m LiDAR under it and gives how much of it was surveyed, the shallowest and deepest water, the average depth and how much lies in each depth band. The deepest spot and the shallowest underwater spot are marked on the map. <strong>View in 3D</strong> shows the seabed there as one point a square metre; drag to turn, right-drag to move, scroll to zoom, click a point for its depth. Only the LiDAR is used: an area with no LiDAR has no numbers.</p>
     <p>LiDAR gives one height a square metre: the seabed, with what grows on it taken off. Where the laser got no reading (murky water, kelp or surf) there's a gap, counted as not surveyed.</p>
     <h3>The map</h3>
     <p>Move the mouse over the sea for a quick depth; <strong>click</strong> for the full reading. <strong>Draw a profile</strong> shows the seabed side on along a line, across the bottom of the screen. Right-drag turns the map; the compass puts north back up. <strong>Share</strong> copies a link to what's on screen.</p>
@@ -133,7 +133,7 @@
 <script src="../icons.js"></script>
 <script src="../depth-core.js"></script>
 <script>
-const VERSION = '0.3.1';
+const VERSION = '0.3.2';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -224,7 +224,7 @@ $('pCsv').onclick = () => saveFile('howdeep-profile.csv', 'text/csv', profileCsv
 let resizeT; addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (profile && profile.s && !$('profile').hidden) showProfile(); }, 200); });
 
 /* ---------- an area: the 1 m LiDAR under a drawn shape ---------- */
-const AREA_MAX_HA = 100, XYZ_MAX_HA = 25;
+const AREA_MAX_HA = 100;
 const areaLayer = L.layerGroup().addTo(map);
 const BANDS = [[0, 2], [2, 5], [5, 10], [10, 15], [15, 20], [20, 30], [30, Infinity]];
 const bandLabel = ([a, b]) => b === Infinity ? a + ' m and over' : a + '–' + b + ' m';
@@ -312,7 +312,7 @@ function showArea() {
   if (wet) html += '<div class="sub">Depths</div><div class="classes">' + BANDS.map((b, i) =>
     '<span>' + bandLabel(b) + '</span><span class="bar"><i style="width:' + (100 * bands[i] / top).toFixed(1) + '%;background:rgb(' + bandColour(b) + ')"></i></span><span class="pct">' + (100 * bands[i] / wet).toFixed(bands[i] && bands[i] / wet < .01 ? 1 : 0) + '%</span>').join('') + '</div>';
   html += '<p class="note">From LINZ’s 1 m coastal LiDAR only, one depth a square metre, from roughly mean sea level.' + (gap ? ' No reading means murky water, kelp or surf stopped the laser, or the survey didn’t reach.' : '') + '</p>' +
-    '<div class="btns"><button class="btn" type="button" id="a3d">View in 3D</button><button class="btn ghost" type="button" id="aXyz"' + (g.m2 > XYZ_MAX_HA * 1e4 ? ' disabled title="Up to ' + XYZ_MAX_HA + ' ha"' : '') + '>Depths (XYZ)</button><button class="btn ghost" type="button" id="aClear">Clear</button></div>';
+    '<div class="btns"><button class="btn" type="button" id="a3d">View in 3D</button><button class="btn ghost" type="button" id="aClear">Clear</button></div>';
   box.innerHTML = html;
   wireArea();
 }
@@ -323,11 +323,6 @@ function bandColour([a, b]) { // the map's own colours, at the middle of the ban
 function wireArea() {
   if ($('aClear')) $('aClear').onclick = () => { areaRun++; area = null; areaLayer.clearLayers(); v3dDrop(); $('areaBox').hidden = true; setHash(); };
   if ($('a3d')) $('a3d').onclick = v3dOpen;
-  if ($('aXyz')) $('aXyz').onclick = () => {
-    const d = area.data, rows = ['easting_nztm,northing_nztm,height_m,depth_m'];
-    for (let k = 0; k < d.n; k++) rows.push((d.X[k] + d.ox).toFixed(1) + ',' + (d.Y[k] + d.oy).toFixed(1) + ',' + d.H[k].toFixed(2) + ',' + (d.H[k] < 0 ? (-d.H[k]).toFixed(2) : ''));
-    saveFile('howdeep-area-xyz.csv', 'text/csv', rows.join('\r\n') + '\r\n');
-  };
 }
 
 /* ---------- the area's seabed in 3D: one point a square metre (after HowTall?'s 3D view) ---------- */
