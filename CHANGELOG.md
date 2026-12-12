@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2 (2026-12-12)
+
+- Te Tapuwae o Rongokako: the snorkel area moves inshore, onto the reef and shallows off the Pouawa beach where most of the reserve's sea-life sightings are.
+
 ## 0.4.1 (2026-12-12)
 
 - Te Tapuwae o Rongokako: Snorkel area in 3D, where children mostly snorkel at the Pouawa end, 800 by 600 m at the full 1 m detail, marked on the map. Zoomed in close, View in 3D becomes 3D of this view: what's on the map, at 1 m (or 2 m for a bigger view).
