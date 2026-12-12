@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.8.5">
+<link rel="stylesheet" href="../../howdeep.css?v=0.8.6">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -135,11 +135,11 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.8.5"></script>
-<script src="../view3d.js?v=0.8.5"></script>
-<script src="reserves.js?v=0.8.5"></script>
+<script src="../../depth-core.js?v=0.8.6"></script>
+<script src="../view3d.js?v=0.8.6"></script>
+<script src="reserves.js?v=0.8.6"></script>
 <script type="module">
-const VERSION = '0.8.5';
+const VERSION = '0.8.6';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -164,7 +164,7 @@ try { R = await mrOne(pickedOne.name); R.group = pickedOne.group; } catch (e) { 
 // Things known about some reserves: a fuller introduction, where to start the 3D, and flags in it
 const EXTRAS = {
   'te-tapuwae-o-rongokako': {
-    facts: '2,452 ha of sea off Pouawa and Whangara, about 16 km north of Gisborne, set up in 1999 with the support of Ngāti Konohi, who hold mana whenua here. Nothing may be taken.',
+    facts: '2,452 ha of sea off Pouawa and Whangara, about 16 km north of Gisborne, set up in 1999 with the support of Ngāti Konohi, who hold mana whenua here.',
     doc: 'https://www.doc.govt.nz/te-tapuwae-o-rongokako', start: { lat: -38.60846, lon: 178.19527 }, where: 'where people snorkel, Pouawa',
     marks: [{ lat: -(38 + 36.412 / 60), lon: 178 + 11.474 / 60, label: 'Car park' }]
   }
@@ -182,7 +182,7 @@ const fromEdge = (x, y) => { let best = Infinity; for (const R2 of RINGN) { if (
   let m2 = 0; for (const { p } of RINGN) { let a = 0; for (let i = 0; i < p.length; i++) { const [x1, y1] = p[i], [x2, y2] = p[(i + 1) % p.length]; a += x1 * y2 - x2 * y1; } m2 += a / 2; }
   const ha = Math.abs(m2) / 1e4, haTxt = ha >= 100 ? Math.round(ha).toLocaleString('en-NZ') : ha.toFixed(1);
   document.title = R.name + ' · HowDeep'; $('rName').textContent = R.name;
-  $('rFacts').innerHTML = esc(X.facts || ('About ' + haTxt + ' ha, ' + R.group + '. Nothing may be taken.')) + ' <a href="' + esc(X.doc || 'https://www.doc.govt.nz/search-results/?q=' + encodeURIComponent(R.short)) + '" target="_blank" rel="noopener">DOC’s page</a>';
+  $('rFacts').innerHTML = esc(X.facts || ('About ' + haTxt + ' ha, ' + R.group + '.')) + ' <a href="' + esc(X.doc || 'https://www.doc.govt.nz/search-results/?q=' + encodeURIComponent(R.short)) + '" target="_blank" rel="noopener">DOC’s page</a>';
 }
 const near = (x, y) => insideReserve(x, y) || fromEdge(x, y) <= STRIP;
 

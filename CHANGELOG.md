@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.6 (2026-12-12)
+
+- Marine reserves: no "Nothing may be taken" in the introductions.
+
 ## 0.8.5 (2026-12-12)
 
 - The Depths slider in Layers is called Seafloor.
