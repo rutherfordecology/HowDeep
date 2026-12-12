@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.9 (2026-12-12)
+
+- Te Tapuwae o Rongokako: clicking a kind in the gallery opens it large above the gallery, with its names, how often it's been recorded here, the photo credit, and links to its iNaturalist species page and its sightings here. Click the photo for it full size.
+
 ## 0.6.8 (2026-12-12)
 
 - Te Tapuwae o Rongokako: a kind with no licensed photo gets the first licensed one from its iNaturalist species page (goldfinch's main photo there is all rights reserved).

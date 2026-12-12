@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.6.8">
+<link rel="stylesheet" href="../../howdeep.css?v=0.6.9">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -37,6 +37,14 @@
 .chips button { border: 1px solid var(--rule); background: var(--bg); color: var(--text); font: 500 12.5px var(--font); padding: 4px 9px; cursor: pointer; }
 .chips button.on { background: var(--base); color: #fff; border-color: var(--base); }
 .chips button i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+.spcard { border: 1px solid var(--rule); margin-top: 8px; position: relative; background: var(--bg); }
+.spcard img { display: block; width: 100%; max-height: 360px; object-fit: cover; cursor: zoom-in; background: var(--wash); }
+.spcard .body { padding: 8px 10px 10px; font-size: 13px; line-height: 1.4; }
+.spcard .body b { font-size: 15px; } .spcard .body em { color: var(--grey); }
+.spcard .body small { display: block; color: var(--grey); margin-top: 4px; }
+.spcard .links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.spcard .links a { font-size: 13px; text-decoration: none; padding: 5px 10px; }
+.spcard .x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(255,255,255,.9); cursor: pointer; font-size: 14px; line-height: 26px; padding: 0; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; margin-top: 8px; }
 .sp { border: 1px solid var(--rule); background: var(--bg); color: var(--text); padding: 0; cursor: pointer; text-align: left; font: inherit; display: flex; flex-direction: column; }
 .sp.on { outline: 3px solid #ffd23f; outline-offset: -1px; }
@@ -79,6 +87,7 @@
     <div class="sub">Recorded here <span id="spN" style="text-transform:none;letter-spacing:0;font-weight:500"></span></div>
     <div class="chips" id="chips"></div>
     <p class="note" id="spNote">Getting the iNaturalist sightings…</p>
+    <div class="spcard" id="spcard" hidden></div>
     <div class="gallery" id="gallery"></div>
   </div>
   <p class="nav"><strong>Not for navigation.</strong> Depths are from roughly mean sea level: add or take off the tide.</p>
@@ -120,10 +129,10 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.6.8"></script>
-<script src="../view3d.js?v=0.6.8"></script>
+<script src="../../depth-core.js?v=0.6.9"></script>
+<script src="../view3d.js?v=0.6.9"></script>
 <script>
-const VERSION = '0.6.8';
+const VERSION = '0.6.9';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -410,7 +419,28 @@ function showGallery() {
   $('gallery').innerHTML = list.map(s => '<button type="button" class="sp' + (chosen === s.id ? ' on' : '') + '" data-id="' + s.id + '" title="' + esc((s.common ? s.common + ' · ' : '') + s.name) + '">' +
     (s.photo ? '<span class="ph" style="background-image:url(\'' + esc(photoUrl(s.photo.url, 'small')) + '\')"' + (s.photo.ref ? ' title="Reference photo from iNaturalist: not taken here"' : '') + '>' + '<span>' + s.obs.length + '</span></span>' : '<span class="ph"><span class="noph">no photo we can show</span><span>' + s.obs.length + '</span></span>') +
     '<span class="nm"><b>' + esc(s.common || s.name) + '</b>' + (s.common ? '<em>' + esc(s.name) + '</em>' : '') + '</span></button>').join('');
-  $('gallery').onclick = (e) => { const b = e.target.closest('.sp'); if (!b) return; const id = b.dataset.id; chosen = chosen === id ? null : id; showGallery(); showMarks(true); setHash(); };
+  $('gallery').onclick = (e) => { const b = e.target.closest('.sp'); if (!b) return; const id = b.dataset.id; chosen = chosen === id ? null : id; showGallery(); showMarks(true); setHash(); if (chosen) $('spcard').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  showCard();
+}
+/* The chosen kind, large, above the gallery: its photo, names, how often it's been recorded here, and its iNaturalist page */
+function showCard() {
+  const s = chosen && species.find(q => q.id === chosen), el = $('spcard');
+  if (!s) { el.hidden = true; el.innerHTML = ''; return; }
+  const taxon = s.inat || (/^\d+$/.test(s.id) ? s.id : null), nI = s.obs.filter(o => !o.gbif).length, nG = s.obs.length - nI;
+  const big = s.photo ? photoUrl(s.photo.url, 'large') : '';
+  el.innerHTML = '<button type="button" class="x" aria-label="Close" title="Close">✕</button>' +
+    (s.photo ? '<img src="' + esc(photoUrl(s.photo.url, 'medium')) + '" alt="' + esc(s.common || s.name) + '" title="Click for the full photo">' : '') +
+    '<div class="body"><b>' + esc(s.common || s.name) + '</b>' + (s.common ? ' <em>' + esc(s.name) + '</em>' : '') +
+    '<br>' + [nI ? nI + ' iNaturalist sighting' + (nI > 1 ? 's' : '') : '', nG ? nG + ' other record' + (nG > 1 ? 's' : '') + ' (GBIF)' : ''].filter(Boolean).join(', ') +
+    (s.inReserve ? '; ' + s.inReserve + ' in the reserve' : '; all just outside the reserve') + '. Its dots are on the map.' +
+    (s.photo ? '<small>Photo: ' + esc(s.photo.by) + (s.photo.ref ? ' (from its iNaturalist species page, not necessarily taken here)' : '') + '</small>' : '<small>No photo we can show.</small>') +
+    '<div class="links">' + (taxon ? '<a class="btn" href="https://www.inaturalist.org/taxa/' + taxon + '" target="_blank" rel="noopener">Species on iNaturalist</a>' : '<a class="btn ghost" href="https://www.inaturalist.org/search?q=' + encodeURIComponent(s.name) + '" target="_blank" rel="noopener">Search iNaturalist</a>') +
+    (nI ? '<a class="btn ghost" href="https://www.inaturalist.org/observations?taxon_id=' + (taxon || '') + '&swlat=' + Math.min(...RESERVE.map(p => p[1])).toFixed(4) + '&swlng=' + Math.min(...RESERVE.map(p => p[0])).toFixed(4) + '&nelat=' + Math.max(...RESERVE.map(p => p[1])).toFixed(4) + '&nelng=' + Math.max(...RESERVE.map(p => p[0])).toFixed(4) + '" target="_blank" rel="noopener">Sightings here</a>' : '') + '</div></div>';
+  el.hidden = false;
+  el.querySelector('.x').onclick = () => { chosen = null; showGallery(); showMarks(); setHash(); };
+  const im = el.querySelector('img');
+  if (im) im.onclick = () => { const b = lb.querySelector('img'); b.src = im.src; b.src = big; b.alt = im.alt;
+    lb.querySelector('p').innerHTML = '<b>' + esc(s.common || s.name) + '</b> · ' + esc(s.photo.by) + (taxon ? ' · <a href="https://www.inaturalist.org/taxa/' + taxon + '" target="_blank" rel="noopener">On iNaturalist</a>' : ''); lb.showModal(); };
 }
 function popup(s, o) {
   if (o.gbif) {
