@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 (2026-12-12)
+
+- Te Tapuwae o Rongokako: the species card has one link, "Find out more", to the species on iNaturalist.
+
 ## 0.7.1 (2026-12-12)
 
 - Te Tapuwae o Rongokako: sighting dots stay their size (0.6.6 undone); those within 18 px of the pointer grow by half, and a click that near opens the nearest one instead of reading the depth.
