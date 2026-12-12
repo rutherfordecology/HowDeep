@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3 (2026-12-12)
+
+- Te Tapuwae o Rongokako: no seabed figures panel (and the whole reserve is no longer read for it, so the page is lighter).
+
 ## 0.7.2 (2026-12-12)
 
 - Te Tapuwae o Rongokako: the species card has one link, "Find out more", to the species on iNaturalist.

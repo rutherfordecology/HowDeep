@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.7.2">
+<link rel="stylesheet" href="../../howdeep.css?v=0.7.3">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -82,7 +82,6 @@
         <button class="btn" type="button" id="b3d" title="Where people snorkel, at the Pouawa end, a point every metre; zoomed in close, what's on the map">3D View</button>
       </div>
     </div>
-    <div id="seabed"><div class="sub">The seabed</div><p class="note">Reading LINZ’s LiDAR for the reserve…</p></div>
     <div id="spot"></div>
     <div class="sub">Recorded here <span id="spN" style="text-transform:none;letter-spacing:0;font-weight:500"></span></div>
     <div class="chips" id="chips"></div>
@@ -129,10 +128,10 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.7.2"></script>
-<script src="../view3d.js?v=0.7.2"></script>
+<script src="../../depth-core.js?v=0.7.3"></script>
+<script src="../view3d.js?v=0.7.3"></script>
 <script>
-const VERSION = '0.7.2';
+const VERSION = '0.7.3';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -190,18 +189,7 @@ map.on('mousemove', (e) => {
 map.on('mouseout', () => { if (!failTimer) $('cursor').hidden = true; });
 
 /* ---------- the reserve's seabed and shore: a point every 4 m ---------- */
-const CELL = 8, LEVEL = 3; // the whole reserve, for the seabed figures: LINZ's overview with 8 m cells
 const BANDS = [[0, 5], [5, 10], [10, 15], [15, 20], [20, 25], [25, Infinity]];
-let terrain = null;
-async function readTerrain() {
-  const xs = RING.map(p => p[0]), ys = RING.map(p => p[1]);
-  busy(1);
-  try {
-    terrain = await buildModel(Math.min(...xs) - LAND_STRIP, Math.min(...ys) - LAND_STRIP, Math.max(...xs) + LAND_STRIP, Math.max(...ys) + LAND_STRIP, LEVEL);
-    showSeabed();
-  } catch (e) { $('seabed').innerHTML = '<div class="sub">The seabed</div><p class="note">Couldn’t read LINZ’s LiDAR (' + esc(e.message) + '). Reload to retry.</p>'; }
-  finally { busy(-1); }
-}
 /* The reserve and its shore strip inside an NZTM box, a point every 2^level metres: coastal LiDAR, then land LiDAR, then (out past the laser) the offshore grid. */
 async function buildModel(bx0, by0, bx1, by1, level, inner) {
   const CELL = 2 ** level, X0 = Math.floor(bx0 / CELL) * CELL, Y0 = Math.floor(by0 / CELL) * CELL, X1 = bx1, Y1 = by1, LEVEL = level;
@@ -247,16 +235,6 @@ async function buildModel(bx0, by0, bx1, by1, level, inner) {
     }
     return { d: { n, X: PX.subarray(0, n), Y: PY.subarray(0, n), H: PH.subarray(0, n), K: PK.subarray(0, n), ox, oy }, cell: CELL, w: X1 - X0, h: Y1 - Y0, cells, lidarWet, sum, deepL, deepAll, bands };
   }
-}
-function showSeabed() {
-  const t = terrain, pct = Math.round(100 * t.lidarWet / t.cells), top = Math.max(...t.bands, 1);
-  const col = ([a, b]) => { const m = b === Infinity ? a + 3 : (a + b) / 2, i = Math.min(256, Math.round(Math.min(1, m / 30) * 256)) * 3; return RAMP[i] + ',' + RAMP[i + 1] + ',' + RAMP[i + 2]; };
-  $('seabed').innerHTML = '<div class="sub">The seabed</div>' +
-    '<dl class="stats"><dt>LiDAR seabed</dt><dd>' + pct + '% of the reserve, inshore, to ' + t.deepL.toFixed(1) + ' m</dd>' +
-    '<dt>Average</dt><dd>' + (t.sum / Math.max(1, t.lidarWet)).toFixed(1) + ' m deep, where the LiDAR reached</dd>' +
-    '<dt>Further out</dt><dd>to about ' + Math.round(t.deepAll) + ' m, from the offshore grid</dd></dl>' +
-    '<div class="classes">' + BANDS.map((b, i) => '<span>' + (b[1] === Infinity ? b[0] + ' m +' : b[0] + '–' + b[1] + ' m') + '</span><span class="bar"><i style="width:' + (100 * t.bands[i] / top).toFixed(1) + '%;background:rgb(' + col(b) + ')"></i></span><span class="pct">' + Math.round(100 * t.bands[i] / Math.max(1, t.lidarWet)) + '%</span>').join('') + '</div>' +
-    '<p class="note">Depth bands of the LiDAR seabed, from roughly mean sea level.</p>';
 }
 const FOOT = (what) => 'Click for a depth; more of the reserve loads as you go. ' + what + ' LiDAR seabed inshore; paler further out is the offshore grid (GEBCO, a depth every 400 m or so); where the laser got no reading, holes up to about 100 m across are filled in from the readings round them, and bigger ones stay holes. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0.';
 const zoomedIn = () => map.getZoom() >= 15;
@@ -533,10 +511,10 @@ $('aboutBtn').onclick = () => $('about').showModal();
 $('aboutClose').onclick = () => $('about').close();
 $('about').onclick = (e) => { if (e.target === $('about')) $('about').close(); };
 
-// First the sightings, then the snorkel area's 3D at 4 m, then the whole reserve at 8 m for the seabed figures
+// First the sightings, then the snorkel area's 3D at 4 m in the background
 const iNatIn = readSightings().catch(() => {});
 iNatIn.then(() => readGbif().catch(e => { $('spNote').textContent += ' (Couldn’t get GBIF’s records: ' + e.message + '.)'; }));
-iNatIn.then(() => prepSnorkel().catch(() => {})).then(readTerrain);
+iNatIn.then(() => prepSnorkel().catch(() => {}));
 </script>
 </body>
 </html>
