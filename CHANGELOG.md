@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 (2026-12-12)
+
+- 3D detail by distance: tiles of 256 x 256 cells at 8, 4, 2 and 1 m, each chosen by how near it is to you and swapped in only once loaded, so the near ground is sharp in a tilted view and nothing drops back to coarse as you move. The last 60 tiles are kept. Replaces the single sharp patch.
+- The 3D bar says how to move: left-click and drag to rotate, right-click and drag to move, scroll to zoom.
+- The snorkel area opens with the sea 200 m round it too.
+
 ## 0.5.9 (2026-12-12)
 
 - Te Tapuwae o Rongokako: on opening, the sightings load first, then the snorkel area's 3D (4 m) in the background, then the whole reserve at 8 m for the seabed figures (was 4 m). In 3D, the rest of the reserve loads at 8 m as you move, sharpening where you zoom in.
