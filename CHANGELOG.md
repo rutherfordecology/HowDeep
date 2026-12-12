@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5 (2026-12-12)
+
+- HowDeep web: Height × in the 3D view moves in steps of 0.1 and stretches the seabed from its middle height, so it no longer jumps up out of view as you drag.
+
 ## 0.3.4 (2026-12-12)
 
 - HowDeep web: the rectangle is drawn square to the screen, so on a turned map it takes the part you see.

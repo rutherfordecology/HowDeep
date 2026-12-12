@@ -98,7 +98,7 @@
     <div class="brand"><div class="brand-name">HowDeep <small style="opacity:.85">web</small></div></div>
     <b id="v3dTitle">The seabed in 3D</b>
     <span class="seg" role="group" aria-label="Draw as"><button type="button" data-draw="sheet" title="A solid surface, shaded as if lit from the north-west">Sheet</button><button type="button" data-draw="points" title="One point a square metre">Points</button></span>
-    <label>Height × <input type="range" id="v3dExag" min="1" max="10" step="0.5" value="3"><span id="v3dExagVal">3×</span></label>
+    <label>Height × <input type="range" id="v3dExag" min="1" max="10" step="0.1" value="3"><span id="v3dExagVal">3×</span></label>
     <label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>
     <label><input type="checkbox" id="v3dDark"> Dark</label>
     <button class="btn" type="button" id="v3dClose">Close</button>
@@ -133,7 +133,7 @@
 <script src="../icons.js"></script>
 <script src="../depth-core.js"></script>
 <script>
-const VERSION = '0.3.4';
+const VERSION = '0.3.5';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -362,7 +362,8 @@ function v3Build() {
   if (v.pts) { v.group.remove(v.pts); v.pts.geometry.dispose(); v.pts.material.dispose(); v.pts = null; }
   let lo = Infinity, hi = -Infinity; for (let k = 0; k < d.n; k++) { if (d.H[k] < lo) lo = d.H[k]; if (d.H[k] > hi) hi = d.H[k]; }
   const P = new Float32Array(d.n * 3);
-  for (let k = 0; k < d.n; k++) { P[k * 3] = d.X[k]; P[k * 3 + 1] = d.H[k] - lo; P[k * 3 + 2] = -d.Y[k]; } // x east, y up, z south
+  const mid = (lo + hi) / 2; // heights are drawn about the middle, so Height × stretches up and down from there and the view stays put
+  for (let k = 0; k < d.n; k++) { P[k * 3] = d.X[k]; P[k * 3 + 1] = d.H[k] - mid; P[k * 3 + 2] = -d.Y[k]; } // x east, y up, z south
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
   const { out, deep } = v3Colours(d);
@@ -394,12 +395,12 @@ function v3Build() {
   if (lo < 0) {
     const g = area.g, w = g.x1 - g.x0, h = g.y1 - g.y0;
     v.sea = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0x5fb0cf, transparent: true, opacity: .12, side: THREE.DoubleSide, depthWrite: false }));
-    v.sea.rotation.x = -Math.PI / 2; v.sea.position.set(0, -lo, 0); v.group.add(v.sea);
+    v.sea.rotation.x = -Math.PI / 2; v.sea.position.set(0, -mid, 0); v.group.add(v.sea);
   }
-  const span = Math.max(area.g.x1 - area.g.x0, area.g.y1 - area.g.y0, 10), rise = (hi - lo) * v3.exag;
+  const span = Math.max(area.g.x1 - area.g.x0, area.g.y1 - area.g.y0, 10);
   v.camera.near = span / 1000; v.camera.far = span * 20; v.camera.updateProjectionMatrix();
-  v.camera.position.set(0, span * .55 + rise / 2, span * .85);
-  v.controls.target.set(0, rise / 3, 0); v.controls.update();
+  v.camera.position.set(0, span * .55, span * .85);
+  v.controls.target.set(0, 0, 0); v.controls.update();
   const g = '<span class="ramp" style="background:linear-gradient(90deg,' + [0, .25, .5, .75, 1].map(t => { const i = Math.round(t * 256) * 3; return 'rgb(' + RAMP[i] + ',' + RAMP[i + 1] + ',' + RAMP[i + 2] + ')'; }).join(',') + ')"></span>';
   $('v3dKey').innerHTML = '<span>Depth: 0 m</span>' + g + '<span>' + deep.toFixed(1) + ' m</span>' + (hi >= 0 ? '<span><i style="background:#9e8c73"></i>above mean sea level</span>' : '') + (lo < 0 ? '<span><i style="background:#5fb0cf;opacity:.5"></i>sea surface (mean sea level)</span>' : '');
   $('v3dFoot').textContent = 'Drag to turn, right-drag to move, scroll to zoom; click a point for its depth. ' + d.n.toLocaleString() + ' points, one a square metre; gaps are where the laser got no reading. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0.';
@@ -475,7 +476,7 @@ function v3dDrop() { // a new area: the old points leave the graphics memory
 $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
 $('v3dClose').onclick = v3dClose;
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('v3d').hidden) v3dClose(); });
-$('v3dExag').oninput = (e) => { v3.exag = +e.target.value; $('v3dExagVal').textContent = v3.exag + '×'; if (view) view.group.scale.y = v3.exag; };
+$('v3dExag').oninput = (e) => { v3.exag = +e.target.value; $('v3dExagVal').textContent = v3.exag.toFixed(1) + '×'; if (view) view.group.scale.y = v3.exag; };
 $('v3dSize').oninput = (e) => { v3.size = +e.target.value; $('v3dSizeVal').textContent = v3.size; try { localStorage.setItem('howdeep.web.size', v3.size); } catch (er) {} if (view && view.pts) view.pts.material.size = v3.size; };
 $('v3dDark').onchange = (e) => { v3.dark = e.target.checked; try { localStorage.setItem('howdeep.web.dark', v3.dark ? '1' : '0'); } catch (er) {} if (view) view.renderer.setClearColor(v3.dark ? 0x000000 : 0xdfe6ea); };
 
