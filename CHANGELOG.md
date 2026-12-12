@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.1
+- Fix: since 1.3.0, low land away from the LiDAR (the Hutt Valley, Petone) showed as sea, because NIWA's grids put some low land below sea level (the Hutt Valley at -18 m). GEBCO's coastline now decides what's land, and NIWA's depths are only used on its sea.
+
 ## 1.4.0
 - Bay of Plenty: offshore depths now come from NIWA's 25 m Bay of Plenty bathymetry (Lamarche et al. 2018), read live from NIWA's image service, ten times finer than the 250 m New Zealand grid. Covers Tūhua and Te Paepae o Aotea.
 - Offshore grids are now a list, finest first, so more regional grids can be added.

@@ -205,7 +205,9 @@ async function seaReader(lonMin, latMin, lonMax, latMax, coarse) {
     ...SEA_GRIDS.map(g => coarse ? null : gridReader(g, lonMin, latMin, lonMax, latMax).catch(() => null))]);
   const use = SEA_GRIDS.map((g, i) => [g.type, fine[i]]).filter(f => f[1]);
   if (!use.length) return gb;
-  const pick = (lon, lat) => { for (const [t, f] of use) { const v = f(lon, lat); if (v === v) return [v, t]; } return null; };
+  // GEBCO's coastline decides land: NIWA's grids put some low land below sea level (the Hutt Valley at -18 m), so where GEBCO has
+  // land, their depths aren't used. Close inshore that's where the LiDAR takes over anyway.
+  const pick = (lon, lat) => { if (!(gb.at(lon, lat) < 0)) return null; for (const [t, f] of use) { const v = f(lon, lat); if (v === v) return [v, t]; } return null; };
   return { any: true, at: (lon, lat) => { const p = pick(lon, lat); return p ? p[0] : gb.at(lon, lat); }, type: (lon, lat) => { const p = pick(lon, lat); return p ? p[1] : gb.type(lon, lat); } };
 }
 async function gebcoReader(lonMin, latMin, lonMax, latMax, coarse) {
