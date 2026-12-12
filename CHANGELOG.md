@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 (2026-12-13)
+
+- Marine reserves: no seabed figures panel again (it came back with the move into HowDeep web). Drawn areas keep theirs.
+
 ## 1.1.1 (2026-12-13)
 
 - The species list is in sections by group (Fish, Shellfish & snails … Birds …), each folding up, with its kinds in taxonomic order (iNaturalist's tree, so families and genera sit together).

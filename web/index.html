@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.1.1">
+<link rel="stylesheet" href="../howdeep.css?v=1.1.2">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -117,14 +117,14 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=1.1.1"></script>
-<script src="photos.js?v=1.1.1"></script>
-<script src="reserves/reserves.js?v=1.1.1"></script>
-<script src="place3d.js?v=1.1.1"></script>
-<script src="species.js?v=1.1.1"></script>
-<script src="view3d.js?v=1.1.1"></script>
+<script src="../depth-core.js?v=1.1.2"></script>
+<script src="photos.js?v=1.1.2"></script>
+<script src="reserves/reserves.js?v=1.1.2"></script>
+<script src="place3d.js?v=1.1.2"></script>
+<script src="species.js?v=1.1.2"></script>
+<script src="view3d.js?v=1.1.2"></script>
 <script>
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -284,6 +284,7 @@ async function readArea(sh) {
   startSpecies(sh, g, R);
   // Depth figures: 1 m LiDAR under a small area; a coarser grid of it under a big one (a reserve can be thousands of hectares)
   const fig = $('aFig');
+  if (R) { fig.remove(); return; } // a reserve: no depth figures (its introduction, species and 3D say more)
   if (g.m2 > AREA_MAX_KM2 * 1e6) { fig.innerHTML = '<p class="note">Too big for depth figures (' + fmtHa(g.m2) + '); click the sea for a depth, or draw a smaller area.</p>'; return; }
   const level = Math.max(0, Math.min(6, Math.ceil(Math.log2(Math.sqrt(g.m2 / 1.5e6))))), cell = 2 ** level, c2 = cell * cell;
   busy(1);
@@ -344,7 +345,7 @@ function startSpecies(sh, g, R) {
 function clearArea() { areaRun++; area = null; area3d = null; areaLayer.clearLayers(); drop3d(); $('areaBox').hidden = true; if (areaSp) { areaSp.stop(); areaSp = null; } $('areaSp').hidden = true; $('areaSp').innerHTML = ''; setHash(); }
 function wireArea() {
   $('aClear').onclick = clearArea;
-  $('a3d').onclick = () => area3d && area3d.open($('a3d')).catch(e => { $('aFig').insertAdjacentHTML('afterbegin', '<p class="note err">3D: ' + esc(e.message) + '</p>'); });
+  $('a3d').onclick = () => area3d && area3d.open($('a3d')).catch(e => { $('areaBox').insertAdjacentHTML('beforeend', '<p class="note err">3D: ' + esc(e.message) + '</p>'); });
   if ($('aOther')) $('aOther').onclick = showAllReserves;
   for (const a of $('areaBox').querySelectorAll('a[data-r]')) a.onclick = (e) => { e.preventDefault(); const r = MR.find(q => q.slug === a.dataset.r); if (r) selectReserve(r); };
 }
