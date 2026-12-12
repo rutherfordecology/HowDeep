@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0 (2026-12-13)
+
+- Offshore depths round New Zealand are NIWA's New Zealand Region Bathymetry (2016, 250 m), read live from GNS Science's open image service in 1° blocks of 7.5 arc-second cells; GEBCO where NIWA has no value, far zoomed out, or if the service doesn't answer (three failures and it stops asking). The spot readout says which. Credited under the NIWA Open Data Licence BY-NN-NC-SA.
+
 ## 1.2.4 (2026-12-13)
 
 - Says what depths are measured from instead of "roughly mean sea level": below NZVD2016, New Zealand's height datum, about mean sea level (charts use about the lowest tide). The offshore grid's depths say "below mean sea level". In the spot readout, the Not for navigation line, About, and the 3D key.

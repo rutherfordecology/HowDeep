@@ -12,7 +12,7 @@
    Needs depth-core.js and view3d.js. */
 (() => {
   const LAND_STRIP = 500, LAND_LEVEL = 2, SMALL = 2500; // land read at 4 m at most; an area under 2.5 km across opens whole
-  const FOOT = (what) => 'Click for a depth; more loads as you go. ' + what + ' LiDAR seabed inshore; paler further out is the offshore grid (GEBCO, a depth every 400 m or so), eased to meet the LiDAR; where the laser got no reading, holes up to about 100 m across are filled in from the readings round them, and bigger ones stay holes. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0.';
+  const FOOT = (what) => 'Click for a depth; more loads as you go. ' + what + ' LiDAR seabed inshore; paler further out is the offshore grid (NIWA’s 250 m New Zealand bathymetry, or GEBCO), eased to meet the LiDAR; where the laser got no reading, holes up to about 100 m across are filled in from the readings round them, and bigger ones stay holes. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0.';
   async function busyBtn(btn, job) {
     if (!btn) return job();
     const was = btn.textContent; btn.disabled = true; btn.textContent = 'Reading the LiDAR…'; busy(1);

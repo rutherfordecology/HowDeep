@@ -155,7 +155,47 @@ const seaFile = (name, w, h) => keep(seaFiles, name, async () => {
   for (let y = 0, q = 0; y < h; y++) for (let x = 0, last = 0; x < w; x++, q++) d[q] = last = (last + b[q] + (b[n + q] << 8)) << 16 >> 16;
   return { d, t: b.subarray(2 * n) };
 });
+/* NIWA's New Zealand bathymetry (2016, 250 m; Mitchell et al.), read live from GNS Science's open image service in 1° blocks
+   of 7.5 arc-second cells, as needed. Used before GEBCO wherever it has a depth; if the service doesn't answer, GEBCO alone. */
+const NIWA_URL = 'https://gis.gns.cri.nz/server/rest/services/basemaps/NIWA_BathymetricElevationModel_NZCS/ImageServer/exportImage';
+const NIWA_PER = 480, NIWA_MAX = 12, niwaBlocks = new Map(); let niwaFails = 0;
+function niwaBlock(bx, by) { // the block from bx to bx+1 degrees east (0 to 360), by to by+1 degrees north
+  const key = bx + ',' + by, hit = niwaBlocks.get(key);
+  if (hit) return hit;
+  const p = keep(niwaBlocks, key, async () => {
+    const w = bx > 180 ? bx - 360 : bx, ac = new AbortController(), t = setTimeout(() => ac.abort(), 12000);
+    try {
+      const r = await fetch(NIWA_URL + '?bbox=' + w + ',' + by + ',' + (w + 1) + ',' + (by + 1) + '&bboxSR=4326&imageSR=4326&size=' + NIWA_PER + ',' + NIWA_PER +
+        '&format=tiff&pixelType=S16&noData=-32768&interpolation=RSP_BilinearInterpolation&compression=LZ77&f=image', { signal: ac.signal });
+      if (!r.ok) throw new Error('NIWA bathymetry: ' + r.status);
+      const im = await (await GeoTIFF.fromArrayBuffer(await r.arrayBuffer())).getImage(), [d] = await im.readRasters();
+      niwaFails = 0; return d;
+    } catch (e) { niwaFails++; throw e; } finally { clearTimeout(t); }
+  });
+  while (niwaBlocks.size > 60) niwaBlocks.delete(niwaBlocks.keys().next().value);
+  return p;
+}
+async function niwaReader(lonMin, latMin, lonMax, latMax) {
+  const x0 = Math.floor(lonMin), x1 = Math.floor(lonMax), y0 = Math.floor(latMin), y1 = Math.floor(latMax);
+  if (niwaFails >= 3 || (x1 - x0 + 1) * (y1 - y0 + 1) > NIWA_MAX || lonMax < 160 || lonMin > 190 || latMin > -28 || latMax < -58) return null;
+  const got = new Map();
+  await Promise.all([...Array(y1 - y0 + 1).keys()].flatMap(j => [...Array(x1 - x0 + 1).keys()].map(i => niwaBlock(x0 + i, y0 + j).then(d => got.set((x0 + i) + ',' + (y0 + j), d), () => {}))));
+  if (!got.size) return null;
+  const cell = (cx, cy) => { // cell column cx, row cy counted from 0° and 0° (rows north from the equator, negative south)
+    const bx = Math.floor(cx / NIWA_PER), by = Math.floor(cy / NIWA_PER), d = got.get(bx + ',' + by); if (!d) return NaN;
+    const v = d[(NIWA_PER - 1 - (cy - by * NIWA_PER)) * NIWA_PER + (cx - bx * NIWA_PER)]; return v === -32768 ? NaN : v;
+  };
+  return (lon, lat) => { // bilinear; NaN where any corner has no value (GEBCO then)
+    const fx = lon * NIWA_PER - .5, fy = lat * NIWA_PER - .5, x = Math.floor(fx), y = Math.floor(fy), u = fx - x, v = fy - y;
+    return (cell(x, y) * (1 - u) + cell(x + 1, y) * u) * (1 - v) + (cell(x, y + 1) * (1 - u) + cell(x + 1, y + 1) * u) * v;
+  };
+}
 async function seaReader(lonMin, latMin, lonMax, latMax, coarse) {
+  const [g, niwa] = await Promise.all([gebcoReader(lonMin, latMin, lonMax, latMax, coarse), coarse ? null : niwaReader(lonMin, latMin, lonMax, latMax).catch(() => null)]);
+  if (!niwa) return g;
+  return { any: true, at: (lon, lat) => { const v = niwa(lon, lat); return v === v ? v : g.at(lon, lat); }, type: (lon, lat) => niwa(lon, lat) === niwa(lon, lat) ? 99 : g.type(lon, lat) };
+}
+async function gebcoReader(lonMin, latMin, lonMax, latMax, coarse) {
   const per = coarse ? 60 : 240, size = coarse ? 1320 : SEA.size, tall = coarse ? 1080 : SEA.size, got = {}, jobs = [];
   const c0 = Math.max(0, Math.floor((lonMin - SEA.W) * per / size)), c1 = Math.min(coarse ? 0 : SEA.cols - 1, Math.floor((lonMax - SEA.W) * per / size));
   const r0 = Math.max(0, Math.floor((SEA.N - latMax) * per / tall)), r1 = Math.min(coarse ? 0 : SEA.rows - 1, Math.floor((SEA.N - latMin) * per / tall));
@@ -241,7 +281,7 @@ async function seaEdge(x0, y0, x1, y1) {
   return adj;
 }
 // GEBCO's source types: 10 to 17 were measured, the rest worked out
-const seaHow = (t) => t === 11 ? 'sonar survey (multibeam)' : t === 10 ? 'single-beam echo sounder' : t >= 10 && t <= 17 ? 'measured' : t === 40 ? 'estimated from satellite gravity, not measured' : t === 44 || t === 42 || t === 43 ? 'from chart soundings' : 'estimated between measurements';
+const seaHow = (t) => t === 99 ? 'NIWA’s New Zealand bathymetry, a depth every 250 m' : t === 11 ? 'sonar survey (multibeam)' : t === 10 ? 'single-beam echo sounder' : t >= 10 && t <= 17 ? 'measured' : t === 40 ? 'estimated from satellite gravity, not measured' : t === 44 || t === 42 || t === 43 ? 'from chart soundings' : 'estimated between measurements';
 /* One place's depth: the coastal LiDAR if it's there, else GEBCO. */
 // LiDAR within about 50 m means a missing value is a hole in the survey (no laser return), not open sea past its edge.
 async function nearLidar(x, y) {
