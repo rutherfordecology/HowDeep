@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.9 (2026-12-12)
+
+- A little more room between the popup's × and the photo.
+
 ## 0.4.8 (2026-12-12)
 
 - Te Tapuwae o Rongokako: the sighting popup's close × sits above the photo instead of over its corner.
