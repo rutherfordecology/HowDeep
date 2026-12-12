@@ -529,6 +529,19 @@ const DepthLayer = L.GridLayer.extend({
   }
 });
 const depths = new DepthLayer({ pane: 'depths', minZoom: 4, maxZoom: 20, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1, attribution: 'Depths: <a href="https://registry.opendata.aws/nz-coastal/">Toitū Te Whenua LINZ</a>, CC BY 4.0; offshore <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa">GEBCO 2026</a>' }).addTo(map);
+/* ---------- surveyed coast, shown instead of LiDAR when zoomed out (surveys.json, made by tools/bake-surveys.mjs) ---------- */
+map.createPane('surveys').style.zIndex = 350;
+const surveyed = L.layerGroup();
+const showSurveyed = () => map.getZoom() < MIN_ZOOM ? surveyed.addTo(map) : surveyed.remove();
+fetch('surveys.json').then(r => r.ok ? r.json() : Promise.reject(new Error(r.status))).then(j => {
+  for (const ring of j.rings) { // thousandths of a degree: the first point, then changes
+    const ll = [];
+    for (let i = 0, x = 0, y = 0; i < ring.length; i += 2) { x += ring[i]; y += ring[i + 1]; ll.push([y / 1000, x / 1000]); }
+    L.polygon(ll, { pane: 'surveys', color: '#ff3d7f', weight: 3, fillOpacity: .45, interactive: false }).addTo(surveyed);
+  }
+  showSurveyed();
+}).catch(e => console.warn('surveyed areas', e));
+map.on('zoomend', showSurveyed);
 /* Auto colours: the darkest blue goes to about the deepest water on screen. */
 function autoScale() {
   if (SCALES[look.scale]) return;
