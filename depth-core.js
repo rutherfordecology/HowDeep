@@ -222,12 +222,18 @@ async function seaEdge(x0, y0, x1, y1) {
   for (let by = Math.floor(y0 / EB); by <= Math.floor(y1 / EB); by++) for (let bx = Math.floor(x0 / EB); bx <= Math.floor(x1 / EB); bx++)
     jobs.push(edgeBlock(bx, by).catch(() => null).then(b => { if (b) got.set(bx + ',' + by, b); }));
   await Promise.all(jobs);
-  const look = (x, y) => {
+  const look = (x, y) => { // between the 16 m cells, so the shading doesn't show them
     const b = got.get(Math.floor(x / EB) + ',' + Math.floor(y / EB)); if (!b) return null;
-    const i = Math.floor((x - b.x0) / EC), j = Math.floor((y - b.y0) / EC); if (i < 0 || j < 0 || i >= b.n || j >= b.n) return null;
-    const k = j * b.n + i, d = b.dist[k] * EC, o = b.off[k];
-    if (!(d < BLEND_M) || !(o === o)) return null;
-    const t = d / BLEND_M; return { o, w: 1 - t * t * (3 - 2 * t) };
+    const fx = (x - b.x0) / EC - .5, fy = (y - b.y0) / EC - .5, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+    let ws = 0, os = 0, ds = 0;
+    for (const [di, dj, wt] of [[0, 0, (1 - u) * (1 - v)], [1, 0, u * (1 - v)], [0, 1, (1 - u) * v], [1, 1, u * v]]) {
+      const a = i + di, c = j + dj; if (a < 0 || c < 0 || a >= b.n || c >= b.n || wt <= 0) continue;
+      const k = c * b.n + a, o = b.off[k], d = Math.min(b.dist[k] * EC, BLEND_M); if (!(o === o)) continue;
+      ws += wt; os += o * wt; ds += d * wt;
+    }
+    if (!ws) return null;
+    const d = ds / ws; if (!(d < BLEND_M)) return null;
+    const t = d / BLEND_M; return { o: os / ws, w: 1 - t * t * (3 - 2 * t) };
   };
   const adj = (x, y, g) => { if (!(g < 0)) return g; const e = look(x, y); return e ? Math.min(-.1, e.o * e.w + g * (1 - e.w)) : g; };
   adj.w = (x, y) => { const e = look(x, y); return e ? e.w : 0; };

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2 (2026-12-12)
+
+- The LiDAR-to-grid blend is interpolated between its 16 m cells, so the relief shading doesn't show a checker pattern.
+
 ## 0.9.1 (2026-12-12)
 
 - The LiDAR-to-grid easing is a blend of the edge's depth and the grid's (shifting the grid carried over its steep near-shore slope and overshot by 4–5 m).
