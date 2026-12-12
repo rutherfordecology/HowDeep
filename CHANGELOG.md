@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 (2026-12-12)
+
+- 3D opens at Height × 1 (true scale) instead of 3.
+- Te Tapuwae o Rongokako: 3D of the map view stays at 1 m detail for views up to 8 km² (was 1.2 km²).
+
 ## 0.5.0 (2026-12-12)
 
 - Te Tapuwae o Rongokako 3D: where the coastal LiDAR has no reading, the land LiDAR no longer fills in with its flat water-surface values (which stood up as pillars to the surface). Those patches are holes now; land under 1 m within 50 m of the seabed survey is left out.

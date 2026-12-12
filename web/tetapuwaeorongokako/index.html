@@ -116,7 +116,7 @@
 <script src="../../depth-core.js"></script>
 <script src="../view3d.js"></script>
 <script>
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -247,9 +247,9 @@ let viewModel = null, viewKey = '';
 async function busyBtn(btn, job) { const was = btn.textContent; btn.disabled = true; btn.textContent = 'Reading the LiDAR…'; busy(1); try { return await job(); } finally { busy(-1); btn.disabled = false; btn.textContent = was; } }
 $('b3d').onclick = async () => {
   if (!zoomedIn()) return snorkel3d();
-  // What's on the map (turned or not), clipped to the reserve and its shore; 1 m detail when it's small enough, else 2 m
+  // What's on the map (turned or not), clipped to the reserve and its shore; 1 m detail (the LiDAR's finest) unless the view is very large
   const s0 = map.getSize(), q = [[0, 0], [s0.x, 0], [0, s0.y], [s0.x, s0.y]].map(([x, y]) => { const l = map.containerPointToLatLng([x, y]); return toNztm(l.lng, l.lat); });
-  const xs = q.map(p => p[0]), ys = q.map(p => p[1]), m2 = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)), level = m2 <= 1.2e6 ? 0 : 1, key = xs.concat(ys).map(Math.round).join() + level;
+  const xs = q.map(p => p[0]), ys = q.map(p => p[1]), m2 = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)), level = m2 <= 8e6 ? 0 : 1, key = xs.concat(ys).map(Math.round).join() + level;
   if (key !== viewKey) { viewModel = await busyBtn($('b3d'), () => buildModel(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), level)); viewKey = key; }
   if (!viewModel.d.n) { $('spot').innerHTML = '<p class="note">Nothing of the reserve or its shore is on the map here.</p>'; return; }
   open3d({ d: viewModel.d, cell: viewModel.cell, w: viewModel.w, h: viewModel.h, title: 'Te Tapuwae o Rongokako in 3D · this view', foot: FOOT('A point every ' + viewModel.cell + ' m: what was on the map, in the reserve and its shore.') });
