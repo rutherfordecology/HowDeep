@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-13)
+
+- The species list is in sections by group (Fish, Shellfish & snails … Birds …), each folding up, with its kinds in taxonomic order (iNaturalist's tree, so families and genera sit together).
+
 ## 1.1.0 (2026-12-13)
 
 - Species load by period, newest first: the last 5 years, then 5–10 years ago, 10–20, and older; iNaturalist then GBIF in each, shown as they arrive. When a period adds hardly any new kinds (fewer than 3, or under 5% more), older records wait for "Load older records".

@@ -19,7 +19,11 @@
 .hsp-chips button { border: 1px solid var(--rule); background: var(--bg); color: var(--text); font: 500 12px var(--font); padding: 3px 8px; cursor: pointer; }
 .hsp-chips button.on { background: var(--base); color: #fff; border-color: var(--base); }
 .hsp-chips button i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
-.hsp-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin-top: 8px; }
+.hsp-gallery { margin-top: 8px; }
+.hsp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin: 6px 0 10px; }
+.hsp-sec > summary { cursor: pointer; font: 600 13px var(--font); padding: 6px 2px; border-bottom: 1px solid var(--rule); list-style-position: inside; }
+.hsp-sec > summary i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 6px 0 4px; vertical-align: -1px; }
+.hsp-sec > summary span { color: var(--grey); font-weight: 500; }
 .hsp-sp { border: 1px solid var(--rule); background: var(--bg); color: var(--text); padding: 0; cursor: pointer; text-align: left; font: inherit; display: flex; flex-direction: column; }
 .hsp-sp.on { outline: 2px solid var(--base); outline-offset: -2px; }
 .hsp-sp .ph { display: block; aspect-ratio: 1; background: var(--wash) center / cover no-repeat; position: relative; }
@@ -92,11 +96,22 @@
         GROUPS.filter(g => count(g)).map(g => '<button type="button" data-g="' + esc(g[0]) + '" class="' + (group === g[0] ? 'on' : '') + '"><i style="background:' + g[2] + '"></i>' + esc(g[0]) + ' ' + count(g) + '</button>').join('') : '';
       q('.hsp-chips').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; group = b.dataset.g || null; chosen = null; chips(); gallery(); marks(); };
     }
+    /* The list: a section for each group, which folds up, with its kinds in taxonomic order (by their place in iNaturalist's
+       tree, so families and genera sit together; GBIF-only kinds by GBIF's class, order and family until iNaturalist knows them) */
+    const tile = (s) => '<button type="button" class="hsp-sp' + (chosen === s.id ? ' on' : '') + '" data-id="' + esc(s.id) + '" title="' + esc((s.common ? s.common + ' · ' : '') + s.name) + '">' +
+        '<span class="ph"' + (s.photo ? ' style="background-image:url(\'' + esc(photoUrl(s.photo.url, 'small')) + '\')"' + (s.photo.ref ? ' title="Photo from its iNaturalist species page: not taken here"' : '') + '>' : '><span class="noph">no photo we can show</span>') + '<span>' + s.obs.length + '</span></span>' +
+        '<span class="nm"><b>' + esc(s.common || s.name) + '</b>' + (s.common ? '<em>' + esc(s.name) + '</em>' : '') + '</span></button>';
+    const folded = new Set();
+    const taxKey = (s) => s.anc || ('~' + (s.lineage || '') + '/' + s.name);
     function gallery() {
       const list = species.filter(s => !group || groupOf(s.ic)[0] === group);
-      q('.hsp-gallery').innerHTML = list.map(s => '<button type="button" class="hsp-sp' + (chosen === s.id ? ' on' : '') + '" data-id="' + esc(s.id) + '" title="' + esc((s.common ? s.common + ' · ' : '') + s.name) + '">' +
-        '<span class="ph"' + (s.photo ? ' style="background-image:url(\'' + esc(photoUrl(s.photo.url, 'small')) + '\')"' + (s.photo.ref ? ' title="Photo from its iNaturalist species page: not taken here"' : '') + '>' : '><span class="noph">no photo we can show</span>') + '<span>' + s.obs.length + '</span></span>' +
-        '<span class="nm"><b>' + esc(s.common || s.name) + '</b>' + (s.common ? '<em>' + esc(s.name) + '</em>' : '') + '</span></button>').join('');
+      q('.hsp-gallery').innerHTML = GROUPS.map(g => {
+        const mine = list.filter(s => groupOf(s.ic) === g).sort((a, b) => taxKey(a) < taxKey(b) ? -1 : taxKey(a) > taxKey(b) ? 1 : 0);
+        if (!mine.length) return '';
+        return '<details class="hsp-sec" data-g="' + esc(g[0]) + '"' + (folded.has(g[0]) ? '' : ' open') + '><summary><i style="background:' + g[2] + '"></i>' + esc(g[0]) + ' <span>' + mine.length + '</span></summary>' +
+          '<div class="hsp-grid">' + mine.map(tile).join('') + '</div></details>';
+      }).join('');
+      for (const d of q('.hsp-gallery').querySelectorAll('.hsp-sec')) d.ontoggle = () => { d.open ? folded.delete(d.dataset.g) : folded.add(d.dataset.g); };
       q('.hsp-gallery').onclick = (e) => { const b = e.target.closest('.hsp-sp'); if (!b) return; chosen = chosen === b.dataset.id ? null : b.dataset.id; gallery(); marks(true); if (chosen) q('.hsp-card').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
       card();
     }
@@ -168,6 +183,7 @@
       let s = all.get(key);
       if (!s) { s = byName.get(t.name); if (s && s.gbifOnly) { all.delete(s.id); s.id = key; s.gbifOnly = false; s.inat = t.id; all.set(key, s); } }
       if (!s) { s = { id: key, name: t.name, common: t.preferred_common_name || '', ic: t.iconic_taxon_name || '', obs: [], photo: null, inCore: 0 }; all.set(key, s); byName.set(t.name, s); }
+      if (!s.anc && t.ancestor_ids) s.anc = t.ancestor_ids.map(n => String(n).padStart(8, '0')).join('/');
       const ph = (x.photos || []).find(p => p.license_code);
       if (o.core && o.core(g[1], g[0])) s.inCore++;
       s.obs.push({ id: x.id, ll: [g[1], east(g[0])], when: x.observed_on || '', who: (x.user && (x.user.name || x.user.login)) || '', ph: ph ? { url: ph.url, by: ph.attribution } : null });
@@ -180,7 +196,8 @@
       if (!o.inside(x.decimalLatitude, x.decimalLongitude)) return;
       let s = byName.get(x.species);
       if (s && !s.gbifKey) s.gbifKey = x.speciesKey;
-      if (!s) { s = { id: 'g' + x.speciesKey, gbifKey: x.speciesKey, name: x.species, common: '', ic: GBIF_IC(x), obs: [], photo: null, gbifOnly: true, inCore: 0 }; byName.set(x.species, s); all.set(s.id, s); fresh.push(s); }
+      if (!s) { s = { id: 'g' + x.speciesKey, gbifKey: x.speciesKey, name: x.species, common: '', ic: GBIF_IC(x), obs: [], photo: null, gbifOnly: true, inCore: 0,
+        lineage: [x.kingdom, x.phylum, x.class, x.order, x.family, x.genus].map(v => v || '').join('/') }; byName.set(x.species, s); all.set(s.id, s); fresh.push(s); }
       if (o.core && o.core(x.decimalLatitude, x.decimalLongitude)) s.inCore++;
       s.obs.push({ id: x.key, gbif: true, ll: [x.decimalLatitude, east(x.decimalLongitude)], when: (x.eventDate || '').slice(0, 10) || (x.year ? String(x.year) : ''), who: x.datasetName || '' });
       nG++;
@@ -219,7 +236,7 @@
               const t = (j.results || []).find(r => r.name === s.name) || (j.results || []).find(r => r.matched_term === s.name);
               const same = t && all.get(String(t.id));
               if (same && same !== s) { same.obs.push(...s.obs); same.inCore = (same.inCore || 0) + (s.inCore || 0); all.delete(s.id); byName.set(s.name, same); continue; }
-              if (t) { s.common = t.preferred_common_name || ''; if (t.iconic_taxon_name) s.ic = t.iconic_taxon_name; s.inat = t.id; const ph = t.default_photo; if (ph && ph.license_code && ph.square_url) s.photo = { url: ph.square_url, by: ph.attribution, ref: true }; }
+              if (t) { s.common = t.preferred_common_name || ''; if (t.iconic_taxon_name) s.ic = t.iconic_taxon_name; s.inat = t.id; if (t.ancestor_ids) s.anc = t.ancestor_ids.map(n => String(n).padStart(8, '0')).join('/'); const ph = t.default_photo; if (ph && ph.license_code && ph.square_url) s.photo = { url: ph.square_url, by: ph.attribution, ref: true }; }
             } catch (e) {}
             if (Date.now() - last > 1500) { last = Date.now(); refresh(loading); }
           }
