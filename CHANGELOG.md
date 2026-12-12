@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4 (2026-12-12)
+
+- HowDeep web: the rectangle is drawn square to the screen, so on a turned map it takes the part you see.
+
 ## 0.3.3 (2026-12-12)
 
 - The surveyed coast stays on the map closer in: solid pink below zoom 9 as before, then just its pink outline up to zoom 12, so the LiDAR depths show inside it.

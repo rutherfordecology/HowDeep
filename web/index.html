@@ -133,7 +133,7 @@
 <script src="../icons.js"></script>
 <script src="../depth-core.js"></script>
 <script>
-const VERSION = '0.3.3';
+const VERSION = '0.3.4';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -189,6 +189,16 @@ L.drawLocal.draw.toolbar.buttons.polyline = 'Profile: draw a line across the sea
 L.drawLocal.draw.toolbar.buttons.polygon = 'Area: draw its outline';
 L.drawLocal.draw.toolbar.buttons.rectangle = 'Area: a rectangle';
 L.drawLocal.draw.toolbar.buttons.circle = 'Area: a circle';
+// The rectangle follows the screen, not north: on a turned map it takes the part you see, square to the screen.
+L.Draw.Rectangle.include({
+  _drawShape(latlng) {
+    const m = this._map, a = m.latLngToContainerPoint(this._startLatLng), b = m.latLngToContainerPoint(latlng);
+    const lls = [a, L.point(b.x, a.y), b, L.point(a.x, b.y)].map(q => m.containerPointToLatLng(q));
+    if (!this._shape) { this._shape = L.polygon(lls, this.options.shapeOptions); m.addLayer(this._shape); }
+    else this._shape.setLatLngs(lls);
+  },
+  _fireCreatedEvent() { L.Draw.SimpleShape.prototype._fireCreatedEvent.call(this, L.polygon(this._shape.getLatLngs()[0], this.options.shapeOptions)); }
+});
 const drawControl = new L.Control.Draw({ position: 'topleft', draw: {
   polyline: { shapeOptions: LINE, metric: true, feet: false },
   polygon: { shapeOptions: AREA, allowIntersection: false, showArea: true, metric: true },
