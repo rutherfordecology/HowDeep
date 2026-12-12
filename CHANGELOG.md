@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 (2026-12-13)
+
+- HowDeep web reads ?r= before tidying the address, so a shared reserve link opens that reserve.
+
 ## 1.0.0 (2026-12-13)
 
 - Marine reserves are part of HowDeep web. A Reserves layer (on by default) shows all 49, yellow with coastal LiDAR and white without, with a key when zoomed out; the top bar and "Choose another reserve" zoom out to them. Click one (or "Show this reserve" on a depth you tap inside one) and it becomes the area: its name and introduction, depth figures (on a coarser grid for big reserves), species from it and 100 m round, and 3D. Share it as web/?r=name.
