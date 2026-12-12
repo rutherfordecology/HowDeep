@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.8.7">
+<link rel="stylesheet" href="../../howdeep.css?v=0.8.8">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -135,12 +135,12 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.8.7"></script>
-<script src="../view3d.js?v=0.8.7"></script>
-<script src="../photos.js?v=0.8.7"></script>
-<script src="reserves.js?v=0.8.7"></script>
+<script src="../../depth-core.js?v=0.8.8"></script>
+<script src="../view3d.js?v=0.8.8"></script>
+<script src="../photos.js?v=0.8.8"></script>
+<script src="reserves.js?v=0.8.8"></script>
 <script type="module">
-const VERSION = '0.8.7';
+const VERSION = '0.8.8';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -300,7 +300,7 @@ $('b3d').onclick = async () => {
   const xs = q.map(p => p[0]), ys = q.map(p => p[1]), m2 = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)), level = Math.max(0, Math.min(5, Math.ceil(Math.log2(Math.sqrt(m2 / 2.5e5))))), key = xs.concat(ys).map(Math.round).join() + level;
   if (key !== viewKey) { viewModel = await busyBtn($('b3d'), () => buildModel(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), level)); viewKey = key; }
   if (!viewModel.d.n) { $('spot').innerHTML = '<p class="note">Nothing of the reserve or its shore is on the map here.</p>'; return; }
-  open3d({ d: viewModel.d, cell: viewModel.cell, w: viewModel.w, h: viewModel.h, marks: MARKS, extent: EXTENT, tileCell: Math.max(8, viewModel.cell), refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(m => m.d), title: R.short + ' in 3D · this view', foot: FOOT('What was on the map, in the reserve and its shore: a point every ' + viewModel.cell + ' m to start, sharper the nearer you are, down to every metre.') });
+  open3d({ d: viewModel.d, cell: viewModel.cell, w: viewModel.w, h: viewModel.h, marks: MARKS, extent: EXTENT, tileCell: Math.max(8, viewModel.cell), refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(m => m.d), title: R.name + ' in 3D · this view', foot: FOOT('What was on the map, in the reserve and its shore: a point every ' + viewModel.cell + ' m to start, sharper the nearer you are, down to every metre.') });
 };
 /* Where to start the 3D: the cluster of the reserve's sea-life sightings (often where people snorkel and dive), with 100 m round them;
    until the sightings are in, or with too few, 800 by 600 m round a known spot, else the middle of the reserve. */
@@ -333,7 +333,7 @@ const EXTENT = (() => { const xs = RING.map(p => p[0]), ys = RING.map(p => p[1])
 async function snorkel3d() {
   const box = snorkelBox(), key = box.map(Math.round).join();
   if (!snork || snork.box.map(Math.round).join() !== key) await (snorkKey === key && snorkP ? busyBtn($('b3d'), () => snorkP) : prepSnorkel($('b3d')));
-  open3d({ d: snork.d, cell: snork.cell, w: snork.w, h: snork.h, marks: MARKS, extent: EXTENT, tileCell: 8, refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(m => m.d), title: R.short + ' in 3D · ' + (X.where || (snorkHere ? 'where most sea life has been recorded' : 'the middle of the reserve')), foot: FOOT((snorkHere ? 'Round where most of its sea life has been recorded' : 'The middle of the reserve') + ', and 200 m round that: a point every ' + snork.cell + ' m to start, sharper the nearer you are, down to every metre.') });
+  open3d({ d: snork.d, cell: snork.cell, w: snork.w, h: snork.h, marks: MARKS, extent: EXTENT, tileCell: 8, refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(m => m.d), title: R.name + ' in 3D · ' + (X.where || (snorkHere ? 'where most sea life has been recorded' : 'the middle of the reserve')), foot: FOOT((snorkHere ? 'Round where most of its sea life has been recorded' : 'The middle of the reserve') + ', and 200 m round that: a point every ' + snork.cell + ' m to start, sharper the nearer you are, down to every metre.') });
 }
 
 /* ---------- what's been photographed here: iNaturalist ---------- */

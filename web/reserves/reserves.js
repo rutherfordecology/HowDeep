@@ -51,7 +51,7 @@ async function mrDrawAll(map, list, opts = {}) {
     const lid = r.rings.flat().some(([x, y]) => survey.some(sr => mrInRing(mrEast(x), y, sr)));
     if (lid) lidar.add(r.slug);
     if (r.slug === opts.except) continue;
-    const tip = r.short + (lid ? ' · coastal LiDAR' : ' · no coastal LiDAR yet'), go = () => { location.href = '?r=' + r.slug; };
+    const tip = r.name + (lid ? ' · coastal LiDAR' : ' · no coastal LiDAR yet'), go = () => { location.href = '?r=' + r.slug; };
     L.polygon(r.rings.map(g => g.map(([x, y]) => [y, mrEast(x)])), { pane: opts.pane, color: lid ? '#ffd23f' : '#fff', weight: 2, fillOpacity: .15 }).bindTooltip(tip).on('click', go).addTo(layer);
     L.circleMarker([r.lat, r.lon], { pane: opts.pane, radius: lid ? 6 : 5, color: '#111', weight: 1.5, fillColor: lid ? '#ffd23f' : '#fff', fillOpacity: 1 }).bindTooltip(tip).on('click', go).addTo(layer);
   }
