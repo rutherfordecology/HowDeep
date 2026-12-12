@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.2.3">
+<link rel="stylesheet" href="../howdeep.css?v=1.2.4">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -75,7 +75,7 @@
       </div>
     </div>
   </div>
-  <p class="nav"><strong>Not for navigation.</strong> Depths are from roughly mean sea level: add or take off the tide.</p>
+  <p class="nav"><strong>Not for navigation.</strong> Depths are below NZVD2016, New Zealand’s height datum, about mean sea level (charts use about the lowest tide): add or take off the tide.</p>
   <div class="webnav"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog"><span data-icon="info" data-icon-size="15"></span>About</button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener"><span data-icon="coffee" data-icon-size="15"></span>Buy me a coffee</a></div>
 </div>
 
@@ -104,7 +104,7 @@
     <h3>The map</h3>
     <p>Move the mouse over the sea for a quick depth; <strong>click</strong> for the full reading. <strong>Draw a profile</strong> shows the seabed side on along a line, across the bottom of the screen. Right-drag turns the map; the compass puts north back up. <strong>Share</strong> copies a link to what's on screen.</p>
     <h3>How far to trust it</h3>
-    <p><strong>Not for navigation.</strong> Rocks, wrecks and structures can be missing, and sand moves. Use the official charts. LiDAR depths are from New Zealand Vertical Datum 2016, roughly mean sea level; charts measure from about the lowest tide, so they give smaller numbers.</p>
+    <p><strong>Not for navigation.</strong> Rocks, wrecks and structures can be missing, and sand moves. Use the official charts. LiDAR depths are from New Zealand Vertical Datum 2016 (NZVD2016), New Zealand’s height datum: a gravity-based surface close to mean sea level, though not the same as the actual mean sea level at any one beach; charts measure from about the lowest tide, so they give smaller numbers.</p>
     <h3>Sources</h3>
     <p><a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">New Zealand Coastal Elevation</a>, Toitū Te Whenua Land Information New Zealand, CC BY 4.0. GEBCO Bathymetric Compilation Group 2026, <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">The GEBCO_2026 Grid</a>; GEBCO does not endorse this app. Imagery © Esri and its data providers; © OpenStreetMap contributors. Species in an area: iNaturalist and its observers, and GBIF.org and its publishers (chiefly eBird, museums and herbaria); each photo and record under its own licence. The 3D view uses three.js.</p>
     <p id="aboutVer" style="color:var(--grey);font-size:12px"></p>
@@ -118,14 +118,14 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=1.2.3"></script>
-<script src="photos.js?v=1.2.3"></script>
-<script src="reserves/reserves.js?v=1.2.3"></script>
-<script src="place3d.js?v=1.2.3"></script>
-<script src="species.js?v=1.2.3"></script>
-<script src="view3d.js?v=1.2.3"></script>
+<script src="../depth-core.js?v=1.2.4"></script>
+<script src="photos.js?v=1.2.4"></script>
+<script src="reserves/reserves.js?v=1.2.4"></script>
+<script src="place3d.js?v=1.2.4"></script>
+<script src="species.js?v=1.2.4"></script>
+<script src="view3d.js?v=1.2.4"></script>
 <script>
-const VERSION = '1.2.3';
+const VERSION = '1.2.4';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -156,7 +156,7 @@ async function readSpot(ll) {
     if (spot !== ll) return;
     const lon = west(ll.lng), sea = p.src === 'gebco';
     $('spot').innerHTML = '<div class="sub">This spot</div>' + (p.src
-      ? '<div class="big" style="margin-top:4px"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? 'deep, from roughly<br>mean sea level' : 'above roughly mean sea level:<br>land, or shore that dries') + '</span></div>'
+      ? '<div class="big" style="margin-top:4px"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? (sea ? 'deep, below mean sea level<br>(the offshore grid)' : 'deep, below NZVD2016<br>(about mean sea level)') : 'above NZVD2016 (about mean<br>sea level): land, or shore that dries') + '</span></div>'
       + (p.est ? '<p class="hint">' + EST_NOTE + '</p>' : '')
       : '<p class="none">No bathymetric data here</p>' + (p.why === 'gap' ? '<p class="hint">The LiDAR survey got no reading here. Murky water, kelp or breaking waves can stop the laser.</p>' : p.why === 'outside' ? '<p class="hint">This is outside the area HowDeep covers.</p>' : '')) +
       (sea ? '<p class="hint">Offshore grid, one depth every 400 m or so' + (p.blend ? ', eased to meet the LiDAR nearby' : '') + '. ' + (p.h < 0 ? 'Here: ' + seaHow(p.type) + '. ' : '') + 'A reef or pin smaller than that won’t show.</p>' : '') +

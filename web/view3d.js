@@ -224,7 +224,7 @@
     const offshore = d.K && d.K.some(q => q === 2);
     const g = '<span class="ramp" style="background:linear-gradient(90deg,' + [0, .25, .5, .75, 1].map(t => { const i = Math.round(t * 256) * 3; return 'rgb(' + RAMP[i] + ',' + RAMP[i + 1] + ',' + RAMP[i + 2] + ')'; }).join(',') + ')"></span>';
     $('v3dKey').innerHTML = '<span>Depth: 0 m</span>' + g + '<span>' + deep.toFixed(1) + ' m</span>' + (offshore ? '<span><i style="background:#9fb3c0"></i>paler: the offshore grid, a depth every 400 m or so</span>' : '') +
-      (hi >= 0 ? '<span><i style="background:#9e8c73"></i>above mean sea level</span>' : '') + (lo < 0 ? '<span><i style="background:#5fb0cf;opacity:.5"></i>sea surface (mean sea level)</span>' : '');
+      (hi >= 0 ? '<span><i style="background:#9e8c73"></i>above NZVD2016 (about mean sea level)</span>' : '') + (lo < 0 ? '<span><i style="background:#5fb0cf;opacity:.5"></i>zero: NZVD2016 (about mean sea level)</span>' : '');
     $('v3dFoot').textContent = model.foot || '';
     $('v3dTitle').textContent = model.title || 'The seabed in 3D';
     view.d = d; built = true;
@@ -256,7 +256,7 @@
     }
     const h = dd.H[k], q = toLonLat(dd.X[k] + dd.ox, dd.Y[k] + dd.oy), src = dd.K ? dd.K[k] : 0;
     box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><b>' +
-      (h < 0 ? (src === 2 ? '≈ ' + Math.round(-h) : (-h).toFixed(1)) + ' m deep' : h.toFixed(1) + ' m above mean sea level') + '</b><br>' +
+      (h < 0 ? (src === 2 ? '≈ ' + Math.round(-h) : (-h).toFixed(1)) + ' m deep' : h.toFixed(1) + ' m above NZVD2016') + '</b><br>' +
       (src === 2 ? 'Offshore grid, a depth every 400 m or so<br>' : src === 1 ? 'Land LiDAR<br>' : '') + ddm(q[1], 'N', 'S') + ', ' + ddm(q[0], 'E', 'W');
     box.hidden = false;
     const vr = $('v3dView').getBoundingClientRect();

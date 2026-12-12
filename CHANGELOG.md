@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.4 (2026-12-13)
+
+- Says what depths are measured from instead of "roughly mean sea level": below NZVD2016, New Zealand's height datum, about mean sea level (charts use about the lowest tide). The offshore grid's depths say "below mean sea level". In the spot readout, the Not for navigation line, About, and the 3D key.
+
 ## 1.2.3 (2026-12-13)
 
 - No yellow dot on the "Explore our amazing marine reserves" bar.

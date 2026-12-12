@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=1.2.3">
+<link rel="stylesheet" href="howdeep.css?v=1.2.4">
 </head>
 <body>
 <div id="map"></div>
@@ -55,7 +55,7 @@
   </form>
   </details>
   <div class="navline">
-  <p class="nav"><strong>Not for navigation.</strong> <span class="long">Depths are from roughly mean sea level: add or take off the tide.</span><span class="short">Mean sea level: allow for tide.</span></p>
+  <p class="nav"><strong>Not for navigation.</strong> <span class="long">Depths are below NZVD2016, New Zealand’s height datum, about mean sea level (charts use about the lowest tide): add or take off the tide.</span><span class="short">Below NZVD2016, about mean sea level: allow for tide.</span></p>
   <div class="foot"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog" aria-label="About"><span data-icon="info" data-icon-size="15"></span><span class="lbl">About</span></button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener" aria-label="Buy me a coffee"><span data-icon="coffee" data-icon-size="15"></span><span class="lbl">Buy me a coffee</span></a><a class="bmc" id="webLink" href="web/" aria-label="Web version" title="HowDeep web: areas you draw, marine reserves, species and the seabed in 3D (best on a bigger screen)"><span data-icon="maximize" data-icon-size="15"></span><span class="lbl wl"><span class="long">Web version</span><span class="short">Web</span></span></a></div>
   </div>
 </div>
@@ -115,7 +115,7 @@
     <p><strong>Relief</strong> shades the bottom as if lit from the north-west, so reefs, channels and drop-offs show. <strong>Darkest at</strong> sets the depth that gets the darkest blue; at Auto, the far left, it follows the water on screen.</p>
     <h3>How far to trust it</h3>
     <p><strong>Not for navigation.</strong> Rocks, wrecks and structures can be missing, and sand moves. Use the official charts.</p>
-    <p><strong>LiDAR depths</strong> (shown to 0.1 m) are measured down from New Zealand Vertical Datum 2016, roughly mean sea level. Charts measure from about the lowest tide, so they give smaller numbers for the same spot. LINZ doesn't state the datum with these files; heights on land were compared with LINZ's land LiDAR, which is in NZVD2016, and typically agreed to within about 0.1 m. The laser stops where water is too deep or murky.</p>
+    <p><strong>LiDAR depths</strong> (shown to 0.1 m) are measured down from New Zealand Vertical Datum 2016 (NZVD2016), New Zealand’s height datum: a gravity-based surface close to mean sea level, though not the same as the actual mean sea level at any one beach. Charts measure from about the lowest tide, so they give smaller numbers for the same spot. LINZ doesn't state the datum with these files; heights on land were compared with LINZ's land LiDAR, which is in NZVD2016, and typically agreed to within about 0.1 m. The laser stops where water is too deep or murky.</p>
     <p><strong>Offshore depths</strong> (≈, to the metre) are good for the shape of the shelf, banks and canyons, not for a single rock: a pin smaller than a cell won't show. Only about half the sea here has been measured; the rest is estimated from satellite gravity or between measurements. Each reading says which. Close to shore this grid is at its roughest and can overlap the land.</p>
     <h3>Sources</h3>
     <p>Near shore: <a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">New Zealand Coastal Elevation</a>, Toitū Te Whenua Land Information New Zealand, CC BY 4.0, read straight from LINZ's open files. Offshore: GEBCO Bathymetric Compilation Group 2026, <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">The GEBCO_2026 Grid</a>, NERC EDS British Oceanographic Data Centre NOC. GEBCO doesn't endorse this app. Maps: Esri World Imagery; © OpenStreetMap contributors. HowDeep's code is PolyForm Strict 1.0.0, its words and images CC BY-NC-ND 4.0.</p>
@@ -130,9 +130,9 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-core.js?v=1.2.3"></script>
+<script src="depth-core.js?v=1.2.4"></script>
 <script>
-const VERSION = '1.2.3';
+const VERSION = '1.2.4';
 $('ver').textContent = 'v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 /* ---------- the map ---------- */
 // Two fingers twist the map on a phone; right-drag (or Ctrl-drag, or Shift-wheel) turns it on a computer. The compass puts north back up.
@@ -200,7 +200,7 @@ async function readSpot(ll, name) {
     if (spot !== ll) return;
     const lon = west(ll.lng), sea = p.src === 'gebco';
     $('spot').innerHTML = (name ? '<p class="spot-name">' + esc(name) + '</p>' : '') + (p.src
-      ? '<div class="big"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? 'deep, from roughly<br>mean sea level' : 'above roughly mean sea level:<br>land, or shore that dries') + '</span></div>'
+      ? '<div class="big"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? (sea ? 'deep, below mean sea level<br>(the offshore grid)' : 'deep, below NZVD2016<br>(about mean sea level)') : 'above NZVD2016 (about mean<br>sea level): land, or shore that dries') + '</span></div>'
       + (p.est ? '<p class="hint">' + EST_NOTE + '</p>' : '')
       : '<p class="none">No bathymetric data here</p>' + (p.why === 'gap' ? '<p class="hint">The LiDAR survey got no reading here. Murky water, kelp or breaking waves can stop the laser.</p>' : p.why === 'outside' ? '<p class="hint">This is outside the area HowDeep covers.</p>' : '')) +
       '<details class="pos"' + (wide() ? ' open' : '') + '><summary>Details</summary>' +
