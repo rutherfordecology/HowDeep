@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.8 (2026-12-12)
+
+- Te Tapuwae o Rongokako 3D: the land LiDAR is read at 4 m at most, so sharpening downloads only the seabed at 1 m.
+
 ## 0.5.7 (2026-12-12)
 
 - Te Tapuwae o Rongokako 3D: move past what first loaded and more of the reserve and its shore loads round where you look, in tiles at the opening detail (80 kept at most). web/view3d.js takes optional extent and covered.

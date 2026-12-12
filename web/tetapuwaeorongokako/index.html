@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.5.7">
+<link rel="stylesheet" href="../../howdeep.css?v=0.5.8">
 <style>
 .panel { width: 430px; }
 .leaflet-top.leaflet-left { left: 454px; }
@@ -113,10 +113,10 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.5.7"></script>
-<script src="../view3d.js?v=0.5.7"></script>
+<script src="../../depth-core.js?v=0.5.8"></script>
+<script src="../view3d.js?v=0.5.8"></script>
 <script>
-const VERSION = '0.5.7';
+const VERSION = '0.5.8';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -191,7 +191,7 @@ async function buildModel(bx0, by0, bx1, by1, level, inner) {
   const CELL = 2 ** level, X0 = Math.floor(bx0 / CELL) * CELL, Y0 = Math.floor(by0 / CELL) * CELL, X1 = bx1, Y1 = by1, LEVEL = level;
   const lls = RESERVE.map(p => p[0]), las = RESERVE.map(p => p[1]);
   {
-    const [coast, land, sea] = await Promise.all([reader(LEVEL, X0, Y0, X1, Y1), reader(LEVEL, X0, Y0, X1, Y1, LAND_GRID).catch(() => ({ any: false })),
+    const [coast, land, sea] = await Promise.all([reader(LEVEL, X0, Y0, X1, Y1), reader(Math.max(LEVEL, LAND_LEVEL), X0, Y0, X1, Y1, LAND_GRID).catch(() => ({ any: false })),
       seaReader(Math.min(...lls) - .02, Math.min(...las) - .02, Math.max(...lls) + .02, Math.max(...las) + .02)]);
     const W = Math.ceil((X1 - X0) / CELL), H = Math.ceil((Y1 - Y0) / CELL), C = new Float32Array(W * H).fill(NaN);
     for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) C[r * W + c] = coast.any ? coast.at(X0 + (c + .5) * CELL, Y0 + (r + .5) * CELL) : NaN;
@@ -271,6 +271,7 @@ function snorkelBox() {
 }
 let snork = null, snorkKey = '';
 const MARKS = [{ lat: -(38 + 36.412 / 60), lon: 178 + 11.474 / 60, label: 'Car park' }]; // flags in the 3D
+const LAND_LEVEL = 2; // the land is read at 4 m at most (smoothed between), so a 1 m patch downloads only the seabed at 1 m
 const SNORKEL_LEVEL = 2; // opens at 4 m; the viewer loads finer patches as you zoom in
 const EXTENT = (() => { const xs = RING.map(p => p[0]), ys = RING.map(p => p[1]); return [Math.min(...xs) - LAND_STRIP, Math.min(...ys) - LAND_STRIP, Math.max(...xs) + LAND_STRIP, Math.max(...ys) + LAND_STRIP]; })(); // how far the 3D can go
 async function snorkel3d() {
