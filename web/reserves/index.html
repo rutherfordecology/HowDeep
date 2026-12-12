@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.8.0">
+<link rel="stylesheet" href="../../howdeep.css?v=0.8.1">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -130,11 +130,11 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.8.0"></script>
-<script src="../view3d.js?v=0.8.0"></script>
-<script src="reserves.js?v=0.8.0"></script>
+<script src="../../depth-core.js?v=0.8.1"></script>
+<script src="../view3d.js?v=0.8.1"></script>
+<script src="reserves.js?v=0.8.1"></script>
 <script type="module">
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -197,6 +197,7 @@ const bases = {
   map: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' })
 };
 const depths = new DepthLayer({ pane: 'depths', minZoom: 4, maxZoom: 20, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1, attribution: 'Depths: <a href="https://registry.opendata.aws/nz-coastal/">Toitū Te Whenua LINZ</a>, CC BY 4.0; offshore <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa">GEBCO 2026</a>; boundary DOC; sightings <a href="https://www.inaturalist.org/">iNaturalist</a>' }).addTo(map);
+Object.assign(window, { map, bases, depths }); // depth-core.js works on these by name
 depths.on('load', autoScale); map.on('moveend', autoScale);
 const reserveLine = L.polygon(RINGS.map(r => r.map(([x, y]) => [y, east(x)])), { pane: 'reserve', color: '#ffd23f', weight: 3, dashArray: '8 5', fill: false, interactive: false }).addTo(map);
 const fitReserve = () => map.fitBounds(reserveLine.getBounds(), { paddingTopLeft: [panelW() + 30, 30], paddingBottomRight: [270, 30], animate: false });

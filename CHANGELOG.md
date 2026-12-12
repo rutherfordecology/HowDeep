@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 (2026-12-12)
+
+- Marine reserves: the page's map wasn't shared with depth-core.js (the page is a module), so it stopped at the layers box. Fixed.
+
 ## 0.8.0 (2026-12-12)
 
 - Marine reserves: web/reserves/ shows all 49 of DOC's marine reserves on a map, with a picker grouped North Island, South Island and offshore islands, north to south. Each has its own page, web/reserves/?r=name: DOC's boundary read live, the map and depths, 3D starting where its sea life has been recorded, and the species gallery. Te Tapuwae o Rongokako keeps its introduction and car park flag; its old address forwards. HowDeep web has a Marine reserves button.
