@@ -362,3 +362,122 @@ const ddm = (v, pos, neg) => { const a = Math.abs(v); let d = Math.floor(a), m =
 const west = (lon) => lon > 180 ? lon - 360 : lon;
 const depthText = (p) => !(p.h === p.h) ? 'no data' : (p.src === 'gebco' ? 'about ' + Math.abs(Math.round(p.h)) : Math.abs(p.h).toFixed(1)) + ' m' + (p.h < 0 ? '' : ' above');
 const wide = () => matchMedia('(min-width: 761px)').matches;
+
+/* ---------- sharing the view: the phone's share sheet where there is one, else the link is copied ---------- */
+async function shareLink(btn, title) {
+  const url = location.href, was = btn.textContent;
+  const say = (t) => { btn.textContent = t; setTimeout(() => { btn.textContent = was; }, 1500); };
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); say('Link copied'); }
+  catch (e) { prompt('Copy this link:', url); }
+}
+
+/* ---------- profile along a line: reading it, drawing the chart, the CSV ----------
+   The page provides: profile (let, the current profile or null), profLayer, hoverMark, LINE, setHash(),
+   placeProfile(), and the elements #profile, #pDeep, #pWhat, #chart, #pRead, #pCsv. */
+const PROF_N = 800, PROF_MAX = 300000;
+async function readProfile(lls) {
+  const me = profile = { lls };
+  setHash();
+  profLayer.clearLayers(); hoverMark.remove();
+  L.polyline(lls, { color: '#111', weight: 6, opacity: .6, interactive: false }).addTo(profLayer);
+  L.polyline(lls, { ...LINE, interactive: false }).addTo(profLayer);
+  [['A', lls[0]], ['B', lls[lls.length - 1]]].forEach(([t, ll]) => L.marker(ll, { interactive: false, icon: L.divIcon({ className: 'ab', html: t, iconSize: [20, 20] }) }).addTo(profLayer));
+  $('profile').hidden = false; placeProfile(); $('pDeep').textContent = ''; $('pWhat').textContent = 'Reading the profile…';
+  $('chart').innerHTML = ''; $('chart').onpointermove = null; $('pRead').textContent = ''; $('pCsv').disabled = true;
+  const pts = lls.map(l => toNztm(l.lng, l.lat)), cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const len = cum[cum.length - 1];
+  if (len < 2) { $('pWhat').textContent = 'That line is too short.'; return; }
+  if (len > PROF_MAX) { $('pWhat').textContent = 'That line is ' + (len / 1000).toFixed(0) + ' km. Profiles go up to 300 km.'; return; }
+  busy(1);
+  try {
+    const n = Math.max(2, Math.min(PROF_N, Math.ceil(len) + 1)), gap = len / (n - 1), k = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Math.log2(gap)))), cell = 2 ** k;
+    const s = [], jobs = [];
+    for (let i = 0, seg = 1; i < n; i++) {
+      const d = Math.min(len, i * gap);
+      while (seg < cum.length - 1 && d > cum[seg]) seg++;
+      const f = (d - cum[seg - 1]) / ((cum[seg] - cum[seg - 1]) || 1), a = pts[seg - 1], b = pts[seg];
+      s.push({ d, x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f });
+    }
+    // Read in short runs, so a long diagonal line doesn't pull in everything in the box round it
+    for (let i = 0; i < n; i += 20) {
+      const run = s.slice(i, i + 20), xs = run.map(p => p.x), ys = run.map(p => p.y);
+      jobs.push(reader(k, Math.min(...xs) - cell, Math.min(...ys) - cell, Math.max(...xs) + cell, Math.max(...ys) + cell).then(async r => {
+        for (const p of run) { const q = toLonLat(p.x, p.y); p.lon = east(q[0]); p.lat = q[1]; p.h = r.at(p.x, p.y); }
+        const gaps = run.filter(p => p.h !== p.h);
+        if (!gaps.length) return;
+        const lo = gaps.map(p => p.lon), la = gaps.map(p => p.lat), sea = await seaReader(Math.min(...lo) - SEA_PAD, Math.min(...la) - SEA_PAD, Math.max(...lo) + SEA_PAD, Math.max(...la) + SEA_PAD);
+        for (const p of gaps) { p.h = sea.at(p.lon, p.lat); p.off = p.h === p.h; }
+      }));
+    }
+    await Promise.all(jobs);
+    if (profile !== me) return;
+    Object.assign(me, { s, len, cell });
+    showProfile();
+  } catch (e) {
+    if (profile === me) $('pWhat').textContent = 'Couldn’t read the profile (' + e.message + '). Draw it again to retry.';
+  } finally { busy(-1); }
+}
+const fmtD = (d) => d >= 1000 ? (d / 1000).toFixed(2) + ' km' : Math.round(d) + ' m';
+function showProfile() {
+  const { s, len, cell } = profile, ok = s.filter(p => p.h === p.h);
+  if (!ok.length) { $('pWhat').textContent = 'No depths along that line: it hasn’t been surveyed, or the water was too deep or murky.'; return; }
+  const low = ok.reduce((a, b) => b.h < a.h ? b : a), miss = 1 - ok.length / s.length, off = ok.filter(p => p.off).length / s.length;
+  $('pDeep').textContent = (low.off ? '≈ ' : '') + (low.off ? Math.round(-low.h) + ' m' : dep(low.h));
+  $('pWhat').textContent = (low.h < 0 ? 'deepest, ' : 'lowest, ') + fmtD(low.d) + ' from A. Line ' + fmtD(len) + '. ' + (off > .995 ? 'All from the offshore grid.' : off > .005 ? Math.max(1, Math.round(off * 100)) + '% from the offshore grid (dashed).' : 'All from LiDAR.') + (miss > .005 ? ' ' + Math.max(1, Math.round(miss * 100)) + '% has no data.' : '');
+  $('pCsv').disabled = false;
+  const W = $('chart').clientWidth || 356, H = $('chart').clientHeight || 190, l = 34, b = 18, t = 8, r = 12;
+  // Land is cut off at half the greatest depth, so a cliff doesn't flatten the seabed
+  const top = Math.min(Math.max(1, ...ok.map(p => p.h)), Math.max(3, -low.h * .5)), bot = Math.min(low.h, -1) * 1.05;
+  const X = (d) => l + d / len * (W - l - r), Y = (h) => t + (top - Math.min(h, top)) / (top - bot) * (H - t - b);
+  const nice = (v) => { const e = 10 ** Math.floor(Math.log10(v)); return [1, 2, 5, 10].map(m => m * e).find(m => m >= v * .999); };
+  const sy = nice((top - bot) / 5), sx = nice(len / 4);
+  let g = '<rect x="' + l + '" y="' + Y(0) + '" width="' + (W - l - r) + '" height="' + (H - b - Y(0)) + '" fill="#5fb0cf" fill-opacity=".28"/>';
+  for (let i = Math.ceil(bot / sy); i * sy <= top; i++) {
+    const v = +(i * sy).toFixed(4);
+    g += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="currentColor" stroke-opacity="' + (v ? .12 : .6) + '"/><text x="' + (l - 4) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + (v > 0 ? '+' + v : Math.abs(v)) + '</text>';
+  }
+  const km = len >= 1000;
+  for (let d = 0; d <= len * 1.001; d += sx) g += '<text x="' + X(d) + '" y="' + (H - 4) + '" text-anchor="middle">' + (km ? +(d / 1000).toFixed(2) : +d.toFixed(1)) + (d ? '' : km ? ' km' : ' m') + '</text>';
+  let run = [];
+  const flush = () => {
+    if (run.length > 1) {
+      const p = run.map(q => X(q.d).toFixed(1) + ' ' + Y(q.h).toFixed(1)).join('L');
+      const dash = run[0].off ? ' stroke-dasharray="5 3"' : '';
+      g += '<path d="M' + p + 'L' + X(run[run.length - 1].d) + ' ' + (H - b) + 'L' + X(run[0].d) + ' ' + (H - b) + 'Z" fill="#b8a377" fill-opacity=".55"/><path d="M' + p + '" fill="none" stroke="#7a6230" stroke-width="1.6"' + dash + '/>';
+    }
+    run = [];
+  };
+  for (const p of s) {
+    if (p.h !== p.h) { flush(); continue; }
+    const was = run[run.length - 1];
+    if (was && !!was.off !== !!p.off) { run.push(p); flush(); } // joined up, so the line doesn't break
+    run.push(p);
+  }
+  flush();
+  $('chart').setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  $('chart').innerHTML = g + '<line id="cx" y1="' + t + '" y2="' + (H - b) + '" stroke="currentColor" visibility="hidden"/>';
+  $('chart').onpointermove = (e) => {
+    const bx = $('chart').getBoundingClientRect(), f = ((e.clientX - bx.left) / bx.width * W - l) / (W - l - r);
+    const p = s[Math.max(0, Math.min(s.length - 1, Math.round(f * (s.length - 1))))];
+    $('cx').setAttribute('x1', X(p.d)); $('cx').setAttribute('x2', X(p.d)); $('cx').setAttribute('visibility', 'visible');
+    $('pRead').textContent = fmtD(p.d) + ' from A: ' + (p.h !== p.h ? 'no data' : p.off ? '≈ ' + Math.round(Math.abs(p.h)) + ' m' + (p.h < 0 ? '' : ' above') : dep(p.h));
+    hoverMark.setLatLng([p.lat, p.lon]).addTo(map);
+  };
+  $('chart').onpointerleave = () => { $('cx').setAttribute('visibility', 'hidden'); $('pRead').textContent = ''; hoverMark.remove(); };
+}
+const profileCsv = () => 'distance_m,depth_m,height_m,easting_nztm,northing_nztm,latitude,longitude,depth_source\r\n' + profile.s.map(p => {
+  const ok = p.h === p.h;
+  return [p.d.toFixed(1), ok ? (-p.h).toFixed(2) : '', ok ? p.h.toFixed(2) : '', p.x.toFixed(1), p.y.toFixed(1), p.lat.toFixed(7), west(p.lon).toFixed(7), !ok ? '' : p.off ? 'GEBCO 2026' : 'LINZ LiDAR'].join();
+}).join('\r\n') + '\r\n';
+
+/* ---------- files ---------- */
+function saveFile(name, type, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+}
+const cell = (v) => { v = String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
