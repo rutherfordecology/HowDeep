@@ -72,6 +72,7 @@ button, select, input { font-family: var(--font); }
 .scroll { overflow-y: auto; min-height: 0; }
 .hint { color: var(--grey); font-size: 14px; line-height: 1.4; margin-top: 10px; }
 .big { margin-top: 12px; display: flex; align-items: baseline; gap: 8px; }
+.none { font-weight: 700; font-size: 18px; margin-top: 12px; }
 .big b { font-size: 32px; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .big span { color: var(--grey); font-size: 13px; line-height: 1.25; }
 dl { margin: 8px 0 4px; display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13.5px; }
@@ -389,11 +390,24 @@ const SEA_PAD = 1 / 120;
 // GEBCO's source types: 10 to 17 were measured, the rest worked out
 const seaHow = (t) => t === 11 ? 'sonar survey (multibeam)' : t === 10 ? 'single-beam echo sounder' : t >= 10 && t <= 17 ? 'measured' : t === 40 ? 'estimated from satellite gravity, not measured' : t === 44 || t === 42 || t === 43 ? 'from chart soundings' : 'estimated between measurements';
 /* One place's depth: the coastal LiDAR if it's there, else GEBCO. */
+// LiDAR within about 50 m means a missing value is a hole in the survey (no laser return), not open sea past its edge.
+async function nearLidar(x, y) {
+  const r = await reader(0, x - 50, y - 50, x + 50, y + 50);
+  if (!r.any) return false;
+  for (const d of [5, 15, 30, 50]) for (let a = 0; a < 16; a++) {
+    const v = r.at(x + d * Math.cos(a * Math.PI / 8), y + d * Math.sin(a * Math.PI / 8));
+    if (v === v) return true;
+  }
+  return false;
+}
+// src is 'linz' or 'gebco' when there's a depth; otherwise why says 'gap' (a hole in the LiDAR), 'none' (GEBCO has land here) or 'outside'.
 async function depthOf(ll) {
   const [x, y] = toNztm(ll.lng, ll.lat), h = (await reader(0, x - 1, y - 1, x + 1, y + 1)).at(x, y);
   if (h === h) return { h, x, y, src: 'linz' };
+  if (await nearLidar(x, y)) return { h: NaN, x, y, src: '', why: 'gap' };
   const lon = east(ll.lng), sea = await seaReader(lon - SEA_PAD, ll.lat - SEA_PAD, lon + SEA_PAD, ll.lat + SEA_PAD), g = sea.at(lon, ll.lat);
-  return { h: g, x, y, src: g === g ? 'gebco' : '', type: sea.type(lon, ll.lat) };
+  if (g < 0) return { h: g, x, y, src: 'gebco', type: sea.type(lon, ll.lat) };
+  return { h: NaN, x, y, src: '', why: g === g ? 'none' : 'outside' }; // GEBCO's land heights aren't bathymetry
 }
 
 /* ---------- the map ---------- */
@@ -634,7 +648,7 @@ async function surveyAt(x, y) { // the sheet's record lists the survey behind ea
 }
 const ddm = (v, pos, neg) => { const a = Math.abs(v); let d = Math.floor(a), m = ((a - d) * 60).toFixed(3); if (m === '60.000') { d++; m = '0.000'; } return d + '° ' + m + '′ ' + (v < 0 ? neg : pos); };
 const west = (lon) => lon > 180 ? lon - 360 : lon;
-const depthText = (p) => !(p.h === p.h) ? 'no depth' : (p.src === 'gebco' ? 'about ' + Math.abs(Math.round(p.h)) : Math.abs(p.h).toFixed(1)) + ' m' + (p.h < 0 ? '' : ' above');
+const depthText = (p) => !(p.h === p.h) ? 'no data' : (p.src === 'gebco' ? 'about ' + Math.abs(Math.round(p.h)) : Math.abs(p.h).toFixed(1)) + ' m' + (p.h < 0 ? '' : ' above');
 const wide = () => matchMedia('(min-width: 761px)').matches;
 async function readSpot(ll, name) {
   spot = ll; setHash();
@@ -647,7 +661,7 @@ async function readSpot(ll, name) {
     const lon = west(ll.lng), sea = p.src === 'gebco';
     $('spot').innerHTML = (name ? '<p class="spot-name">' + esc(name) + '</p>' : '') + (p.src
       ? '<div class="big"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? 'deep, from roughly<br>mean sea level' : 'above roughly mean sea level:<br>land, or shore that dries') + '</span></div>'
-      : '<p class="hint">No depth here: it’s outside the area covered.</p>') +
+      : '<p class="none">No bathymetric data here</p>' + (p.why === 'gap' ? '<p class="hint">The LiDAR survey got no reading here. Murky water, kelp or breaking waves can stop the laser.</p>' : p.why === 'outside' ? '<p class="hint">This is outside the area HowDeep covers.</p>' : '')) +
       '<details class="pos"' + (wide() ? ' open' : '') + '><summary>Details</summary>' +
       (sea ? '<p class="hint">Offshore grid, one depth every 400 m or so. ' + (p.h < 0 ? 'Here: ' + seaHow(p.type) + '. ' : '') + 'A reef or pin smaller than that won’t show.</p>' : '') +
       '<dl><dt>Plotter</dt><dd>' + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + '</dd><dt>Decimal</dt><dd>' + ll.lat.toFixed(6) + ', ' + lon.toFixed(6) + '</dd><dt>NZTM2000</dt><dd>' + Math.round(p.x) + ' E, ' + Math.round(p.y) + ' N</dd>' +
@@ -780,12 +794,12 @@ const pointsWithDepth = () => Promise.all(points.map(async p => ({ ...p, d: awai
 async function pointsCsv() {
   return '\uFEFFname,latitude,longitude,latitude_ddm,longitude_ddm,easting_nztm,northing_nztm,depth_m,depth_source\r\n' + (await pointsWithDepth()).map(({ n, lat, lon, d }) => {
     const [x, y] = toNztm(lon, lat);
-    return [cell(n), lat.toFixed(6), lon.toFixed(6), ddm(lat, 'N', 'S'), ddm(lon, 'E', 'W'), x.toFixed(1), y.toFixed(1), d.h === d.h ? (-d.h).toFixed(d.src === 'linz' ? 1 : 0) : '', d.src === 'linz' ? 'LINZ coastal LiDAR 1 m' : d.src ? 'GEBCO 2026 about 400 m: ' + seaHow(d.type) : ''].map((v, i) => i ? (/,/.test(v) ? '"' + v + '"' : v) : v).join();
+    return [cell(n), lat.toFixed(6), lon.toFixed(6), ddm(lat, 'N', 'S'), ddm(lon, 'E', 'W'), x.toFixed(1), y.toFixed(1), d.h === d.h ? (-d.h).toFixed(d.src === 'linz' ? 1 : 0) : '', d.src === 'linz' ? 'LINZ coastal LiDAR 1 m' : d.src ? 'GEBCO 2026 about 400 m: ' + seaHow(d.type) : 'no bathymetric data'].map((v, i) => i ? (/,/.test(v) ? '"' + v + '"' : v) : v).join();
   }).join('\r\n') + '\r\n';
 }
 async function pointsGpx() {
   return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="HowDeep" xmlns="http://www.topografix.com/GPX/1/1">\n' + (await pointsWithDepth()).map(({ n, lat, lon, d }) =>
-    '<wpt lat="' + lat.toFixed(7) + '" lon="' + lon.toFixed(7) + '"><name>' + esc(n) + '</name><desc>' + (d.src ? depthText(d) : 'no depth') + '</desc></wpt>').join('\n') + '\n</gpx>\n';
+    '<wpt lat="' + lat.toFixed(7) + '" lon="' + lon.toFixed(7) + '"><name>' + esc(n) + '</name><desc>' + (d.src ? depthText(d) : 'no bathymetric data') + '</desc></wpt>').join('\n') + '\n</gpx>\n';
 }
 $('ptCsv').onclick = async () => saveFile('howdeep-points.csv', 'text/csv', await pointsCsv());
 $('ptGpx').onclick = async () => saveFile('howdeep-points.gpx', 'application/gpx+xml', await pointsGpx());
