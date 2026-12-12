@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3 (2026-12-13)
+
+- No yellow dot on the "Explore our amazing marine reserves" bar.
+
 ## 1.2.2 (2026-12-13)
 
 - The depth spot you click is red with a white ring, so it isn't mistaken for a reserve with LiDAR (yellow).
