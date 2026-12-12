@@ -33,7 +33,7 @@ button, select, input { font-family: var(--font); }
 .brand-by { display: flex; align-items: center; gap: 3px; border: 0; background: none; color: rgba(255,255,255,.85); font: 300 12px var(--font); padding: 2px 0 0; cursor: pointer; }
 .brand-by strong { font-weight: 700; } .brand-by em { font-style: normal; }
 .panel, .layers { position: fixed; z-index: 1000; background: var(--bg); box-shadow: 0 1px 8px rgba(0,0,0,.3); }
-.panel { left: 12px; top: calc(var(--safe-t) + 68px); width: 380px; max-height: calc(100dvh - 80px); padding: 12px; display: flex; flex-direction: column; }
+.panel { left: 12px; top: calc(var(--safe-t) + 68px); width: 380px; max-height: calc(100dvh - 80px - var(--bar-h, 0px)); padding: 12px; display: flex; flex-direction: column; }
 .layers { right: 12px; top: calc(var(--safe-t) + 8px); width: 250px; padding: 8px 12px; font-size: 13.5px; }
 .layers summary { font-weight: 600; cursor: pointer; }
 .layers .row { display: grid; grid-template-columns: 74px 1fr 42px; gap: 8px; align-items: center; margin-top: 9px; }
@@ -77,6 +77,10 @@ button, select, input { font-family: var(--font); }
 .big span { color: var(--grey); font-size: 13px; line-height: 1.25; }
 dl { margin: 8px 0 4px; display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13.5px; }
 dt { color: var(--grey); } dd { font-weight: 500; font-variant-numeric: tabular-nums; }
+.pbar { position: fixed; z-index: 1000; left: 12px; right: 12px; bottom: 12px; background: var(--bg); box-shadow: 0 1px 8px rgba(0,0,0,.3); padding: 10px 14px 8px; }
+.pbar #profile { display: grid; grid-template-columns: 250px 1fr; grid-template-rows: auto auto 1fr; column-gap: 18px; }
+.pbar .big { grid-column: 1; grid-row: 1; margin-top: 2px; } .pbar .readout { grid-column: 1; grid-row: 2; margin-top: 8px; }
+.pbar .btns { grid-column: 1; grid-row: 3; align-self: end; } .pbar #chart { grid-column: 2; grid-row: 1 / 4; margin-top: 0; height: 170px; }
 #chart { width: 100%; height: 190px; display: block; margin-top: 10px; touch-action: none; cursor: crosshair; }
 #chart text { font: 11px var(--font); fill: var(--grey); }
 .readout { font-size: 13px; min-height: 18px; color: var(--grey); font-variant-numeric: tabular-nums; }
@@ -84,8 +88,9 @@ dt { color: var(--grey); } dd { font-weight: 500; font-variant-numeric: tabular-
 .foot { display: flex; justify-content: center; gap: 8px; padding-top: 6px; }
 .bmc { display: inline-flex; align-items: center; gap: 6px; color: var(--grey); font: 500 13px var(--font); text-decoration: none; padding: 4px 8px; border: 0; background: none; cursor: pointer; }
 .bmc:hover { color: var(--text); }
-.busy { position: fixed; z-index: 1100; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--bg); box-shadow: 0 2px 10px rgba(0,0,0,.35); padding: 7px 14px; font-size: 13.5px; pointer-events: none; }
-.cursor { position: fixed; z-index: 1000; right: 60px; bottom: 24px; background: var(--base); color: #fff; padding: 5px 11px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
+.leaflet-bottom { bottom: var(--bar-h, 0px); }
+.busy { position: fixed; z-index: 1100; bottom: calc(22px + var(--bar-h, 0px)); left: 50%; transform: translateX(-50%); background: var(--bg); box-shadow: 0 2px 10px rgba(0,0,0,.35); padding: 7px 14px; font-size: 13.5px; pointer-events: none; }
+.cursor { position: fixed; z-index: 1000; right: 60px; bottom: calc(24px + var(--bar-h, 0px)); background: var(--base); color: #fff; padding: 5px 11px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
 .leaflet-top.leaflet-left { top: calc(var(--safe-t) + 58px); left: 394px; }
 .leaflet-bar, .leaflet-bar a, .leaflet-touch .leaflet-bar, .leaflet-touch .leaflet-bar a { border-radius: 0 !important; }
 .leaflet-draw-toolbar { margin-top: 0 !important; }
@@ -201,6 +206,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   <div class="legend"><div class="ramp" id="ramp"></div><div class="ticks" id="ticks"></div></div>
 </details>
 <div class="cursor" id="cursor" hidden></div>
+<div class="pbar" id="pbar" hidden></div>
 <div class="busy" id="busy" role="status" hidden>Reading depths…</div>
 
 <dialog id="re" class="re">
@@ -254,6 +260,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 </dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
@@ -411,9 +418,12 @@ async function depthOf(ll) {
 }
 
 /* ---------- the map ---------- */
-const map = L.map('map', { zoomControl: false, minZoom: 4, maxZoom: 20 }).setView([-41, 173.5], 6);
+// Two fingers twist the map on a phone; right-drag (or Ctrl-drag, or Shift-wheel) turns it on a computer. The compass puts north back up.
+const map = L.map('map', { zoomControl: false, minZoom: 4, maxZoom: 20, rotate: true, touchRotate: true, shiftKeyRotate: true, pitchDrag: true,
+  rotateControl: { position: 'topleft', closeOnZeroBearing: true, visualizePitch: false } }).setView([-41, 173.5], 6);
+{ const turn = map._setPitchAndBearing.bind(map); map._setPitchAndBearing = (pitch, bearing) => turn(0, bearing); } // turn only: no 3D tilt
 L.control.zoom({ position: 'bottomright' }).addTo(map);
-map.createPane('depths').style.zIndex = 300;
+map.createPane('depths', map._rotatePane || undefined).style.zIndex = 300;
 const bases = {
   aerial: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 18, attribution: 'Imagery © Esri and its data providers' }),
   map: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' })
@@ -530,7 +540,7 @@ const DepthLayer = L.GridLayer.extend({
 });
 const depths = new DepthLayer({ pane: 'depths', minZoom: 4, maxZoom: 20, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1, attribution: 'Depths: <a href="https://registry.opendata.aws/nz-coastal/">Toitū Te Whenua LINZ</a>, CC BY 4.0; offshore <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa">GEBCO 2026</a>' }).addTo(map);
 /* ---------- surveyed coast, shown instead of LiDAR when zoomed out (surveys.json, made by tools/bake-surveys.mjs) ---------- */
-map.createPane('surveys').style.zIndex = 350;
+map.createPane('surveys', map._rotatePane || undefined).style.zIndex = 350;
 const surveyed = L.layerGroup();
 const showSurveyed = () => map.getZoom() < MIN_ZOOM ? surveyed.addTo(map) : surveyed.remove();
 fetch('surveys.json').then(r => r.ok ? r.json() : Promise.reject(new Error(r.status))).then(j => {
@@ -850,7 +860,7 @@ async function readProfile(lls) {
   L.polyline(lls, { color: '#111', weight: 6, opacity: .6, interactive: false }).addTo(profLayer);
   L.polyline(lls, { ...LINE, interactive: false }).addTo(profLayer);
   [['A', lls[0]], ['B', lls[lls.length - 1]]].forEach(([t, ll]) => L.marker(ll, { interactive: false, icon: L.divIcon({ className: 'ab', html: t, iconSize: [20, 20] }) }).addTo(profLayer));
-  $('profile').hidden = false; $('pDeep').textContent = ''; $('pWhat').textContent = 'Reading the profile…';
+  $('profile').hidden = false; placeProfile(); $('pDeep').textContent = ''; $('pWhat').textContent = 'Reading the profile…';
   $('chart').innerHTML = ''; $('chart').onpointermove = null; $('pRead').textContent = ''; $('pCsv').disabled = true;
   const pts = lls.map(l => toNztm(l.lng, l.lat)), cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
@@ -934,7 +944,18 @@ function showProfile() {
   };
   $('chart').onpointerleave = () => { $('cx').setAttribute('visibility', 'hidden'); $('pRead').textContent = ''; hoverMark.remove(); };
 }
-$('pClear').onclick = () => { profile = null; profLayer.clearLayers(); hoverMark.remove(); $('profile').hidden = true; setHash(); };
+$('pClear').onclick = () => { profile = null; profLayer.clearLayers(); hoverMark.remove(); $('profile').hidden = true; placeProfile(); setHash(); };
+// On a wide screen the profile runs across the bottom of the screen; on a phone it stays in the panel
+const profHome = $('profile').parentElement;
+function placeProfile() {
+  const bar = wide() && !$('profile').hidden;
+  (bar ? $('pbar') : profHome).appendChild($('profile'));
+  $('pbar').hidden = !bar;
+  document.documentElement.style.setProperty('--bar-h', bar ? $('pbar').offsetHeight + 12 + 'px' : '0px');
+  if (profile && profile.s) showProfile();
+}
+matchMedia('(min-width: 761px)').addEventListener('change', placeProfile);
+let resizeT; addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (profile && profile.s && !$('profile').hidden) showProfile(); }, 200); });
 const profileCsv = () => 'distance_m,depth_m,height_m,easting_nztm,northing_nztm,latitude,longitude,depth_source\r\n' + profile.s.map(p => {
   const ok = p.h === p.h;
   return [p.d.toFixed(1), ok ? (-p.h).toFixed(2) : '', ok ? p.h.toFixed(2) : '', p.x.toFixed(1), p.y.toFixed(1), p.lat.toFixed(7), west(p.lon).toFixed(7), !ok ? '' : p.off ? 'GEBCO 2026' : 'LINZ LiDAR'].join();
