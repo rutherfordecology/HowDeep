@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 (2026-12-12)
+
+- Pages ask for the shared style and scripts by version (?v=), so a release is never mixed with cached old files. Bump the ?v= with VERSION.
+
 ## 0.5.1 (2026-12-12)
 
 - 3D opens at Height × 1 (true scale) instead of 3.
