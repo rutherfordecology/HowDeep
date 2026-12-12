@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.6 (2026-12-12)
+
+- Te Tapuwae o Rongokako 3D: a "Car park" flag at 38° 36.412′ S, 178° 11.474′ E. web/view3d.js takes optional marks: [{ lat, lon, label }].
+
 ## 0.5.5 (2026-12-12)
 
 - 3D gets sharper as you zoom in: it opens coarse (the snorkel area at 4 m, a map view at up to about 250,000 points) and, once the view is still, loads a finer patch round where you're looking, down to 1 m. Te Tapuwae o Rongokako uses it; web/view3d.js takes an optional refine().

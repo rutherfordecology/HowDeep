@@ -6,6 +6,7 @@
      cell:  metres between neighbouring points (1 for the 1 m LiDAR)
      w, h:  the width and height of the area, metres, for the sea surface and the camera
      title, foot: text for the bar and the foot
+     marks (optional): [{ lat, lon, label }], little flags stood on the ground there
      refine (optional): async (x0, y0, x1, y1, cell) => d, the same kind of points for an NZTM box at a finer cell (a power of 2).
             With it the view opens coarse and, as you zoom in, loads a finer patch round where you're looking, down to 1 m.
    drop3d() frees the graphics memory when the data changes; close3d() shuts the view.
@@ -88,6 +89,29 @@
     pts.userData = sheet.userData = { d };
     return { pts, sheet };
   }
+  function flag(label) { // a pole with a pennant and the label, drawn once; it keeps the same size on screen
+    const c = document.createElement('canvas'), g = c.getContext('2d'), fs = 26, pad = 8;
+    g.font = '600 ' + fs + 'px system-ui, sans-serif';
+    const tw = Math.ceil(g.measureText(label).width), W = 6 + tw + pad * 2 + 4, H = 86;
+    c.width = W; c.height = H; g.font = '600 ' + fs + 'px system-ui, sans-serif';
+    g.fillStyle = '#123'; g.fillRect(0, 0, 4, H); // the pole, its foot at the bottom left
+    g.fillStyle = '#e2453c'; g.fillRect(4, 2, tw + pad * 2, fs + 12);
+    g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(label, 4 + pad, 2 + (fs + 12) / 2 + 1);
+    const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, sizeAttenuation: false, depthTest: false, transparent: true }));
+    sp.center.set(2 / W, 0); sp.renderOrder = 10; sp.userData.px = [W / 2, H / 2]; // drawn at half size, for sharp text
+    return sp;
+  }
+  function placeFlags() { // each frame: on the ground, stretched with Height ×, the same size on screen
+    const v = view; if (!v || !v.flags) return;
+    const h = v.renderer.domElement.clientHeight || 1, k = 2 * Math.tan(v.camera.fov * Math.PI / 360) / h;
+    for (const f of v.flags) { f.position.set(f.userData.x, f.userData.y * v3.exag, f.userData.z); f.scale.set(f.userData.px[0] * k, f.userData.px[1] * k, 1); }
+  }
+  function dropFlags() {
+    const v = view; if (!v || !v.flags) return;
+    for (const f of v.flags) { v.scene.remove(f); f.material.map.dispose(); f.material.dispose(); }
+    v.flags = null;
+  }
   function dropPatch() {
     const v = view; if (!v || !v.patch) return;
     for (const o of [v.patch.pts, v.patch.sheet]) { v.group.remove(o); o.geometry.dispose(); o.material.dispose(); }
@@ -108,6 +132,17 @@
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let k = 0; k < d.n; k++) { if (d.X[k] < x0) x0 = d.X[k]; if (d.X[k] > x1) x1 = d.X[k]; if (d.Y[k] < y0) y0 = d.Y[k]; if (d.Y[k] > y1) y1 = d.Y[k]; }
     v.base = { mid, deep, x0, y0, x1, y1, cell };
+    dropFlags();
+    if (model.marks && model.marks.length) {
+      v.flags = [];
+      for (const mk of model.marks) {
+        const [X, Y] = toNztm(mk.lon, mk.lat), x = X - d.ox, y = Y - d.oy;
+        let best = -1, bd = Infinity; for (let k = 0; k < d.n; k++) { const q = (d.X[k] - x) ** 2 + (d.Y[k] - y) ** 2; if (q < bd) { bd = q; best = k; } }
+        if (best < 0 || bd > (cell * 3) ** 2) continue; // not in this model
+        const f = flag(mk.label); f.userData.x = x; f.userData.y = d.H[best] - mid; f.userData.z = -y;
+        v.scene.add(f); v.flags.push(f);
+      }
+    }
     show();
     if (lo < 0) { // the sea surface, faint, at mean sea level
       v.sea = new THREE.Mesh(new THREE.PlaneGeometry(model.w, model.h), new THREE.MeshBasicMaterial({ color: 0x5fb0cf, transparent: true, opacity: .12, side: THREE.DoubleSide, depthWrite: false }));
@@ -227,12 +262,12 @@
     if (!built) { msg('Building the seabed…'); await new Promise(ok => setTimeout(ok, 30)); if (my !== viewRun) return; build(); }
     msg('');
     cancelAnimationFrame(view.raf);
-    const tick = () => { view.raf = requestAnimationFrame(tick); view.controls.update(); view.renderer.render(view.scene, view.camera); };
+    const tick = () => { view.raf = requestAnimationFrame(tick); view.controls.update(); placeFlags(); view.renderer.render(view.scene, view.camera); };
     tick();
   }
   function close3d() { if (!$('v3d')) return; $('v3dInfo').hidden = true; clearTimeout(lodWait); $('v3d').hidden = true; viewRun++; if (view) cancelAnimationFrame(view.raf); }
   function drop3d() { // new data: the old shapes leave the graphics memory
-    close3d(); model = null; built = false; lodRun++; dropPatch();
+    close3d(); model = null; built = false; lodRun++; dropPatch(); dropFlags();
     if (view) for (const k of ['pts', 'sheet', 'sea']) if (view[k]) { view.group.remove(view[k]); view[k].geometry.dispose(); view[k].material.dispose(); view[k] = null; }
     if (view) view.d = null;
   }
