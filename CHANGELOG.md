@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.5 (2026-12-12)
+
+- Te Tapuwae o Rongokako: GBIF's records join iNaturalist's (eBird, Te Papa, herbaria, surveys; iNaturalist's own GBIF copies left out), in the reserve or within about 300 m. About 40 more birds. Kinds only GBIF has get their name and a reference photo from iNaturalist's page for the species, marked "ref". GBIF records are hollow dots on the map and link to GBIF.
+- Drag the left column's edge to widen it (0.6.3).
+
 ## 0.6.4 (2026-12-12)
 
 - Fix: 0.6.3's version bump also changed the leaflet-rotate link to a version that doesn't exist, so the maps didn't start. Versions are now bumped with tools/bump.py, which touches only HowDeep's own.

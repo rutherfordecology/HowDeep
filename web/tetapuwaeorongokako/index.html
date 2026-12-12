@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.6.4">
+<link rel="stylesheet" href="../../howdeep.css?v=0.6.5">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -41,6 +41,7 @@
 .sp { border: 1px solid var(--rule); background: var(--bg); color: var(--text); padding: 0; cursor: pointer; text-align: left; font: inherit; display: flex; flex-direction: column; }
 .sp.on { outline: 3px solid #ffd23f; outline-offset: -1px; }
 .sp .ph { display: block; aspect-ratio: 1; background: var(--wash) center / cover no-repeat; position: relative; }
+.sp .ph span.ref { inset: 4px auto auto 4px; background: rgba(255,255,255,.85); color: #333; }
 .sp .ph span { position: absolute; inset: auto 4px 4px auto; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; padding: 0 5px; }
 .sp .nm { padding: 4px 5px 5px; font-size: 11.5px; line-height: 1.25; }
 .sp .nm b { display: block; font-weight: 600; } .sp .nm em { color: var(--grey); }
@@ -76,7 +77,7 @@
     </div>
     <div id="seabed"><div class="sub">The seabed</div><p class="note">Reading LINZ’s LiDAR for the reserve…</p></div>
     <div id="spot"></div>
-    <div class="sub">Photographed here <span id="spN" style="text-transform:none;letter-spacing:0;font-weight:500"></span></div>
+    <div class="sub">Recorded here <span id="spN" style="text-transform:none;letter-spacing:0;font-weight:500"></span></div>
     <div class="chips" id="chips"></div>
     <p class="note" id="spNote">Getting the iNaturalist sightings…</p>
     <div class="gallery" id="gallery"></div>
@@ -109,7 +110,7 @@
     <h3>How far to trust it</h3>
     <p><strong>Not for navigation.</strong> Depths are from roughly mean sea level (New Zealand Vertical Datum 2016); charts measure from about the lowest tide. The marine reserve’s rules and boundary are DOC’s: check them with DOC before you go.</p>
     <h3>Sources</h3>
-    <p>Boundary: Department of Conservation, DOC Marine Reserves. LiDAR: Toitū Te Whenua Land Information New Zealand, CC BY 4.0. GEBCO Bathymetric Compilation Group 2026, The GEBCO_2026 Grid; GEBCO does not endorse this app. Sightings: iNaturalist and its observers, each photo under its own licence. Imagery © Esri and its data providers; © OpenStreetMap contributors. 3D: three.js.</p>
+    <p>Boundary: Department of Conservation, DOC Marine Reserves. LiDAR: Toitū Te Whenua Land Information New Zealand, CC BY 4.0. GEBCO Bathymetric Compilation Group 2026, The GEBCO_2026 Grid; GEBCO does not endorse this app. Sightings: iNaturalist and its observers, each photo under its own licence; other records via GBIF.org from their publishers, chiefly eBird (Cornell Lab of Ornithology), Te Papa, NIWA and New Zealand’s herbaria, each under its own licence. Imagery © Esri and its data providers; © OpenStreetMap contributors. 3D: three.js.</p>
     <p id="aboutVer" style="color:var(--grey);font-size:12px"></p>
   </div>
   <div class="about-foot"><button class="btn" type="button" id="aboutClose">Close</button></div>
@@ -120,10 +121,10 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.6.4"></script>
-<script src="../view3d.js?v=0.6.4"></script>
+<script src="../../depth-core.js?v=0.6.5"></script>
+<script src="../view3d.js?v=0.6.5"></script>
 <script>
-const VERSION = '0.6.4';
+const VERSION = '0.6.5';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -267,7 +268,7 @@ $('b3d').onclick = async () => {
 const SNORKEL = { lat: -38.60846, lon: 178.19527 };
 function snorkelBox() {
   const marine = ['Fish', 'Shellfish & snails', 'Other sea life', 'Seaweeds'], pts = [];
-  for (const sp of species) if (marine.includes(groupOf(sp.ic)[0])) for (const o of sp.obs) { const [x, y] = toNztm(o.ll[1], o.ll[0]); if (insideReserve(x, y)) pts.push([x, y]); }
+  for (const sp of species) if (marine.includes(groupOf(sp.ic)[0])) for (const o of sp.obs) { if (o.gbif) continue; const [x, y] = toNztm(o.ll[1], o.ll[0]); if (insideReserve(x, y)) pts.push([x, y]); }
   let [cx, cy] = toNztm(SNORKEL.lon, SNORKEL.lat), best = 0;
   for (const [x, y] of pts) { const n = pts.filter(([a, b]) => Math.abs(a - x) <= 300 && Math.abs(b - y) <= 200).length; if (n > best) { best = n; cx = x; cy = y; } }
   const near = pts.filter(([a, b]) => Math.abs(a - cx) <= 600 && Math.abs(b - cy) <= 450);
@@ -321,7 +322,7 @@ async function readSightings() {
     const [x, y] = toNztm(g[0], g[1]);
     if (!near(x, y)) continue;
     const key = t.id; // a sighting named only to genus or family is its own entry
-    if (!by.has(key)) by.set(key, { id: t.id, name: t.name, common: t.preferred_common_name || '', rank: t.rank, ic: t.iconic_taxon_name || '', obs: [], photo: null, inReserve: 0 });
+    if (!by.has(key)) by.set(key, { id: String(t.id), name: t.name, common: t.preferred_common_name || '', rank: t.rank, ic: t.iconic_taxon_name || '', obs: [], photo: null, inReserve: 0 });
     const s = by.get(key), ph = (o.photos || []).find(p => p.license_code);
     s.obs.push({ id: o.id, ll: [g[1], g[0]], when: o.observed_on || '', who: (o.user && (o.user.name || o.user.login)) || '', ph: ph ? { url: ph.url, by: ph.attribution, lic: ph.license_code } : null, cc: !!ph });
     if (insideReserve(x, y)) s.inReserve++;
@@ -330,8 +331,60 @@ async function readSightings() {
   species = [...by.values()].sort((a, b) => b.obs.length - a.obs.length || (a.common || a.name).localeCompare(b.common || b.name));
   const nObs = species.reduce((a, s) => a + s.obs.length, 0);
   $('spN').textContent = '· ' + species.length + ' kinds, ' + nObs + ' sightings';
-  $('spNote').textContent = 'From iNaturalist, in the reserve or within about 300 m of it. Click one for where it was seen.';
+  $('spNote').textContent = 'From iNaturalist, in the reserve or within about 300 m of it. Click one for where it was seen. Getting other records from GBIF…';
   showChips(); showGallery(); showMarks();
+}
+/* ---------- other records: GBIF (eBird, museums, herbaria, surveys), less iNaturalist's own, which are above ---------- */
+const INAT_DATASET = '50c9509d-22c7-4a22-a47d-8c48425ef4a7';
+const GBIF_IC = (o) => o.class === 'Aves' ? 'Aves' : o.class === 'Mammalia' ? 'Mammalia' : o.class === 'Insecta' ? 'Insecta' : o.class === 'Arachnida' ? 'Arachnida' :
+  ['Actinopterygii', 'Actinopteri', 'Teleostei'].includes(o.class) ? 'Actinopterygii' : o.phylum === 'Mollusca' ? 'Mollusca' :
+  o.kingdom === 'Plantae' ? 'Plantae' : o.kingdom === 'Chromista' ? 'Chromista' : o.kingdom === 'Animalia' ? 'Animalia' : '';
+async function readGbif() {
+  const lo = RESERVE.map(p => p[0]), la = RESERVE.map(p => p[1]), pad = .005, recs = [];
+  const q = 'decimalLatitude=' + (Math.min(...la) - pad) + ',' + (Math.max(...la) + pad) + '&decimalLongitude=' + (Math.min(...lo) - pad) + ',' + (Math.max(...lo) + pad) + '&hasCoordinate=true&hasGeospatialIssue=false';
+  for (let off = 0; off < 9000; off += 300) {
+    const j = await fetch('https://api.gbif.org/v1/occurrence/search?' + q + '&limit=300&offset=' + off).then(r => { if (!r.ok) throw new Error('GBIF returned ' + r.status); return r.json(); });
+    recs.push(...j.results); if (j.endOfRecords) break;
+  }
+  const byName = new Map(species.map(s => [s.name, s])), extra = new Map();
+  let n = 0;
+  for (const o of recs) {
+    if (o.datasetKey === INAT_DATASET || !o.species || o.decimalLatitude == null) continue;
+    if (o.coordinateUncertaintyInMeters > 2000) continue;
+    const [x, y] = toNztm(o.decimalLongitude, o.decimalLatitude);
+    if (!near(x, y)) continue;
+    let s = byName.get(o.species);
+    if (!s) { s = { id: 'g' + o.speciesKey, name: o.species, common: '', rank: 'species', ic: GBIF_IC(o), obs: [], photo: null, inReserve: 0, gbifOnly: true }; byName.set(o.species, s); extra.set(s.id, s); }
+    s.obs.push({ id: o.key, gbif: true, ll: [o.decimalLatitude, o.decimalLongitude], when: (o.eventDate || '').slice(0, 10) || (o.year ? String(o.year) : ''), who: o.datasetName || '', basis: o.basisOfRecord || '' });
+    if (insideReserve(x, y)) s.inReserve++;
+    n++;
+  }
+  const merged = [...species, ...extra.values()];
+  species = merged.sort((a, b) => b.obs.length - a.obs.length || (a.common || a.name).localeCompare(b.common || b.name));
+  const nObs = species.reduce((a, q) => a + q.obs.length, 0);
+  $('spN').textContent = '· ' + species.length + ' kinds, ' + nObs + ' records';
+  $('spNote').textContent = 'From iNaturalist, and from GBIF (' + n + ' more: eBird, museums, herbaria and surveys), in the reserve or within about 300 m of it. Click one for where it was seen. Hollow dots on the map are GBIF records.';
+  showChips(); showGallery(); showMarks();
+  // Names and a photo for the GBIF-only kinds, from iNaturalist's page for the species (a reference photo, not taken here)
+  const todo = [...extra.values()];
+  let shown = Date.now();
+  const one = async () => {
+    for (let s; (s = todo.shift());) {
+      try {
+        const j = await fetch('https://api.inaturalist.org/v1/taxa?q=' + encodeURIComponent(s.name) + '&per_page=5', { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : { results: [] });
+        const t = (j.results || []).find(r => r.name === s.name) || (j.results || []).find(r => r.matched_term === s.name);
+        const same = t && species.find(q => q.id === String(t.id) && q !== s); // GBIF's name is a synonym of one already here
+        if (same) { same.obs.push(...s.obs); same.inReserve += s.inReserve; species = species.filter(q => q !== s); continue; }
+        if (t) {
+          s.common = t.preferred_common_name || ''; if (t.iconic_taxon_name) s.ic = t.iconic_taxon_name; s.inat = t.id;
+          const ph = t.default_photo; if (ph && ph.license_code && ph.square_url) s.photo = { url: ph.square_url, by: ph.attribution, ref: true };
+        }
+      } catch (e) { /* the name stays as GBIF gives it */ }
+      if (Date.now() - shown > 1500) { shown = Date.now(); showChips(); showGallery(); }
+    }
+  };
+  await Promise.all([one(), one(), one()]);
+  showChips(); showGallery();
 }
 function showChips() {
   const count = (g) => species.filter(s => groupOf(s.ic) === g).length;
@@ -343,11 +396,18 @@ const photoUrl = (u, size) => u.replace('/square.', '/' + size + '.');
 function showGallery() {
   const list = species.filter(s => !group || groupOf(s.ic)[0] === group);
   $('gallery').innerHTML = list.map(s => '<button type="button" class="sp' + (chosen === s.id ? ' on' : '') + '" data-id="' + s.id + '" title="' + esc((s.common ? s.common + ' · ' : '') + s.name) + '">' +
-    (s.photo ? '<span class="ph" style="background-image:url(\'' + esc(photoUrl(s.photo.url, 'small')) + '\')"><span>' + s.obs.length + '</span></span>' : '<span class="ph"><span class="noph">no photo we can show</span><span>' + s.obs.length + '</span></span>') +
+    (s.photo ? '<span class="ph" style="background-image:url(\'' + esc(photoUrl(s.photo.url, 'small')) + '\')"' + (s.photo.ref ? ' title="Reference photo from iNaturalist: not taken here"' : '') + '>' + (s.photo.ref ? '<span class="ref">ref</span>' : '') + '<span>' + s.obs.length + '</span></span>' : '<span class="ph"><span class="noph">no photo we can show</span><span>' + s.obs.length + '</span></span>') +
     '<span class="nm"><b>' + esc(s.common || s.name) + '</b>' + (s.common ? '<em>' + esc(s.name) + '</em>' : '') + '</span></button>').join('');
-  $('gallery').onclick = (e) => { const b = e.target.closest('.sp'); if (!b) return; const id = +b.dataset.id; chosen = chosen === id ? null : id; showGallery(); showMarks(true); setHash(); };
+  $('gallery').onclick = (e) => { const b = e.target.closest('.sp'); if (!b) return; const id = b.dataset.id; chosen = chosen === id ? null : id; showGallery(); showMarks(true); setHash(); };
 }
 function popup(s, o) {
+  if (o.gbif) {
+    const ph = s.photo && s.photo.ref ? s.photo : null;
+    return '<div class="obs-pop">' + (ph ? '<img src="' + esc(photoUrl(ph.url, 'small')) + '" alt="' + esc(s.common || s.name) + '" title="Click for a bigger photo" data-big="' + esc(photoUrl(ph.url, 'large')) + '" data-by="' + esc(ph.by) + '" data-href="https://www.inaturalist.org/taxa/' + s.inat + '">' : '') +
+      '<b>' + esc(s.common || s.name) + '</b>' + (s.common ? ' <em>' + esc(s.name) + '</em>' : '') + '<br>' + esc(o.when) + (o.who ? ', ' + esc(o.who) : '') +
+      (ph ? '<br><small>Reference photo from iNaturalist, not of this record: ' + esc(ph.by) + '</small>' : '') +
+      '<br><a href="https://www.gbif.org/occurrence/' + o.id + '" target="_blank" rel="noopener">On GBIF</a></div>';
+  }
   return '<div class="obs-pop">' + (o.ph ? '<img src="' + esc(photoUrl(o.ph.url, 'small')) + '" alt="' + esc(s.common || s.name) + '" title="Click for a bigger photo" data-big="' + esc(photoUrl(o.ph.url, 'large')) + '" data-by="' + esc(o.ph.by) + '" data-obs="' + o.id + '">' : '') + '<b>' + esc(s.common || s.name) + '</b>' + (s.common ? ' <em>' + esc(s.name) + '</em>' : '') +
     '<br>' + esc(o.when) + (o.who ? ', ' + esc(o.who) : '') + (o.ph ? '<br><small>' + esc(o.ph.by) + '</small>' : '<br><small>Photo not licensed for reuse: see it on iNaturalist.</small>') +
     '<br><a href="https://www.inaturalist.org/observations/' + o.id + '" target="_blank" rel="noopener">On iNaturalist</a></div>';
@@ -358,7 +418,7 @@ function showMarks(zoom) {
   const list = species.filter(s => (!group || groupOf(s.ic)[0] === group) && (!chosen || s.id === chosen)), pts = [];
   for (const s of list) {
     const col = groupOf(s.ic)[2];
-    for (const o of s.obs) { pts.push(o.ll); L.circleMarker(o.ll, { radius: chosen ? 7 : 5, color: '#fff', weight: 1.5, fillColor: col, fillOpacity: .95 }).bindPopup(() => popup(s, o)).addTo(obsLayer); }
+    for (const o of s.obs) { pts.push(o.ll); L.circleMarker(o.ll, o.gbif ? { radius: chosen ? 6 : 4, color: col, weight: 2, fillColor: '#fff', fillOpacity: .9 } : { radius: chosen ? 7 : 5, color: '#fff', weight: 1.5, fillColor: col, fillOpacity: .95 }).bindPopup(() => popup(s, o)).addTo(obsLayer); }
   }
   if (zoom && chosen && pts.length) map.fitBounds(L.latLngBounds(pts).pad(.3), { paddingTopLeft: [panelW() + 30, 30], paddingBottomRight: [270, 30], maxZoom: 16 });
 }
@@ -378,7 +438,7 @@ const q = Object.fromEntries(location.hash.slice(1).split('&').map(s => s.split(
 const [z, a, b] = (q.v || '').split('/').map(Number);
 if (z >= 4 && z <= 20 && a < -24 && b > 150) map.setView([a, b], z, { animate: false }); else fitReserve();
 map.setBearing(+q.b || 0);
-group = q.g ? decodeURIComponent(q.g) : null; chosen = +q.s || null;
+group = q.g ? decodeURIComponent(q.g) : null; chosen = q.s || null;
 ready = true;
 if (q.d) { const [p1, p2] = decodeURIComponent(q.d).split(',').map(Number); if (p1 < -24 && p2 > 150) readSpot(L.latLng(p1, p2)); }
 map.on('moveend', setHash);
@@ -389,7 +449,7 @@ const lb = $('lb');
 map.getContainer().addEventListener('click', (e) => {
   const im = e.target.closest('.obs-pop img[data-big]'); if (!im) return;
   const big = lb.querySelector('img'); big.src = im.src; big.src = im.dataset.big; big.alt = im.alt;
-  lb.querySelector('p').innerHTML = '<b>' + esc(im.alt) + '</b> · ' + esc(im.dataset.by) + ' · <a href="https://www.inaturalist.org/observations/' + im.dataset.obs + '" target="_blank" rel="noopener">On iNaturalist</a>';
+  lb.querySelector('p').innerHTML = '<b>' + esc(im.alt) + '</b> · ' + esc(im.dataset.by) + ' · <a href="' + esc(im.dataset.href || 'https://www.inaturalist.org/observations/' + im.dataset.obs) + '" target="_blank" rel="noopener">On iNaturalist</a>';
   lb.showModal();
 });
 lb.onclick = (e) => { if (e.target.tagName !== 'A') lb.close(); };
@@ -413,7 +473,9 @@ $('aboutClose').onclick = () => $('about').close();
 $('about').onclick = (e) => { if (e.target === $('about')) $('about').close(); };
 
 // First the sightings, then the snorkel area's 3D at 4 m, then the whole reserve at 8 m for the seabed figures
-readSightings().catch(() => {}).then(() => prepSnorkel().catch(() => {})).then(readTerrain);
+const iNatIn = readSightings().catch(() => {});
+iNatIn.then(() => readGbif().catch(e => { $('spNote').textContent += ' (Couldn’t get GBIF’s records: ' + e.message + '.)'; }));
+iNatIn.then(() => prepSnorkel().catch(() => {})).then(readTerrain);
 </script>
 </body>
 </html>
