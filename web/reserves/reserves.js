@@ -1,5 +1,5 @@
 /* HowDeep's marine reserves: DOC's layer of them (DOC Marine Reserves, ArcGIS), for the picker and the pages.
-   mrList() is every reserve, north to south, with a rough outline; mrOne(name) is one reserve's outline in detail.
+   mrList() is every reserve, north to south, with its outline to about 30 m; mrOne(name) is one reserve's outline in detail.
    Outlines are lists of rings of [lon, lat], longitudes as DOC gives them (the Kermadecs are west of 180°). */
 // Things known about some reserves: a fuller introduction, DOC's page, where to start the 3D, and flags in it
 const MR_EXTRAS = {
@@ -31,7 +31,7 @@ function mrEntry(f) {
   return { name, short: mrShort(name), slug: mrSlug(name), rings, lat, lon, group: mrGroup(name, lat) };
 }
 async function mrList() {
-  const fs = await mrQuery('where=1%3D1&outFields=Name&returnGeometry=true&geometryPrecision=4&maxAllowableOffset=0.002');
+  const fs = await mrQuery('where=1%3D1&outFields=Name&returnGeometry=true&geometryPrecision=5&maxAllowableOffset=0.0003'); // about 30 m: close to DOC's line when zoomed in
   return fs.map(mrEntry).sort((a, b) => b.lat - a.lat);
 }
 async function mrOne(name) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.8 (2026-12-13)
+
+- The reserves layer's outlines are to about 30 m (were about 200 m), so they follow DOC's line when zoomed in instead of cutting across the coast.
+
 ## 1.1.7 (2026-12-13)
 
 - A picked marine reserve has just its dashed outline: no tint over it (neither its own nor the reserves layer's).
