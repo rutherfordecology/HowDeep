@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.0.4">
+<link rel="stylesheet" href="../howdeep.css?v=1.0.5">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -117,14 +117,14 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=1.0.4"></script>
-<script src="photos.js?v=1.0.4"></script>
-<script src="reserves/reserves.js?v=1.0.4"></script>
-<script src="place3d.js?v=1.0.4"></script>
-<script src="species.js?v=1.0.4"></script>
-<script src="view3d.js?v=1.0.4"></script>
+<script src="../depth-core.js?v=1.0.5"></script>
+<script src="photos.js?v=1.0.5"></script>
+<script src="reserves/reserves.js?v=1.0.5"></script>
+<script src="place3d.js?v=1.0.5"></script>
+<script src="species.js?v=1.0.5"></script>
+<script src="view3d.js?v=1.0.5"></script>
 <script>
-const VERSION = '1.0.4';
+const VERSION = '1.0.5';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -333,14 +333,13 @@ function bandColour([a, b]) { // the map's own colours, at the middle of the ban
   const mid = b === Infinity ? a + 5 : (a + b) / 2, t = Math.min(256, Math.round(Math.min(1, mid / 30) * 256)) * 3;
   return [RAMP[t], RAMP[t + 1], RAMP[t + 2]].map(Math.round).join(',');
 }
-// What's been recorded in it (web/species.js); a reserve's species include 100 m round it, as the shore's birds and plants belong
+// What's been recorded in it (web/species.js): inside the outline only
 function startSpecies(sh, g, R) {
   const el = $('areaSp'); el.hidden = false;
   if (g.m2 > 50 * 1e6 && !R) { el.innerHTML = '<div class="sub">Recorded here</div><p class="note">Species lists go up to 50 km²: draw a smaller area.</p>'; return; }
   const core = (lat, lon) => { const [x, y] = toNztm(lon > 180 ? lon - 360 : lon, lat); return insideG(g, x, y); };
-  const inside = R ? (lat, lon) => { const [x, y] = toNztm(lon > 180 ? lon - 360 : lon, lat); return insideG(g, x, y) || area3d.fromEdge(x, y) <= 100; } : core;
-  areaSp = speciesIn({ el, map, layer: spLayer, rings: ringsLL(sh, g), inside, core: R ? core : null, pad: R ? .0015 : 0,
-    where: R ? 'in the reserve or within about 100 m of it' : 'in this area', onSightings: () => { if (R && area3d) area3d.prep().catch(() => {}); } });
+  areaSp = speciesIn({ el, map, layer: spLayer, rings: ringsLL(sh, g), inside: core,
+    where: R ? 'in the reserve' : 'in this area', onSightings: () => { if (R && area3d) area3d.prep().catch(() => {}); } });
 }
 function clearArea() { areaRun++; area = null; area3d = null; areaLayer.clearLayers(); drop3d(); $('areaBox').hidden = true; if (areaSp) { areaSp.stop(); areaSp = null; } $('areaSp').hidden = true; $('areaSp').innerHTML = ''; setHash(); }
 function wireArea() {

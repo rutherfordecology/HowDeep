@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5 (2026-12-13)
+
+- A reserve's species are from inside its boundary only (no 100 m strip).
+
 ## 1.0.4 (2026-12-13)
 
 - Species fill in as they arrive: each page of 200 iNaturalist sightings (newest first) and of 300 GBIF records shows straight away, with "so far" in the count, instead of waiting for them all. An open species card isn't restarted as more come in.
