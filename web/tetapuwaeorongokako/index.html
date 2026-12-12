@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.5.2">
+<link rel="stylesheet" href="../../howdeep.css?v=0.5.3">
 <style>
 .panel { width: 430px; }
 .leaflet-top.leaflet-left { left: 454px; }
@@ -113,10 +113,10 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.5.2"></script>
-<script src="../view3d.js?v=0.5.2"></script>
+<script src="../../depth-core.js?v=0.5.3"></script>
+<script src="../view3d.js?v=0.5.3"></script>
 <script>
-const VERSION = '0.5.2';
+const VERSION = '0.5.3';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -157,7 +157,8 @@ async function readSpot(ll) {
     if (spot !== ll) return;
     const sea = p.src === 'gebco', lon = west(ll.lng);
     $('spot').innerHTML = '<div class="sub">This spot <button type="button" class="bmc" id="spotX" style="float:right;padding:0;font-size:12px">✕</button></div>' + (p.src
-      ? '<div class="big" style="margin-top:2px"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? 'deep, from roughly<br>mean sea level' : 'above roughly mean sea level') + '</span></div>'
+      ? '<div class="big" style="margin-top:2px"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? 'deep, from roughly<br>mean sea level' : 'above roughly mean sea level') + '</span></div>'
+      + (p.est ? '<p class="note">' + EST_NOTE + '</p>' : '')
       : '<p class="none">No bathymetric data here</p>' + (p.why === 'gap' ? '<p class="note">The LiDAR survey got no reading here. Murky water, kelp or breaking waves can stop the laser.</p>' : '')) +
       '<p class="note">' + (sea ? 'Offshore grid, a depth every 400 m or so. ' : p.src ? 'LiDAR. ' : '') + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + (insideReserve(p.x, p.y) ? ' · in the reserve' : '') + '</p>';
     $('spotX').onclick = () => { spot = null; spotMark.remove(); $('spot').innerHTML = ''; setHash(); };

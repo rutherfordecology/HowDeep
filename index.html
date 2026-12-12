@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=0.5.2">
+<link rel="stylesheet" href="howdeep.css?v=0.5.3">
 </head>
 <body>
 <div id="map"></div>
@@ -130,9 +130,9 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-core.js?v=0.5.2"></script>
+<script src="depth-core.js?v=0.5.3"></script>
 <script>
-const VERSION = '0.5.2';
+const VERSION = '0.5.3';
 $('ver').textContent = 'v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 /* ---------- the map ---------- */
 // Two fingers twist the map on a phone; right-drag (or Ctrl-drag, or Shift-wheel) turns it on a computer. The compass puts north back up.
@@ -200,7 +200,8 @@ async function readSpot(ll, name) {
     if (spot !== ll) return;
     const lon = west(ll.lng), sea = p.src === 'gebco';
     $('spot').innerHTML = (name ? '<p class="spot-name">' + esc(name) + '</p>' : '') + (p.src
-      ? '<div class="big"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? 'deep, from roughly<br>mean sea level' : 'above roughly mean sea level:<br>land, or shore that dries') + '</span></div>'
+      ? '<div class="big"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? 'deep, from roughly<br>mean sea level' : 'above roughly mean sea level:<br>land, or shore that dries') + '</span></div>'
+      + (p.est ? '<p class="hint">' + EST_NOTE + '</p>' : '')
       : '<p class="none">No bathymetric data here</p>' + (p.why === 'gap' ? '<p class="hint">The LiDAR survey got no reading here. Murky water, kelp or breaking waves can stop the laser.</p>' : p.why === 'outside' ? '<p class="hint">This is outside the area HowDeep covers.</p>' : '')) +
       '<details class="pos"' + (wide() ? ' open' : '') + '><summary>Details</summary>' +
       (sea ? '<p class="hint">Offshore grid, one depth every 400 m or so. ' + (p.h < 0 ? 'Here: ' + seaHow(p.type) + '. ' : '') + 'A reef or pin smaller than that won’t show.</p>' : '') +
@@ -328,7 +329,7 @@ const pointsWithDepth = () => Promise.all(points.map(async p => ({ ...p, d: awai
 async function pointsCsv() {
   return '\uFEFFname,latitude,longitude,latitude_ddm,longitude_ddm,easting_nztm,northing_nztm,depth_m,depth_source\r\n' + (await pointsWithDepth()).map(({ n, lat, lon, d }) => {
     const [x, y] = toNztm(lon, lat);
-    return [cell(n), lat.toFixed(6), lon.toFixed(6), ddm(lat, 'N', 'S'), ddm(lon, 'E', 'W'), x.toFixed(1), y.toFixed(1), d.h === d.h ? (-d.h).toFixed(d.src === 'linz' ? 1 : 0) : '', d.src === 'linz' ? 'LINZ coastal LiDAR 1 m' : d.src ? 'GEBCO 2026 about 400 m: ' + seaHow(d.type) : 'no bathymetric data'].map((v, i) => i ? (/,/.test(v) ? '"' + v + '"' : v) : v).join();
+    return [cell(n), lat.toFixed(6), lon.toFixed(6), ddm(lat, 'N', 'S'), ddm(lon, 'E', 'W'), x.toFixed(1), y.toFixed(1), d.h === d.h ? (-d.h).toFixed(d.src === 'linz' ? 1 : 0) : '', d.src === 'linz' ? (d.est ? 'LINZ coastal LiDAR 1 m, filled in' : 'LINZ coastal LiDAR 1 m') : d.src ? 'GEBCO 2026 about 400 m: ' + seaHow(d.type) : 'no bathymetric data'].map((v, i) => i ? (/,/.test(v) ? '"' + v + '"' : v) : v).join();
   }).join('\r\n') + '\r\n';
 }
 async function pointsGpx() {

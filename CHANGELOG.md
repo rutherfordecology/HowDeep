@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3 (2026-12-12)
+
+- Holes in the LiDAR are filled in everywhere (map colours, tapped depths, profiles, 3D): a gap with readings within 50 m in at least 6 of 8 directions gets their inverse-distance average, as GDAL fillnodata does. Bigger holes, and water past the survey's edge, stay empty. Filled depths show as ≈ with a note, and are marked "filled in" in CSVs.
+
 ## 0.5.2 (2026-12-12)
 
 - Pages ask for the shared style and scripts by version (?v=), so a release is never mixed with cached old files. Bump the ?v= with VERSION.

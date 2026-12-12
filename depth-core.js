@@ -67,8 +67,42 @@ function block(sheet, k, bx, by, grid = GRID) {
 }
 /* Loads the blocks under an NZTM box at one level, and gives back functions that look heights up in them.
    grid: the coastal LiDAR (GRID) unless another LINZ grid laid out the same way is given, such as LAND_GRID. */
+/* Holes in the LiDAR (no laser return: kelp, murk, surf) are filled in between the readings round them, as GDAL's fillnodata does:
+   a gap cell looks out along 8 directions for the nearest reading within FILL_M metres; with readings in at least FILL_DIRS of them
+   it's enclosed, and gets their inverse-distance average. Past the survey's edge fewer directions find one, so it isn't extended. */
+const FILL_M = 50, FILL_DIRS = 6, FT = 256;
+const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
+function fillTile(raw, ox, oy, R) { // raw(ix, iy): the reading in cell ix, iy (NaN if none); fills the FT x FT tile from ox, oy
+  const W = FT + 2 * R, A = new Float32Array(W * W);
+  let gaps = 0, have = 0;
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+    const v = raw(ox - R + x, oy - R + y); A[y * W + x] = v;
+    if (v === v) have++; else if (x >= R && x < R + FT && y >= R && y < R + FT) gaps++;
+  }
+  const out = new Float32Array(FT * FT), est = new Uint8Array(FT * FT);
+  for (let y = 0; y < FT; y++) for (let x = 0; x < FT; x++) out[y * FT + x] = A[(y + R) * W + x + R];
+  if (!gaps || !have) return { out, est };
+  const dist = new Float32Array(W * W), val = new Float32Array(W * W), cnt = new Uint8Array(W * W), sw = new Float32Array(W * W), swv = new Float32Array(W * W);
+  for (const [dx, dy] of DIRS8) {
+    const len = Math.hypot(dx, dy), max = R / len, ys = dy > 0 ? W - 1 : 0, ye = dy > 0 ? -1 : W, yi = dy > 0 ? -1 : 1, xs = dx > 0 ? W - 1 : 0, xe = dx > 0 ? -1 : W, xi = dx > 0 ? -1 : 1;
+    for (let y = ys; y !== ye; y += yi) for (let x = xs; x !== xe; x += xi) { // the cell a step along has been done already
+      const i = y * W + x, X = x + dx, Y = y + dy;
+      if (X < 0 || Y < 0 || X >= W || Y >= W) { dist[i] = 0; continue; }
+      const j = Y * W + X, v = A[j];
+      if (v === v) { dist[i] = 1; val[i] = v; } else if (dist[j] && dist[j] < max) { dist[i] = dist[j] + 1; val[i] = val[j]; } else dist[i] = 0;
+      if (dist[i] && !(A[i] === A[i])) { const d = dist[i] * len, w = 1 / (d * d); cnt[i]++; sw[i] += w; swv[i] += w * val[i]; }
+    }
+  }
+  for (let y = 0; y < FT; y++) for (let x = 0; x < FT; x++) {
+    const o = y * FT + x, i = (y + R) * W + x + R;
+    if (!(out[o] === out[o]) && cnt[i] >= FILL_DIRS) { out[o] = swv[i] / sw[i]; est[o] = 1; }
+  }
+  return { out, est };
+}
 async function reader(k, xMin, yMin, xMax, yMax, grid = GRID) {
-  const have = await sheets(grid), res = 2 ** k, got = new Map(), jobs = [];
+  const res = 2 ** k, R = Math.floor(FILL_M / res);
+  if (R) { xMin -= R * res; yMin -= R * res; xMax += R * res; yMax += R * res; } // the readings round any hole in the box
+  const have = await sheets(grid), got = new Map(), jobs = [];
   const id = (row, col, bx, by) => row * 1e7 + col * 1e4 + by * 100 + bx;
   const clampBlock = (v, size) => Math.max(0, Math.min(Math.floor((size / res - 1e-6) / BLOCK), Math.floor(v / res / BLOCK)));
   for (let row = rowAt(yMax); row <= rowAt(yMin); row++) for (let col = colAt(xMin); col <= colAt(xMax); col++) {
@@ -92,13 +126,22 @@ async function reader(k, xMin, yMin, xMax, yMax, grid = GRID) {
     const v = lb.d[iy * lb.w + ix];
     return v > -500 ? v : NaN; // no data is -9999
   };
+  // Cells by index (ix = floor(x / res)), with the holes filled, a tile at a time as they're asked for
+  const tiles = new Map(), raw = (ix, iy) => cell((ix + .5) * res, (iy + .5) * res);
+  let tk = null, tt = null;
+  const tileOf = (ix, iy) => {
+    const tx = Math.floor(ix / FT), ty = Math.floor(iy / FT), key = tx + ',' + ty;
+    if (key !== tk) { tk = key; tt = tiles.get(key); if (!tt) { tt = R ? fillTile(raw, tx * FT, ty * FT, R) : null; tiles.set(key, tt); } tt && (tt.tx = tx * FT, tt.ty = ty * FT); }
+    return tt;
+  };
+  const filled = (ix, iy) => { if (!R) return raw(ix, iy); const t = tileOf(ix, iy); return t.out[(iy - t.ty) * FT + ix - t.tx]; };
   const at = (x, y) => { // bilinear, or the cell itself beside a gap
     const fx = x / res - .5, fy = y / res - .5, x0 = Math.floor(fx), y0 = Math.floor(fy), u = fx - x0, v = fy - y0;
-    const X0 = (x0 + .5) * res, Y0 = (y0 + .5) * res;
-    const h = (cell(X0, Y0) * (1 - u) + cell(X0 + res, Y0) * u) * (1 - v) + (cell(X0, Y0 + res) * (1 - u) + cell(X0 + res, Y0 + res) * u) * v;
-    return h === h ? h : cell(x, y);
+    const h = (filled(x0, y0) * (1 - u) + filled(x0 + 1, y0) * u) * (1 - v) + (filled(x0, y0 + 1) * (1 - u) + filled(x0 + 1, y0 + 1) * u) * v;
+    return h === h ? h : filled(Math.floor(x / res), Math.floor(y / res));
   };
-  return { any: got.size > 0, at };
+  const est = (x, y) => { if (!R) return false; const ix = Math.floor(x / res), iy = Math.floor(y / res), t = tileOf(ix, iy); return t.est[(iy - t.ty) * FT + ix - t.tx] === 1; };
+  return { any: got.size > 0, at, est };
 }
 
 /* ---------- offshore: GEBCO 2026, 15 arc-second cells, packed into gebco/ by tools/bake-gebco.mjs ---------- */
@@ -149,8 +192,8 @@ async function nearLidar(x, y) {
 }
 // src is 'linz' or 'gebco' when there's a depth; otherwise why says 'gap' (a hole in the LiDAR), 'none' (GEBCO has land here) or 'outside'.
 async function depthOf(ll) {
-  const [x, y] = toNztm(ll.lng, ll.lat), h = (await reader(0, x - 1, y - 1, x + 1, y + 1)).at(x, y);
-  if (h === h) return { h, x, y, src: 'linz' };
+  const [x, y] = toNztm(ll.lng, ll.lat), r = await reader(0, x - 1, y - 1, x + 1, y + 1), h = r.at(x, y);
+  if (h === h) return { h, x, y, src: 'linz', est: r.est(x, y) };
   if (await nearLidar(x, y)) return { h: NaN, x, y, src: '', why: 'gap' };
   const lon = east(ll.lng), sea = await seaReader(lon - SEA_PAD, ll.lat - SEA_PAD, lon + SEA_PAD, ll.lat + SEA_PAD), g = sea.at(lon, ll.lat);
   if (g < 0) return { h: g, x, y, src: 'gebco', type: sea.type(lon, ll.lat) };
@@ -368,7 +411,8 @@ async function surveyAt(x, y) { // the sheet's record lists the survey behind ea
 }
 const ddm = (v, pos, neg) => { const a = Math.abs(v); let d = Math.floor(a), m = ((a - d) * 60).toFixed(3); if (m === '60.000') { d++; m = '0.000'; } return d + '° ' + m + '′ ' + (v < 0 ? neg : pos); };
 const west = (lon) => lon > 180 ? lon - 360 : lon;
-const depthText = (p) => !(p.h === p.h) ? 'no data' : (p.src === 'gebco' ? 'about ' + Math.abs(Math.round(p.h)) : Math.abs(p.h).toFixed(1)) + ' m' + (p.h < 0 ? '' : ' above');
+const depthText = (p) => !(p.h === p.h) ? 'no data' : (p.src === 'gebco' ? 'about ' + Math.abs(Math.round(p.h)) : (p.est ? 'about ' : '') + Math.abs(p.h).toFixed(1)) + ' m' + (p.h < 0 ? '' : ' above');
+const EST_NOTE = 'Filled in: the LiDAR got no reading here (murky water, kelp or breaking waves can stop the laser), so this is worked out from the readings round it, within 50 m.';
 const wide = () => matchMedia('(min-width: 761px)').matches;
 
 /* ---------- sharing the view: the phone's share sheet where there is one, else the link is copied ---------- */
@@ -414,7 +458,7 @@ async function readProfile(lls) {
     for (let i = 0; i < n; i += 20) {
       const run = s.slice(i, i + 20), xs = run.map(p => p.x), ys = run.map(p => p.y);
       jobs.push(reader(k, Math.min(...xs) - cell, Math.min(...ys) - cell, Math.max(...xs) + cell, Math.max(...ys) + cell).then(async r => {
-        for (const p of run) { const q = toLonLat(p.x, p.y); p.lon = east(q[0]); p.lat = q[1]; p.h = r.at(p.x, p.y); }
+        for (const p of run) { const q = toLonLat(p.x, p.y); p.lon = east(q[0]); p.lat = q[1]; p.h = r.at(p.x, p.y); if (p.h === p.h && r.est(p.x, p.y)) p.est = 1; }
         const gaps = run.filter(p => p.h !== p.h);
         if (!gaps.length) return;
         const lo = gaps.map(p => p.lon), la = gaps.map(p => p.lat), sea = await seaReader(Math.min(...lo) - SEA_PAD, Math.min(...la) - SEA_PAD, Math.max(...lo) + SEA_PAD, Math.max(...la) + SEA_PAD);
@@ -479,7 +523,7 @@ function showProfile() {
 }
 const profileCsv = () => 'distance_m,depth_m,height_m,easting_nztm,northing_nztm,latitude,longitude,depth_source\r\n' + profile.s.map(p => {
   const ok = p.h === p.h;
-  return [p.d.toFixed(1), ok ? (-p.h).toFixed(2) : '', ok ? p.h.toFixed(2) : '', p.x.toFixed(1), p.y.toFixed(1), p.lat.toFixed(7), west(p.lon).toFixed(7), !ok ? '' : p.off ? 'GEBCO 2026' : 'LINZ LiDAR'].join();
+  return [p.d.toFixed(1), ok ? (-p.h).toFixed(2) : '', ok ? p.h.toFixed(2) : '', p.x.toFixed(1), p.y.toFixed(1), p.lat.toFixed(7), west(p.lon).toFixed(7), !ok ? '' : p.off ? 'GEBCO 2026' : p.est ? 'LINZ LiDAR, filled in' : 'LINZ LiDAR'].join();
 }).join('\r\n') + '\r\n';
 
 /* ---------- files ---------- */
