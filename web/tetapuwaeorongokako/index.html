@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.6.9">
+<link rel="stylesheet" href="../../howdeep.css?v=0.7.0">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -129,10 +129,10 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.6.9"></script>
-<script src="../view3d.js?v=0.6.9"></script>
+<script src="../../depth-core.js?v=0.7.0"></script>
+<script src="../view3d.js?v=0.7.0"></script>
 <script>
-const VERSION = '0.6.9';
+const VERSION = '0.7.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -423,6 +423,8 @@ function showGallery() {
   showCard();
 }
 /* The chosen kind, large, above the gallery: its photo, names, how often it's been recorded here, and its iNaturalist page */
+// iNaturalist: one sighting opens it; several open as a list of just those (by their ids, so nothing from elsewhere)
+const sightingsUrl = (s) => { const ids = s.obs.filter(o => !o.gbif).map(o => o.id); return ids.length === 1 ? 'https://www.inaturalist.org/observations/' + ids[0] : 'https://www.inaturalist.org/observations?id=' + ids.join(',') + '&view=list&verifiable=any&place_id=any'; };
 function showCard() {
   const s = chosen && species.find(q => q.id === chosen), el = $('spcard');
   if (!s) { el.hidden = true; el.innerHTML = ''; return; }
@@ -435,7 +437,7 @@ function showCard() {
     (s.inReserve ? '; ' + s.inReserve + ' in the reserve' : '; all just outside the reserve') + '. Its dots are on the map.' +
     (s.photo ? '<small>Photo: ' + esc(s.photo.by) + (s.photo.ref ? ' (from its iNaturalist species page, not necessarily taken here)' : '') + '</small>' : '<small>No photo we can show.</small>') +
     '<div class="links">' + (taxon ? '<a class="btn" href="https://www.inaturalist.org/taxa/' + taxon + '" target="_blank" rel="noopener">Species on iNaturalist</a>' : '<a class="btn ghost" href="https://www.inaturalist.org/search?q=' + encodeURIComponent(s.name) + '" target="_blank" rel="noopener">Search iNaturalist</a>') +
-    (nI ? '<a class="btn ghost" href="https://www.inaturalist.org/observations?taxon_id=' + (taxon || '') + '&swlat=' + Math.min(...RESERVE.map(p => p[1])).toFixed(4) + '&swlng=' + Math.min(...RESERVE.map(p => p[0])).toFixed(4) + '&nelat=' + Math.max(...RESERVE.map(p => p[1])).toFixed(4) + '&nelng=' + Math.max(...RESERVE.map(p => p[0])).toFixed(4) + '" target="_blank" rel="noopener">Sightings here</a>' : '') + '</div></div>';
+    (nI ? '<a class="btn ghost" href="' + sightingsUrl(s) + '" target="_blank" rel="noopener">' + (nI > 1 ? 'The ' + nI + ' sightings here' : 'The sighting here') + '</a>' : '') + '</div></div>';
   el.hidden = false;
   el.querySelector('.x').onclick = () => { chosen = null; showGallery(); showMarks(); setHash(); };
   const im = el.querySelector('img');

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0 (2026-12-12)
+
+- Te Tapuwae o Rongokako: the species card's sightings link opens exactly those sightings on iNaturalist (one opens it; several open as a list of them by id), instead of a map search that could land on the species.
+
 ## 0.6.9 (2026-12-12)
 
 - Te Tapuwae o Rongokako: clicking a kind in the gallery opens it large above the gallery, with its names, how often it's been recorded here, the photo credit, and links to its iNaturalist species page and its sightings here. Click the photo for it full size.
