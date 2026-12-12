@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.0.1">
+<link rel="stylesheet" href="../howdeep.css?v=1.0.2">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -42,6 +42,7 @@
 .mrkey { background: rgba(255,255,255,.93); padding: 8px 10px; font: 12.5px/1.6 var(--font); color: #222; box-shadow: 0 1px 6px rgba(0,0,0,.3); margin-left: 410px !important; }
 .mrkey i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #111; margin-right: 7px; vertical-align: -1px; }
 .mrkey i.sq { border-radius: 2px; border-width: 2px; }
+@media (max-width: 1100px) { .mrkey { margin-bottom: 62px !important; } }
 #areaBox .btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 </style>
 </head>
@@ -58,7 +59,7 @@
     <button class="btn" type="button" id="areaBtn" title="Draw a shape on the map: corners with clicks, double-click to finish. The square and circle buttons on the map draw those.">Draw an area</button>
     <button class="btn" type="button" id="profBtn">Draw a profile</button>
     <button class="btn ghost" type="button" id="shareBtn" title="Copy a link to this view: the map, which way it's turned, and the spot, area and profile on it">Share</button>
-    <a class="btn ghost" href="reserves/" title="New Zealand's marine reserves: each one's seabed in 3D and what's been recorded there" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Marine reserves</a>
+    <button class="btn ghost" type="button" id="mrBtn" title="All of New Zealand's marine reserves: click one for its seabed, species and 3D">Marine reserves</button>
   </div>
   <div class="scroll">
     <div id="areaBox" hidden></div>
@@ -116,14 +117,14 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=1.0.1"></script>
-<script src="photos.js?v=1.0.1"></script>
-<script src="reserves/reserves.js?v=1.0.1"></script>
-<script src="place3d.js?v=1.0.1"></script>
-<script src="species.js?v=1.0.1"></script>
-<script src="view3d.js?v=1.0.1"></script>
+<script src="../depth-core.js?v=1.0.2"></script>
+<script src="photos.js?v=1.0.2"></script>
+<script src="reserves/reserves.js?v=1.0.2"></script>
+<script src="place3d.js?v=1.0.2"></script>
+<script src="species.js?v=1.0.2"></script>
+<script src="view3d.js?v=1.0.2"></script>
 <script>
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -375,6 +376,7 @@ function showAllReserves() {
   map.flyToBounds(L.latLngBounds(MR_NZ), { paddingTopLeft: [wide() ? $('panel').offsetWidth + 20 : 10, 60], paddingBottomRight: [10, 10], duration: 1.2 });
 }
 $('mrBar').onclick = (e) => { e.preventDefault(); showAllReserves(); };
+$('mrBtn').onclick = showAllReserves;
 const mrReady = mrList().then(l => { MR = l; drawReserves(); }).catch(e => console.warn('reserves', e));
 
 /* ---------- links: #v=zoom/lat/lon&b=bearing&d=spot&p=profile&a=area (lat,lon;…) or c=circle (lat,lon,radius) ---------- */

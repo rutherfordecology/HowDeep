@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 (2026-12-13)
+
+- HowDeep web: the Marine reserves button zooms out to them on the same map; the key sits above the bottom bar on narrower screens.
+
 ## 1.0.1 (2026-12-13)
 
 - HowDeep web reads ?r= before tidying the address, so a shared reserve link opens that reserve.
