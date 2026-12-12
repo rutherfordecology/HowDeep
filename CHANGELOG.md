@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.7 (2026-12-13)
+
+- A picked marine reserve has just its dashed outline: no tint over it (neither its own nor the reserves layer's).
+
 ## 1.1.6 (2026-12-13)
 
 - HowDeep web: clicking "HowDeep web" at the top left goes back to the start (no reserve or area picked).

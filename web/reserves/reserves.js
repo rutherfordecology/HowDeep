@@ -62,7 +62,7 @@ async function mrDrawAll(map, list, opts = {}) {
     if (r.slug === opts.except) continue;
     const tip = r.name + (lid ? ' · coastal LiDAR' : ' · no coastal LiDAR yet'), go = (e) => { if (e) L.DomEvent.stop(e); opts.onPick ? opts.onPick(r) : (location.href = '?r=' + r.slug); };
     r.lidar = lid;
-    L.polygon(r.rings.map(g => g.map(([x, y]) => [y, mrEast(x)])), { pane: opts.pane, color: lid ? '#ffd23f' : '#fff', weight: 2, fillOpacity: .12, dashArray: '6 4' }).bindTooltip(tip, { sticky: true })
+    r.poly = L.polygon(r.rings.map(g => g.map(([x, y]) => [y, mrEast(x)])), { pane: opts.pane, color: lid ? '#ffd23f' : '#fff', weight: 2, fillOpacity: .12, dashArray: '6 4' }).bindTooltip(tip, { sticky: true })
       .on('click', (e) => { if (map.getZoom() < 12) go(e); }).addTo(layer);
     L.circleMarker([r.lat, r.lon], { pane: opts.pane, radius: lid ? 6 : 5, color: '#111', weight: 1.5, fillColor: lid ? '#ffd23f' : '#fff', fillOpacity: 1 }).bindTooltip(tip).on('click', go).addTo(layer);
   }

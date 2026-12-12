@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.1.6">
+<link rel="stylesheet" href="../howdeep.css?v=1.1.7">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -117,14 +117,14 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=1.1.6"></script>
-<script src="photos.js?v=1.1.6"></script>
-<script src="reserves/reserves.js?v=1.1.6"></script>
-<script src="place3d.js?v=1.1.6"></script>
-<script src="species.js?v=1.1.6"></script>
-<script src="view3d.js?v=1.1.6"></script>
+<script src="../depth-core.js?v=1.1.7"></script>
+<script src="photos.js?v=1.1.7"></script>
+<script src="reserves/reserves.js?v=1.1.7"></script>
+<script src="place3d.js?v=1.1.7"></script>
+<script src="species.js?v=1.1.7"></script>
+<script src="view3d.js?v=1.1.7"></script>
 <script>
-const VERSION = '1.1.6';
+const VERSION = '1.1.7';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -259,13 +259,14 @@ function spans(g, y) { // where the row through y crosses the shape: [[xa, xb], 
   return out;
 }
 const insideG = (g, x, y) => g.circle ? Math.hypot(x - g.cx, y - g.cy) <= g.r : spans(g, y).some(([a, b]) => x >= a && x <= b);
-const AREA_RES = { color: '#ffd23f', weight: 3, opacity: 1, fill: true, fillOpacity: .06, interactive: false, dashArray: '8 5' };
+const AREA_RES = { color: '#ffd23f', weight: 3, opacity: 1, fill: false, interactive: false, dashArray: '8 5' };
 
 async function readArea(sh) {
   const run = ++areaRun, g = shapeNztm(sh), R = sh.kind === 'reserve' ? sh.r : null, X = R ? (MR_EXTRAS[R.slug] || {}) : {};
   area = { sh, g };
   setHash();
   setClip(R ? g : null); // a reserve: depths only inside it
+  shade(R && R.slug);
   areaLayer.clearLayers(); drop3d(); if (areaSp) { areaSp.stop(); areaSp = null; }
   (g.circle ? L.circle(sh.c, { ...AREA, radius: sh.r }) : L.polygon(ringsLL(sh, g).map(r => r.map(([x, y]) => [y, east(x)])), R ? AREA_RES : AREA)).addTo(areaLayer);
   const rings = ringsLL(sh, g);
@@ -297,7 +298,9 @@ function setClip(g) {
   depths.clip = g ? { box: [g.x0, g.y0, g.x1, g.y1], inside: (x, y) => insideG(g, x, y) } : null;
   if (was || g) depths.redraw();
 }
-function clearArea() { setClip(null); areaRun++; area = null; area3d = null; areaLayer.clearLayers(); drop3d(); $('areaBox').hidden = true; if (areaSp) { areaSp.stop(); areaSp = null; } $('areaSp').hidden = true; $('areaSp').innerHTML = ''; setHash(); }
+// The picked reserve isn't shaded on the reserves layer (just its outline), the others are
+function shade(slug) { for (const r of MR) if (r.poly) r.poly.setStyle({ fillOpacity: r.slug === slug ? 0 : .12, opacity: r.slug === slug ? 0 : 1 }); }
+function clearArea() { setClip(null); shade(null); areaRun++; area = null; area3d = null; areaLayer.clearLayers(); drop3d(); $('areaBox').hidden = true; if (areaSp) { areaSp.stop(); areaSp = null; } $('areaSp').hidden = true; $('areaSp').innerHTML = ''; setHash(); }
 function wireArea() {
   $('aClear').onclick = clearArea;
   $('a3d').onclick = () => area3d && area3d.open($('a3d')).catch(e => { $('areaBox').insertAdjacentHTML('beforeend', '<p class="note err">3D: ' + esc(e.message) + '</p>'); });
@@ -322,6 +325,7 @@ async function drawReserves() {
   for (const b of $('mrSeg').children) b.classList.toggle('on', (b.dataset.v === '1') === mrShown);
   if (!mrShown || !MR.length) return;
   mrDrawn = await mrDrawAll(map, MR, { pane: 'mr', lidarLayer: false, onPick: selectReserve });
+  shade(area && area.sh.kind === 'reserve' && area.sh.r.slug);
   const k = mrDrawn.key.getContainer(), keyShow = () => { k.style.display = map.getZoom() < 9 ? '' : 'none'; };
   map.on('zoomend', keyShow); keyShow();
 }
