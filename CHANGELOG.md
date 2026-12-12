@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 (2026-12-13)
+
+- The "Reading depths…" badge is white with a blue edge (the kina shows up on it), and sits above the marine reserves bar on narrower screens.
+
 ## 1.2.0 (2026-12-13)
 
 - Depths come up coarse first, then sharpen: each map tile draws at once from the LiDAR at 4 times the cell size (a sixteenth of the download), then redraws at full detail.
