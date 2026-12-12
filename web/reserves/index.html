@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="../../howdeep.css?v=0.9.2">
+<link rel="stylesheet" href="../../howdeep.css?v=0.9.3">
 <style>
 @media (min-width: 761px) {
   .panel { width: var(--pw, 430px); }
@@ -120,7 +120,7 @@
     <p>Every marine reserve in DOC’s layer, from the Kermadecs to Campbell Island; pick one above. Its boundary is DOC’s. The map and the 3D view put together three sources. Near shore, where LINZ has flown it, coastal LiDAR: a laser that reaches the seabed through clear water, a depth every metre. Not every reserve has it yet; where there’s none, the seabed is only the coarse offshore grid. On land, LINZ’s national LiDAR. Further out, past where the laser reached, the GEBCO 2026 world grid: a depth every 400 m or so, shown paler in 3D. Where the laser got no reading close in (murky water, kelp or surf) there’s a hole rather than a guess.</p>
     <p><strong>3D View</strong> shows the seabed and shore round where most of the reserve’s sea life has been recorded on iNaturalist (often where people snorkel and dive). Zoomed in close on the map, it starts from what’s on the map instead. Either way the rest of the reserve loads as you move about, and the ground gets sharper the nearer you are to it, down to a point every metre. Left-click and drag to rotate, right-click and drag to move, scroll to zoom, and click for a depth. <strong>Height ×</strong> stretches it upright.</p>
     <h3>Species</h3>
-    <p>Sightings with photos on <a href="https://www.inaturalist.org/" target="_blank" rel="noopener">iNaturalist</a>, and other records from <a href="https://www.gbif.org/" target="_blank" rel="noopener">GBIF</a>, inside the reserve or within about 300 m of it, so the shore’s birds and plants are in too. Read live, so new sightings appear. Photos are shown where the photographer has given them a Creative Commons licence, with their name; click a sighting on the map for the original. Where a sighting is in the wrong place or misnamed, fix it on iNaturalist.</p>
+    <p>Sightings with photos on <a href="https://www.inaturalist.org/" target="_blank" rel="noopener">iNaturalist</a>, and other records from <a href="https://www.gbif.org/" target="_blank" rel="noopener">GBIF</a>, inside the reserve or within about 100 m of it, so the shore’s birds and plants are in too. Read live, so new sightings appear. Photos are shown where the photographer has given them a Creative Commons licence, with their name; click a sighting on the map for the original. Where a sighting is in the wrong place or misnamed, fix it on iNaturalist.</p>
     <h3>How far to trust it</h3>
     <p><strong>Not for navigation.</strong> Depths are from roughly mean sea level (New Zealand Vertical Datum 2016); charts measure from about the lowest tide. The marine reserve’s rules and boundary are DOC’s: check them with DOC before you go.</p>
     <h3>Sources</h3>
@@ -135,12 +135,12 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../../icons.js"></script>
-<script src="../../depth-core.js?v=0.9.2"></script>
-<script src="../view3d.js?v=0.9.2"></script>
-<script src="../photos.js?v=0.9.2"></script>
-<script src="reserves.js?v=0.9.2"></script>
+<script src="../../depth-core.js?v=0.9.3"></script>
+<script src="../view3d.js?v=0.9.3"></script>
+<script src="../photos.js?v=0.9.3"></script>
+<script src="reserves.js?v=0.9.3"></script>
 <script type="module">
-const VERSION = '0.9.2';
+const VERSION = '0.9.3';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -172,7 +172,7 @@ const EXTRAS = {
 };
 const X = EXTRAS[R.slug] || {};
 const RINGS = R.rings, RESERVE = RINGS.flat(); // [lon, lat], as DOC gives them
-const STRIP = 300, LAND_STRIP = 500; // metres of shore beyond the boundary: for the sightings, and for the land in 3D
+const STRIP = 100, LAND_STRIP = 500; // metres of shore beyond the boundary: for the sightings, and for the land in 3D
 // In NZTM, each ring with its box, so a point far from a ring skips it
 const RINGN = RINGS.map(r => { const p = r.map(([x, y]) => toNztm(x, y)), xs = p.map(q => q[0]), ys = p.map(q => q[1]); return { p, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
 const RING = RINGN.flatMap(r => r.p);
@@ -346,12 +346,20 @@ const groupOf = (ic) => GROUPS.find(g => g[1].includes(ic)) || GROUPS[GROUPS.len
 const obsLayer = L.layerGroup().addTo(map);
 let species = [], group = null, chosen = null, obsShown = true;
 async function readSightings() {
-  const lo = RESERVE.map(p => p[0]), la = RESERVE.map(p => p[1]), pad = .005;
+  const lo = RESERVE.map(p => p[0]), la = RESERVE.map(p => p[1]), pad = .002;
   const q = 'swlat=' + (Math.min(...la) - pad) + '&swlng=' + (Math.min(...lo) - pad) + '&nelat=' + (Math.max(...la) + pad) + '&nelng=' + (Math.max(...lo) + pad);
   const all = [];
+  // A page at a time, each tried up to four times (iNaturalist is sometimes slow or busy), saying how it's going
+  const getPage = async (u) => {
+    for (let t = 0; ; t++) {
+      try { const r = await fetch(u, { headers: { Accept: 'application/json' } }); if (!r.ok) throw new Error('iNaturalist returned ' + r.status); return await r.json(); }
+      catch (e) { if (t === 3) throw e; $('spNote').textContent = 'iNaturalist is slow to answer; still trying… (' + all.length + ' sightings so far)'; await new Promise(ok => setTimeout(ok, 1500 * (t + 1))); }
+    }
+  };
   try {
     for (let page = 1, idAbove = 0; page <= 15; page++) {
-      const j = await fetch('https://api.inaturalist.org/v1/observations?' + q + '&photos=true&verifiable=true&per_page=200&order_by=id&order=asc' + (idAbove ? '&id_above=' + idAbove : ''), { headers: { Accept: 'application/json' } }).then(r => { if (!r.ok) throw new Error('iNaturalist returned ' + r.status); return r.json(); });
+      $('spNote').textContent = 'Getting iNaturalist’s sightings… ' + (all.length ? all.length + ' so far' : '');
+      const j = await getPage('https://api.inaturalist.org/v1/observations?' + q + '&photos=true&verifiable=true&per_page=200&order_by=id&order=asc' + (idAbove ? '&id_above=' + idAbove : ''));
       all.push(...j.results);
       if (j.results.length < 200) break;
       idAbove = j.results[j.results.length - 1].id;
@@ -373,7 +381,7 @@ async function readSightings() {
   species = [...by.values()].sort((a, b) => b.obs.length - a.obs.length || (a.common || a.name).localeCompare(b.common || b.name));
   const nObs = species.reduce((a, s) => a + s.obs.length, 0);
   $('spN').textContent = '· ' + species.length + ' kinds, ' + nObs + ' sightings';
-  $('spNote').textContent = 'From iNaturalist, in the reserve or within about 300 m of it. Click one for where it was seen. Getting other records from GBIF…';
+  $('spNote').textContent = 'From iNaturalist, in the reserve or within about 100 m of it. Click one for where it was seen. Getting other records from GBIF…';
   showChips(); showGallery(); showMarks();
 }
 /* ---------- other records: GBIF (eBird, museums, herbaria, surveys), less iNaturalist's own, which are above ---------- */
@@ -382,11 +390,17 @@ const GBIF_IC = (o) => o.class === 'Aves' ? 'Aves' : o.class === 'Mammalia' ? 'M
   ['Actinopterygii', 'Actinopteri', 'Teleostei'].includes(o.class) ? 'Actinopterygii' : o.phylum === 'Mollusca' ? 'Mollusca' :
   o.kingdom === 'Plantae' ? 'Plantae' : o.kingdom === 'Chromista' ? 'Chromista' : o.kingdom === 'Animalia' ? 'Animalia' : '';
 async function readGbif() {
-  const lo = RESERVE.map(p => p[0]), la = RESERVE.map(p => p[1]), pad = .005, recs = [];
+  const lo = RESERVE.map(p => p[0]), la = RESERVE.map(p => p[1]), pad = .002, recs = [];
   const q = 'decimalLatitude=' + (Math.min(...la) - pad) + ',' + (Math.max(...la) + pad) + '&decimalLongitude=' + (Math.min(...lo) - pad) + ',' + (Math.max(...lo) + pad) + '&hasCoordinate=true&hasGeospatialIssue=false';
   for (let off = 0; off < 9000; off += 300) {
-    const j = await fetch('https://api.gbif.org/v1/occurrence/search?' + q + '&limit=300&offset=' + off).then(r => { if (!r.ok) throw new Error('GBIF returned ' + r.status); return r.json(); });
-    recs.push(...j.results); if (j.endOfRecords) break;
+    let j;
+    for (let t = 0; ; t++) {
+      try { j = await fetch('https://api.gbif.org/v1/occurrence/search?' + q + '&limit=300&offset=' + off).then(r => { if (!r.ok) throw new Error('GBIF returned ' + r.status); return r.json(); }); break; }
+      catch (e) { if (t === 3) throw e; await new Promise(ok => setTimeout(ok, 1500 * (t + 1))); }
+    }
+    recs.push(...j.results);
+    $('spNote').textContent = 'From iNaturalist, in the reserve or within about 100 m of it. Getting other records from GBIF… ' + recs.length + (j.count ? ' of about ' + j.count : '');
+    if (j.endOfRecords) break;
   }
   const byName = new Map(species.map(s => [s.name, s])), extra = new Map();
   let n = 0;
@@ -406,7 +420,7 @@ async function readGbif() {
   species = merged.sort((a, b) => b.obs.length - a.obs.length || (a.common || a.name).localeCompare(b.common || b.name));
   const nObs = species.reduce((a, q) => a + q.obs.length, 0);
   $('spN').textContent = '· ' + species.length + ' kinds, ' + nObs + ' records';
-  $('spNote').textContent = 'From iNaturalist, and from GBIF (' + n + ' more: eBird, museums, herbaria and surveys), in the reserve or within about 300 m of it. Click one for where it was seen. Hollow dots on the map are GBIF records.';
+  $('spNote').textContent = 'From iNaturalist, and from GBIF (' + n + ' more: eBird, museums, herbaria and surveys), in the reserve or within about 100 m of it. Click one for where it was seen. Hollow dots on the map are GBIF records.';
   showChips(); showGallery(); showMarks();
   // Names and a photo for the GBIF-only kinds, from iNaturalist's page for the species (a reference photo, not taken here)
   const todo = [...extra.values()];

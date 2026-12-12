@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3 (2026-12-12)
+
+- Marine reserves: species from the reserve and 100 m round it (was 300 m). iNaturalist and GBIF pages are each tried up to four times, and the note says how it's going (sightings so far; "iNaturalist is slow to answer; still trying…"; GBIF records of about how many).
+
 ## 0.9.2 (2026-12-12)
 
 - The LiDAR-to-grid blend is interpolated between its 16 m cells, so the relief shading doesn't show a checker pattern.
