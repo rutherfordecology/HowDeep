@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.9.2">
+<link rel="stylesheet" href="../howdeep.css?v=1.9.3">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -79,7 +79,7 @@
   /* an area or reserve: its name, 3D, and what's recorded there in one row to swipe along */
   .panel:not(.open)[data-view=area] #areaBox { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; }
   .panel:not(.open) :is(.facts, #aTouch, #aOther) { display: none; }
-  .panel:not(.open) #areaBox :is(.aname, .sub) { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .panel:not(.open) .aname { font-size: 15px; }
+  .panel:not(.open) #areaBox :is(.aname, .sub) { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .panel:not(.open) #areaBox .aname { font-size: 14.5px; line-height: 1.15; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .panel:not(.open) #areaBox .btns { margin: 0; } .panel:not(.open) #areaBox .btn { min-height: 34px; flex: none; }
   .panel:not(.open) #areaBox .note { grid-column: 1 / -1; margin: 4px 0 0; }
   .panel:not(.open):is([data-view=area], [data-view=sp]) #areaSp { display: block; }
@@ -179,15 +179,15 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-data.js?v=1.9.2"></script>
-<script src="../depth-core.js?v=1.9.2"></script>
-<script src="photos.js?v=1.9.2"></script>
-<script src="reserves/reserves.js?v=1.9.2"></script>
-<script src="place3d.js?v=1.9.2"></script>
-<script src="species.js?v=1.9.2"></script>
-<script src="view3d.js?v=1.9.2"></script>
+<script src="../depth-data.js?v=1.9.3"></script>
+<script src="../depth-core.js?v=1.9.3"></script>
+<script src="photos.js?v=1.9.3"></script>
+<script src="reserves/reserves.js?v=1.9.3"></script>
+<script src="place3d.js?v=1.9.3"></script>
+<script src="species.js?v=1.9.3"></script>
+<script src="view3d.js?v=1.9.3"></script>
 <script>
-const VERSION = '1.9.2';
+const VERSION = '1.9.3';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
@@ -392,7 +392,7 @@ async function readArea(sh) {
   const touch = !R && MR.length ? mrTouching(MR, rings) : [];
   const box = $('areaBox'); box.hidden = false;
   box.innerHTML = (R ? '<h2 class="aname">' + esc(R.name) + '</h2><p class="facts">' + esc(X.facts || 'About ' + fmtHa(g.m2) + ', ' + R.group + '.') +
-      ' <a href="' + esc(X.doc || 'https://www.doc.govt.nz/search-results/?q=' + encodeURIComponent(R.short)) + '" target="_blank" rel="noopener">DOC’s page</a></p>'
+      ' <a href="' + esc(mrDoc(R.slug)) + '" target="_blank" rel="noopener">DOC’s page</a></p>'
     : '<div class="sub">This area · ' + fmtHa(g.m2) + '</div><div id="aTouch">' + touchHtml(touch) + '</div>') +
     '<div class="btns"><button class="btn" type="button" id="a3d">View in 3D</button>' + (R ? '<button class="btn ghost" type="button" id="aOther">Choose another reserve</button>' : '') + '<button class="btn ghost" type="button" id="aClear">Clear</button></div>' +
     '';
@@ -433,7 +433,7 @@ map.createPane('mr', map._rotatePane || undefined).style.zIndex = 390;
 async function selectReserve(r, opts = {}) {
   $('areaBox').hidden = false; $('areaBox').innerHTML = '<h2 class="aname">' + esc(r.name) + '</h2><p class="note">Reading DOC’s boundary…</p>'; sheet('area');
   try {
-    const full = mrFull.get(r.slug) || await mrOne(r.name); mrFull.set(r.slug, full); full.group = r.group;
+    const full = mrFull.get(r.slug) || await mrOne(r.docName); mrFull.set(r.slug, full); full.group = r.group;
     await readArea({ kind: 'reserve', r: full });
     if (opts.fit !== false) { const b = L.latLngBounds(full.rings.flat().map(([x, y]) => [y, east(x)])); map.fitBounds(b, mapPad(200)); }
   } catch (e) { $('areaBox').innerHTML = '<p class="note err">Couldn’t get the reserve’s boundary from DOC (' + esc(e.message) + '). Try again.</p>'; }

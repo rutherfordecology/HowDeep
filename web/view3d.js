@@ -12,12 +12,12 @@
      refine (optional): async (x0, y0, x1, y1, cell) => d, the same kind of points for an NZTM box at a finer cell (a power of 2).
             With it (and extent) the view loads tiles round where you look, finer the nearer they are, down to 1 m.
    drop3d() frees the graphics memory when the data changes; close3d() shuts the view.
-   Needs depth-core.js (RAMP, ddm, toLonLat, $) and howdeep.css (.v3d). */
+   Needs depth-core.js (RAMP, SCALES, tidy, ddm, toLonLat, $) and howdeep.css (.v3d). */
 (() => {
   const THREE_JS = 'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js';
   const ORBIT_JS = 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js';
-  const v3 = { exag: 1, size: 2, dark: false, draw: 'sheet' };
-  try { v3.dark = localStorage.getItem('howdeep.web.dark') === '1'; v3.size = Number(localStorage.getItem('howdeep.web.size')) || 2; v3.draw = localStorage.getItem('howdeep.web.draw') === 'points' ? 'points' : 'sheet'; } catch (e) {}
+  const v3 = { exag: 1, size: 2, dark: false, draw: 'sheet', scale: 0, cont: 0 }; // scale: which of SCALES gets the darkest blue, 0 the deepest here; cont: metres between contours, -1 auto
+  try { v3.dark = localStorage.getItem('howdeep.web.dark') === '1'; v3.size = Number(localStorage.getItem('howdeep.web.size')) || 2; v3.draw = localStorage.getItem('howdeep.web.draw') === 'points' ? 'points' : 'sheet'; v3.cont = Number(localStorage.getItem('howdeep.web.cont3d')) || 0; } catch (e) {}
   const script = (u) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error('couldn’t load ' + u.split('/').pop())); document.head.appendChild(s); });
   let threeP = null;
   const threeLibs = () => threeP || (threeP = (window.THREE ? Promise.resolve() : script(THREE_JS)).then(() => THREE.OrbitControls ? null : script(ORBIT_JS)).catch(e => { threeP = null; throw e; }));
@@ -33,6 +33,8 @@
       '<span class="v3d-help" style="font-size:12.5px;opacity:.8">Left-click and drag to rotate. Right-click and drag to move. Scroll to zoom.</span>' +
       '<span class="seg" role="group" aria-label="Draw as"><button type="button" data-draw="sheet" title="A solid surface, shaded as if lit from the north-west">Sheet</button><button type="button" data-draw="points" title="One point for each reading">Points</button></span>' +
       '<label>Height × <input type="range" id="v3dExag" min="1" max="10" step="0.1" value="1"><span id="v3dExagVal">1.0×</span></label>' +
+      '<label>Darkest at <input type="range" id="v3dDeep" min="0" max="23" step="1" value="0" title="Far left: the deepest water here"><span id="v3dDeepVal">Auto</span></label>' +
+      '<label id="v3dContL">Contours <select id="v3dCont">' + [[0, 'Off'], [-1, 'Auto'], [1, '1 m'], [2, '2 m'], [5, '5 m'], [10, '10 m'], [20, '20 m'], [50, '50 m']].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label>' +
       '<label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>' +
       '<label><input type="checkbox" id="v3dDark"> Dark</label><button class="btn" type="button" id="v3dClose">Close</button></div>' +
       '<div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div id="v3dLod" hidden style="position:absolute;left:10px;top:10px;background:rgba(255,255,255,.85);color:#123;font-size:12px;padding:3px 7px;border-radius:3px;pointer-events:none"></div><div class="v3d-info" id="v3dInfo" hidden></div></div>' +
@@ -43,8 +45,39 @@
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('v3d').hidden) close3d(); });
     $('v3dExag').oninput = (e) => { v3.exag = +e.target.value; $('v3dExagVal').textContent = v3.exag.toFixed(1) + '×'; if (view) view.group.scale.y = v3.exag; };
     $('v3dSize').oninput = (e) => { v3.size = +e.target.value; $('v3dSizeVal').textContent = v3.size; try { localStorage.setItem('howdeep.web.size', v3.size); } catch (er) {} if (view && view.pts) view.pts.material.size = v3.size; };
+    $('v3dDeep').oninput = (e) => { v3.scale = +e.target.value; cancelAnimationFrame(deepRaf); deepRaf = requestAnimationFrame(recolour); };
+    $('v3dCont').onchange = (e) => { v3.cont = +e.target.value; try { localStorage.setItem('howdeep.web.cont3d', v3.cont); } catch (er) {} contours(); };
     $('v3dDark').onchange = (e) => { v3.dark = e.target.checked; try { localStorage.setItem('howdeep.web.dark', v3.dark ? '1' : '0'); } catch (er) {} if (view) view.renderer.setClearColor(v3.dark ? 0x000000 : 0xdfe6ea); };
     el.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { v3.draw = b.dataset.draw; try { localStorage.setItem('howdeep.web.draw', v3.draw); } catch (e) {} show(); });
+  }
+  let deepRaf = 0;
+  const deepNow = () => SCALES[v3.scale] || view.base.auto;
+  function recolour() { // Darkest at: everything loaded, in the new colours
+    const v = view; if (!v || !v.base) return;
+    v.base.deep = deepNow();
+    const paint = (o) => { const a = o.sheet.geometry.getAttribute('color'); a.array.set(colours(o.sheet.userData.d, v.base.deep).out); a.needsUpdate = true; };
+    paint(v); for (const t of v.tiles.values()) if (t.sheet) paint(t);
+    contours(); key();
+  }
+  // Contours are drawn by the sheet's own shader, so they stay sharp at any zoom; where they'd crowd together they fade out
+  const CONT = { uStep: { value: 0 }, uMid: { value: 0 } };
+  function contours() { if (view && view.base) CONT.uStep.value = v3.cont < 0 ? tidy(view.base.deep / 10) : v3.cont; $('v3dCont').value = v3.cont; }
+  function sheetMaterial() {
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    m.extensions = { derivatives: true };
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, CONT);
+      s.vertexShader = 'uniform float uMid; varying float vH; varying vec2 vXZ, vTilt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = position.y + uMid; vXZ = position.xz; vTilt = -normal.xz / (abs(normal.y) < .1 ? .1 : normal.y);');
+      s.fragmentShader = 'uniform float uStep; varying float vH; varying vec2 vXZ, vTilt;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        if (uStep > 0.) {
+          // metres of height a pixel covers: this triangle's, or its neighbourhood's if that's more, so a far line doesn't break up
+          float px = max(max(fwidth(vH), abs(dot(vTilt, dFdx(vXZ))) + abs(dot(vTilt, dFdy(vXZ)))), 1e-5), off = abs(vH - floor(vH / uStep + .5) * uStep) / px;
+          float line = (1. - smoothstep(.5, 1.4, off)) * smoothstep(4., 10., uStep / px) * step(vH, -uStep * .5);
+          float lum = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+          diffuseColor.rgb = mix(diffuseColor.rgb, lum < .4 ? vec3(1.) : vec3(.04, .1, .16), line * .6);
+        }`);
+    };
+    return m;
   }
   const msg = (t) => { $('v3dMsg').hidden = !t; $('v3dMsg').textContent = t || ''; };
 
@@ -88,7 +121,7 @@
     sg.setAttribute('position', geo.getAttribute('position')); sg.setAttribute('color', geo.getAttribute('color'));
     sg.setIndex(new THREE.BufferAttribute(sheetIndex(d, cell).idx, 1));
     sg.computeVertexNormals();
-    const sheet = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    const sheet = new THREE.Mesh(sg, sheetMaterial());
     pts.userData = sheet.userData = { d };
     return { pts, sheet };
   }
@@ -195,11 +228,15 @@
     for (const k of ['pts', 'sheet', 'sea']) if (v[k]) { v.group.remove(v[k]); v[k].geometry.dispose(); v[k].material.dispose(); v[k] = null; }
     let lo = Infinity, hi = -Infinity; for (let k = 0; k < d.n; k++) { if (d.H[k] < lo) lo = d.H[k]; if (d.H[k] > hi) hi = d.H[k]; }
     const mid = (lo + hi) / 2; // heights about the middle, so Height × stretches up and down from there and the view stays put
-    const deep = colours(d).deep, sh = shapes(d, cell, mid, deep, 0, 0);
+    const auto = Math.max(1, -lo), last = Math.min(SCALES.length - 1, Math.max(1, SCALES.findIndex(q => q >= auto)) + 2); // two steps past the deepest: the tiles round it may go deeper
+    if (v3.scale > last) v3.scale = 0;
+    $('v3dDeep').max = last; $('v3dDeep').value = v3.scale;
+    const deep = SCALES[v3.scale] || auto, sh = shapes(d, cell, mid, deep, 0, 0);
     v.pts = sh.pts; v.sheet = sh.sheet; v.group.add(v.pts); v.group.add(v.sheet); v.group.scale.y = v3.exag;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let k = 0; k < d.n; k++) { if (d.X[k] < x0) x0 = d.X[k]; if (d.X[k] > x1) x1 = d.X[k]; if (d.Y[k] < y0) y0 = d.Y[k]; if (d.Y[k] > y1) y1 = d.Y[k]; }
-    v.base = { mid, deep, lo, hi, x0, y0, x1, y1, cell };
+    CONT.uMid.value = mid;
+    v.base = { mid, deep, auto, lo, hi, x0, y0, x1, y1, cell };
     dropFlags();
     if (model.marks && model.marks.length) {
       v.flags = [];
@@ -221,17 +258,23 @@
     v.camera.near = span / 1000; v.camera.far = Math.max(span, model.extent ? Math.max(model.extent[2] - model.extent[0], model.extent[3] - model.extent[1]) : 0) * 20; v.camera.updateProjectionMatrix();
     v.camera.position.set(0, span * .55, span * .85);
     v.controls.target.set(0, 0, 0); v.controls.update();
-    const offshore = d.K && d.K.some(q => q === 2);
-    const g = '<span class="ramp" style="background:linear-gradient(90deg,' + [0, .25, .5, .75, 1].map(t => { const i = Math.round(t * 256) * 3; return 'rgb(' + RAMP[i] + ',' + RAMP[i + 1] + ',' + RAMP[i + 2] + ')'; }).join(',') + ')"></span>';
-    $('v3dKey').innerHTML = '<span>Depth: 0 m</span>' + g + '<span>' + deep.toFixed(1) + ' m</span>' + (offshore ? '<span><i style="background:#9fb3c0"></i>paler: the offshore grid, a depth every 400 m or so</span>' : '') +
-      (hi >= 0 ? '<span><i style="background:#9e8c73"></i>above NZVD2016 (about mean sea level)</span>' : '') + (lo < 0 ? '<span><i style="background:#5fb0cf;opacity:.5"></i>zero: NZVD2016 (about mean sea level)</span>' : '');
+    contours(); key();
     $('v3dFoot').textContent = model.foot || '';
     $('v3dTitle').textContent = model.title || 'The seabed in 3D';
     view.d = d; built = true;
   }
+  function key() {
+    const d = model.d, { deep, lo, hi } = view.base;
+    $('v3dDeepVal').textContent = v3.scale ? SCALES[v3.scale] + ' m' : 'Auto';
+    const offshore = d.K && d.K.some(q => q === 2);
+    const g = '<span class="ramp" style="background:linear-gradient(90deg,' + [0, .25, .5, .75, 1].map(t => { const i = Math.round(t * 256) * 3; return 'rgb(' + RAMP[i] + ',' + RAMP[i + 1] + ',' + RAMP[i + 2] + ')'; }).join(',') + ')"></span>';
+    $('v3dKey').innerHTML = '<span>Depth: 0 m</span>' + g + '<span>' + (v3.scale ? deep + ' m' + (deep < -lo ? '+' : '') : deep.toFixed(1) + ' m') + '</span>' + (offshore ? '<span><i style="background:#9fb3c0"></i>paler: the offshore grid, a depth every 400 m or so</span>' : '') +
+      (hi >= 0 ? '<span><i style="background:#9e8c73"></i>above NZVD2016 (about mean sea level)</span>' : '') + (lo < 0 ? '<span><i style="background:#5fb0cf;opacity:.5"></i>zero: NZVD2016 (about mean sea level)</span>' : '');
+  }
   function show() { // Sheet or Points
     document.querySelectorAll('[data-draw]').forEach(b => { b.classList.toggle('on', b.dataset.draw === v3.draw); b.setAttribute('aria-pressed', b.dataset.draw === v3.draw); });
     $('v3dSize').parentElement.style.display = v3.draw === 'points' ? '' : 'none';
+    $('v3dContL').style.display = v3.draw === 'sheet' ? '' : 'none'; // they're drawn on the sheet
     if (!view) return;
     if (view.pts) view.pts.visible = v3.draw === 'points';
     if (view.sheet) view.sheet.visible = v3.draw === 'sheet';

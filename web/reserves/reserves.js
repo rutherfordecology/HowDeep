@@ -1,14 +1,68 @@
 /* HowDeep's marine reserves: DOC's layer of them (DOC Marine Reserves, ArcGIS), for the picker and the pages.
-   mrList() is every reserve, north to south, with its outline to about 30 m; mrOne(name) is one reserve's outline in detail.
+   mrList() is every reserve, north to south, with its outline to about 30 m; mrOne(name) (DOC's name, docName) is one reserve's outline in detail.
    Outlines are lists of rings of [lon, lat], longitudes as DOC gives them (the Kermadecs are west of 180°). */
-// Things known about some reserves: a fuller introduction, DOC's page, where to start the 3D, and flags in it
+// Things known about some reserves: a fuller introduction, where to start the 3D, and flags in it
 const MR_EXTRAS = {
   'te-tapuwae-o-rongokako': {
     facts: '2,452 ha of sea off Pouawa and Whangara, about 16 km north of Gisborne, set up in 1999 with the support of Ngāti Konohi, who hold mana whenua here.',
-    doc: 'https://www.doc.govt.nz/te-tapuwae-o-rongokako', start: { lat: -38.60846, lon: 178.19527 }, where: 'Pouawa',
+    start: { lat: -38.60846, lon: 178.19527 }, where: 'Pouawa',
     marks: [{ lat: -(38 + 36.412 / 60), lon: 178 + 11.474 / 60, label: 'Car park' }]
   }
 };
+// Each reserve's own page on DOC's site, after /parks-and-recreation/places-to-go/ (from DOC's sitemap, each opened to check, December 2026)
+const MR_DOC = {
+  'akaroa': 'canterbury/places/banks-peninsula-area/akaroa-marine-reserve/',
+  'auckland-islands-motu-maha': 'southland/places/subantarctic-islands/auckland-islands/auckland-islands-motu-maha-marine-reserve/',
+  'cape-rodney-okakari-point': 'auckland/places/cape-rodney-okakari-point-marine-reserve-goat-island/',
+  'hakinikini': 'otago/places/te-au-roa-o-te-rakihouia/otago-marine-reserves/hakinikini-marine-reserve/',
+  'hautai': 'west-coast/places/hautai-marine-reserve/',
+  'hawea-clio-rocks': 'fiordland/places/fiordland-marine-reserves/fiordland-marine-reserves-a-z/hawea-clio-rocks/',
+  'hikurangi': 'marlborough/places/hikurangi-marine-reserve/',
+  'horoirangi': 'nelson-tasman/places/horoirangi-marine-reserve/',
+  'kahukura-gold-arm': 'fiordland/places/fiordland-marine-reserves/fiordland-marine-reserves-a-z/kahukura-gold-arm/',
+  'kahurangi': 'west-coast/places/kahurangi-marine-reserve/',
+  'kapiti': 'wellington-kapiti/places/kapiti-marine-reserve/',
+  'kermadec-islands': 'northland/places/kermadec-islands/',
+  'kutu-parera-gaer-arm': 'fiordland/places/fiordland-marine-reserves/fiordland-marine-reserves-a-z/kutu-parera-gaer-arm/',
+  'long-bay-okura': 'auckland/places/long-bay-okura-marine-reserve/',
+  'long-island-kokomohua': 'marlborough/places/long-island-kokomohua-marine-reserve/',
+  'moana-uta-wet-jacket-arm': 'fiordland/places/fiordland-marine-reserves/fiordland-marine-reserves-a-z/moana-uta-wet-jacket-arm/',
+  'motu-manawa-pollen-island': 'auckland/places/motu-manawa-pollen-island-marine-reserve/',
+  'moutere-hauriri-bounty-islands': 'southland/places/subantarctic-islands/bounty-islands/bounty-islands-moutere-hauriri-marine-reserve/',
+  'moutere-ihupuku-campbell-island': 'southland/places/subantarctic-islands/campbell-island/campbell-island-moutere-ihupuku-marine-reserve/',
+  'moutere-mahue-antipodes-island': 'southland/places/subantarctic-islands/antipodes-islands/antipodes-island-moutere-mahue-marine-reserve/',
+  'okaihae': 'otago/places/te-au-roa-o-te-rakihouia/otago-marine-reserves/okaihae-marine-reserve/',
+  'orau': 'otago/places/te-au-roa-o-te-rakihouia/otago-marine-reserves/orau-marine-reserve/',
+  'papanui': 'otago/places/te-au-roa-o-te-rakihouia/otago-marine-reserves/papanui-marine-reserve/',
+  'parininihi': 'taranaki/places/parininihi-marine-reserve/',
+  'piopiotahi-milford-sound': 'fiordland/places/fiordland-marine-reserves/fiordland-marine-reserves-a-z/piopiotahi-milford-sound/',
+  'pohatu': 'canterbury/places/banks-peninsula-area/pohatu-marine-reserve/',
+  'poor-knights-islands': 'northland/places/poor-knights-islands-marine-reserve/',
+  'punakaiki': 'west-coast/places/punakaiki-marine-reserve/',
+  'taipari-roa-elizabeth-island': 'fiordland/places/fiordland-marine-reserves/fiordland-marine-reserves-a-z/taipari-roa-elizabeth-island/',
+  'tapuae': 'taranaki/places/tapuae-marine-reserve/',
+  'taputeranga': 'wellington-kapiti/places/taputeranga-marine-reserve/',
+  'taumoana-five-finger-peninsula': 'fiordland/places/fiordland-marine-reserves/fiordland-marine-reserves-a-z/taumoana-five-fingers-peninsula/',
+  'tauparikaka': 'west-coast/places/tauparikaka-marine-reserve/',
+  'tawharanui': 'auckland/places/tawharanui-marine-reserve/',
+  'te-angiangi': 'hawkes-bay/places/te-angiangi-marine-reserve/',
+  'te-awaatu-channel-the-gut': 'fiordland/places/fiordland-marine-reserves/fiordland-marine-reserves-a-z/te-awaatu-channel-the-gut/',
+  'te-hapua-sutherland-sound': 'fiordland/places/fiordland-marine-reserves/fiordland-marine-reserves-a-z/te-hapua-sutherland-sound/',
+  'te-matuku': 'auckland/places/te-matuku-marine-reserve/',
+  'te-paepae-o-aotea-volkner-rocks': 'bay-of-plenty/places/te-paepae-o-aotea-volkner-rocks-marine-reserve/',
+  'te-tapuwae-o-hua-long-sound': 'fiordland/places/fiordland-marine-reserves/fiordland-marine-reserves-a-z/te-tapuwae-o-hua-long-sound/',
+  'te-tapuwae-o-rongokako': 'east-coast/places/te-tapuwae-o-rongokako-marine-reserve/',
+  'te-whanganui-o-hei-cathedral-cove': 'coromandel/places/hahei-area/te-whanganui-o-hei-cathedral-cove-marine-reserve/',
+  'tonga-island': 'nelson-tasman/places/tonga-island-marine-reserve/',
+  'tuhua-mayor-island': 'bay-of-plenty/places/tuhua-mayor-island-marine-reserve/',
+  'ulva-island-te-wharawhara': 'southland/places/stewart-island-rakiura/ulva-island-te-wharawhara-marine-reserve/',
+  'waiau-glacier-coast': 'west-coast/places/waiau-glacier-coast-marine-reserve/',
+  'waitaki': 'otago/places/te-au-roa-o-te-rakihouia/otago-marine-reserves/waitaki-marine-reserve/',
+  'westhaven-te-tai-tapu': 'nelson-tasman/places/westhaven-whanganui-inlet-area/',
+  'whangarei-harbour': 'northland/places/whangarei-harbour-marine-reserve/',
+};
+const mrDoc = (slug) => 'https://www.doc.govt.nz' + (MR_DOC[slug] ? '/parks-and-recreation/places-to-go/' + MR_DOC[slug] : '/nature/habitats/marine/marine-reserves-a-z/'); // a new one: DOC's page about them all
+const MR_ALSO = { 'cape-rodney-okakari-point': 'Goat Island' }; // the name people use, shown in brackets after DOC's
 const DOC_MR = 'https://services1.arcgis.com/3JjYDyG3oajxU6HO/arcgis/rest/services/DOC_Marine_Reserves/FeatureServer/0/query';
 const MR_GROUPS = ['North Island', 'South Island', 'Offshore islands'];
 const mrSlug = (n) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/marine reserve/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -28,7 +82,8 @@ function mrEntry(f) {
   const name = f.properties.Name, rings = mrRings(f.geometry), pts = rings.flat();
   const la = pts.map(p => p[1]), lo = pts.map(p => mrEast(p[0]));
   const lat = (Math.min(...la) + Math.max(...la)) / 2, lon = (Math.min(...lo) + Math.max(...lo)) / 2;
-  return { name, short: mrShort(name), slug: mrSlug(name), rings, lat, lon, group: mrGroup(name, lat) };
+  const slug = mrSlug(name), also = MR_ALSO[slug] ? ' (' + MR_ALSO[slug] + ')' : '';
+  return { name: name + also, docName: name, short: mrShort(name) + also, slug, rings, lat, lon, group: mrGroup(name, lat) };
 }
 async function mrList() {
   const fs = await mrQuery('where=1%3D1&outFields=Name&returnGeometry=true&geometryPrecision=5&maxAllowableOffset=0.0003'); // about 30 m: close to DOC's line when zoomed in

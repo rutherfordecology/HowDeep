@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.3
+- 3D view: "Darkest at" sets which depth gets the darkest blue, and contours can be turned on (off, auto, or 1 to 50 m apart).
+- Marine reserves: "DOC's page" opens each reserve's own page on DOC's site (all 49 checked), not a search that found nothing.
+- Cape Rodney-Okakari Point Marine Reserve is followed by (Goat Island), the name most people use.
+- Phones: the 3D view's bar is smaller, so the seabed gets more of the screen.
+- Phones: a reserve's name takes two lines if it needs them, in the same space.
+
 ## 1.9.2
 - HowDeep web: the "This spot" reading (coordinates, survey) is gone from the panel: the depth is in the bubble beside the spot. Inside a reserve you haven't opened, the panel still offers it.
 - Both versions: click the spot again to clear it, on a computer too.
