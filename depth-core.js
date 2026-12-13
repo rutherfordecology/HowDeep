@@ -409,10 +409,11 @@ const look = { base: store.get('base', 'aerial') === 'map' ? 'map' : 'aerial', o
 
 // The depth that gets the darkest blue: one of these, or worked out from what's on screen
 const SCALES = [0, 2, 3, 5, 8, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000];
-let autoDeep = 3000;
+let autoDeep = 3000, span = 3000; // span: shallowest to deepest water on screen, for what contours fit
 const deepest = () => SCALES[look.scale] || autoDeep;
 const tidy = (d) => [1, 2, 5, 10, 20, 50, 100, 200].find(v => v >= d) || 500;
-const contourStep = () => look.contours < 0 ? tidy(deepest() / 10) : look.contours && Math.max(look.contours, deepest() > 80 ? tidy(deepest() / 40) : 0); // never so close they fill the map
+const finest = () => span > 80 ? tidy(span / 40) : 1; // contours closer than this would fill the map
+const contourStep = () => look.contours && Math.max(look.contours < 0 ? tidy(deepest() / 10) : look.contours, finest());
 const GAMMA = () => deepest() >= 200 ? .5 : 1; // over deep water, more of the colours go to the shelf
 // Sand through turquoise to navy
 const STOPS = [[0, 247, 240, 196], [.12, 178, 222, 190], [.3, 96, 188, 190], [.5, 48, 140, 181], [.72, 32, 87, 150], [1, 14, 28, 84]];
@@ -534,9 +535,8 @@ const DepthLayer = L.GridLayer.extend({
     return { h: t.el._g[q], off: t.el._off[q] };
   }
 });
-/* Auto colours: the darkest blue goes to about the deepest water on screen. */
+/* Auto colours: the darkest blue goes to about the deepest water on screen. And which contours fit. */
 function autoScale() {
-  if (SCALES[look.scale]) return;
   const v = [], b = map.getPixelBounds(undefined, depths._tileZoom);
   for (const k in depths._tiles) {
     const t = depths._tiles[k], g = t.el._g;
@@ -548,8 +548,12 @@ function autoScale() {
   }
   if (v.length < 8) return;
   v.sort((a, b) => a - b);
-  const want = v[Math.floor(v.length * .97)], next = SCALES.find(q => q >= want) || 5000;
-  if (next !== autoDeep) { autoDeep = next; showLook(); depths.repaint(); }
+  const was = deepest() + '/' + contourStep(), fine = finest(), upTo = (d) => SCALES.find(q => q && q >= d) || 5000;
+  const low = v[Math.floor(v.length * .97)];
+  autoDeep = upTo(low); span = upTo(low - v[Math.floor(v.length * .03)]);
+  const now = deepest() + '/' + contourStep();
+  if (now !== was || finest() !== fine) showLook();
+  if (now !== was) depths.repaint();
 }
 let failTimer = 0;
 function failed() {
@@ -567,6 +571,10 @@ function showLook() {
   }
   for (const k of ['opacity', 'relief', 'scale', 'contours']) $(k).value = look[k];
   $('opacityOut').textContent = look.opacity + '%'; $('reliefOut').textContent = look.relief ? '×' + look.relief : 'Off'; $('scaleOut').textContent = look.scale ? deepest() + ' m' : 'Auto';
+  for (const o of $('contours').options) if (+o.value > 0) { // too close for this view: greyed out until you zoom in
+    o.disabled = +o.value < finest(); o.textContent = o.value + ' m' + (o.disabled && +o.value !== look.contours ? ' · zoom in' : '');
+  }
+  $('contours').classList.toggle('toofine', look.contours > 0 && look.contours < finest());
   $('contOut').textContent = contourStep() !== look.contours ? contourStep() + ' m' : '';
   $('ticks').innerHTML = [0, .25, .5, .75, 1].map(t => '<span>' + +(deepest() * t ** (1 / GAMMA())).toFixed(deepest() < 50 ? 1 : 0) + (t === 1 ? ' m+' : '') + '</span>').join('');
   for (const k in look) store.set(k, look[k]);

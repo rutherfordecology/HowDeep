@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.4
+- Contours: spacings too close for the view are greyed out and marked "zoom in" until you do. If the one you picked stops fitting as you zoom out, the spacing drawn is shown beside it, and yours comes back when you zoom in.
+- What fits now goes by the range of depths on screen, not the deepest or the "Darkest at" setting, so close contours work in deep water too.
+
 ## 1.6.3
 - HowDeep web: the marine reserves key is at the bottom right, above the zoom buttons, so it no longer covers Rakiura and the south; narrower to suit.
 
