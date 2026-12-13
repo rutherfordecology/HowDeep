@@ -6,6 +6,7 @@
      start:     { lat, lon }: where to open the 3D in a big area before there are sightings to go by
      where:     words for that spot, e.g. 'Pouawa'
      seaPoints: () => [[x, y], ...] NZTM of sea-life sightings in the area; the 3D opens where they cluster
+     dive:      { lat, lon }: open swimming there
    p.open(btn) opens it (where the sea life is in a big area; all of a small one); p.prep() builds that in the background.
    Inside the outline: coastal LiDAR, then land LiDAR (1 m or more above the sea), then out past the laser the offshore grid,
    eased to meet the LiDAR. Beside it, the shore, LAND_STRIP back. More loads as you move about, sharper the nearer you are.
@@ -95,9 +96,9 @@
     async function open(btn) {
       const m = await prep(btn);
       if (!m.d.n) throw new Error('nothing to show here: no LiDAR, land or offshore grid');
-      open3d({ d: m.d, cell: m.cell, w: m.w, h: m.h, marks: o.marks || [], extent: EXTENT, tileCell: Math.max(8, m.cell),
+      open3d({ d: m.d, cell: m.cell, w: m.w, h: m.h, marks: o.marks || [], dive: o.dive, swimIn: inside, extent: EXTENT, tileCell: Math.max(8, m.cell),
         refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(q => q.d),
-        title: (o.name || 'This area') + ' in 3D' + (o.where && (m.here === 'sea' || m.here === 'start') ? ' · ' + o.where : ''),
+        title: (o.title || (o.name || 'This area') + ' in 3D') + (o.where && (m.here === 'sea' || m.here === 'start') ? ' · ' + o.where : ''),
         foot: FOOT });
     }
     return { open, prep, inside, fromEdge, extent: EXTENT };

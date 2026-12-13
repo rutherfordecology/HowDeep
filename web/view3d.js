@@ -12,6 +12,8 @@
      refine (optional): async (x0, y0, x1, y1, cell) => d, the same kind of points for an NZTM box at a finer cell (a power of 2).
             With it (and extent) the view loads tiles round where you look, finer the nearer they are, down to 1 m.
    Swim puts the camera at the sea surface (W A S D or the arrows, mouse to look, Space or C held to dive); see startSwim.
+     dive (optional): { lat, lon }: start swimming there at once. swimIn (optional): (x, y) => bool, NZTM: where you may swim with no
+            ground known (over a hole in the readings), so you don't swim off the edge into nothing
    drop3d() frees the graphics memory when the data changes; close3d() shuts the view.
    Needs depth-core.js (RAMP, SCALES, tidy, ddm, toLonLat, $) and howdeep.css (.v3d). */
 (() => {
@@ -380,16 +382,16 @@
         }` });
     const w = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); w.rotation.x = -Math.PI / 2; w.renderOrder = 5; return w;
   }
-  function startSwim() {
+  function startSwim(at) { // at: { lat, lon } to start there, else the middle of the view
     const v = view; if (!v || !v.base || swim) return;
     // In the water nearest the middle of the view, over LiDAR if there's any, facing the way the view faces
-    const d = model.d, t = v.controls.target, dir = v.camera.getWorldDirection(new THREE.Vector3());
+    const d = model.d, q0 = at && toNztm(at.lon, at.lat), t = q0 ? { x: q0[0] - d.ox, z: -(q0[1] - d.oy) } : v.controls.target, dir = v.camera.getWorldDirection(new THREE.Vector3());
     let best = -1, bd = Infinity;
-    for (const [deep, fine] of [[2, true], [2, false], [SWIM.min, false]]) { if (best < 0) for (let k = 0; k < d.n; k++) if (d.H[k] < -deep && !(fine && d.K && d.K[k] === 2)) { const q = (d.X[k] - t.x) ** 2 + (-d.Y[k] - t.z) ** 2; if (q < bd) { bd = q; best = k; } } }
+    for (const [deep, fine] of at ? [[SWIM.min, false]] : [[2, true], [2, false], [SWIM.min, false]]) { if (best < 0) for (let k = 0; k < d.n; k++) if (d.H[k] < -deep && !(fine && d.K && d.K[k] === 2)) { const q = (d.X[k] - t.x) ** 2 + (-d.Y[k] - t.z) ** 2; if (q < bd) { bd = q; best = k; } } }
     if (best < 0) return;
-    const c = v.camera;
-    swim = { x: d.X[best], z: -d.Y[best], h: SWIM.eye, yaw: Math.atan2(-dir.x, -dir.z), pitch: -.12, vx: 0, vz: 0, vh: 0, at: performance.now(), lod: 0, hud: 0,
-      was: { pos: c.position.clone(), target: t.clone(), fov: c.fov, near: c.near } };
+    const c = v.camera, g0 = at && ground(t.x, t.z), here = g0 && g0[0] <= -SWIM.min; // the very spot, if it's deep enough
+    swim = { x: here ? t.x : d.X[best], z: here ? t.z : -d.Y[best], h: SWIM.eye, yaw: Math.atan2(-dir.x, -dir.z), pitch: -.12, vx: 0, vz: 0, vh: 0, at: performance.now(), lod: 0, hud: 0,
+      was: { pos: c.position.clone(), target: v.controls.target.clone(), fov: c.fov, near: c.near } };
     v.controls.enabled = false; c.fov = 70; c.near = .1; c.updateProjectionMatrix();
     v.water = waterMesh(); v.water.scale.setScalar(Math.min(4e4, c.far)); v.scene.add(v.water); if (v.sea) v.sea.visible = false;
     letGo(); $('v3dInfo').hidden = true; $('v3dHud').hidden = false; $('v3d').classList.add('swimming');
@@ -415,7 +417,7 @@
     s.vx += ((-sin * f + cos * r) * sp - s.vx) * ease; s.vz += ((-cos * f - sin * r) * sp - s.vz) * ease;
     // Stay in the water and on the map: the shore stops you, and you slide along it
     const e = model.extent, o = model.d, X0 = e ? e[0] - o.ox : b.x0, X1 = e ? e[2] - o.ox : b.x1, Y0 = e ? e[1] - o.oy : b.y0, Y1 = e ? e[3] - o.oy : b.y1;
-    const free = (x, z) => { if (x < X0 || x > X1 || -z < Y0 || -z > Y1) return false; const g = ground(x, z); return !g || g[0] <= -SWIM.min; };
+    const free = (x, z) => { if (x < X0 || x > X1 || -z < Y0 || -z > Y1) return false; const g = ground(x, z); return g ? g[0] <= -SWIM.min : !model.swimIn || model.swimIn(x + o.ox, -z + o.oy); };
     const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
     if (free(nx, nz)) { s.x = nx; s.z = nz; } else if (free(nx, s.z)) { s.x = nx; s.vz = 0; } else if (free(s.x, nz)) { s.z = nz; s.vx = 0; } else s.vx = s.vz = 0;
     const g = ground(s.x, s.z), floor = Math.min(SWIM.eye, g ? g[0] + SWIM.clear : b.lo), down = on('dive'), vd = on('fast') ? SWIM.diveFast : SWIM.dive;
@@ -441,7 +443,7 @@
   }
   function lockMouse() { const el = view.renderer.domElement; if (!el.requestPointerLock) return; try { const p = el.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } // refused: dragging still looks round
   function swimControls(el) {
-    $('v3dSwim').onclick = () => swim ? stopSwim() : startSwim();
+    $('v3dSwim').onclick = () => swim ? stopSwim() : startSwim(model.dive);
     const key = (ev) => {
       const k = MOVES[ev.code]; if (!swim || !k) return;
       if (ev.type === 'keyup') { held.delete(k); ev.preventDefault(); return; }
@@ -510,6 +512,7 @@
     background();
     if (!built) { msg('Building the seabed…'); await new Promise(ok => setTimeout(ok, 30)); if (my !== viewRun) return; build(); }
     msg('');
+    if (model.dive) startSwim(model.dive);
     cancelAnimationFrame(view.raf);
     const tick = () => { view.raf = requestAnimationFrame(tick); if (swim) swimStep(); else view.controls.update(); placeFlags(); view.renderer.render(view.scene, view.camera); };
     tick();

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.0
+- HowDeep web: click the sea and choose Dive here to swim at that spot in 3D, with the seabed for 750 m round it. With an area or reserve open, the button is beside View in 3D.
+- Swimming no longer takes you past the edge of the seabed that's loaded.
+
 ## 1.10.0
 - 3D view: Swim puts you at the sea surface, looking round as in a game. W A S D or the arrow keys swim, the mouse looks, Shift is faster, and holding Space (or C) dives, down to just above the seabed; let go and you float back up. Your depth and the seabed's are at the top. The surface has ripples and glints from above, and is bright overhead when you look up from a dive. The shore stops you, and Esc goes back to the usual view.
 - On a touch screen, a stick swims, a Dive button dives while it's held, and dragging looks round.
