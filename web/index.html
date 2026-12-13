@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.7.0">
+<link rel="stylesheet" href="../howdeep.css?v=1.8.0">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -29,15 +29,14 @@
 .classes span:last-child, .classes .pct { text-align: right; color: var(--grey); font-variant-numeric: tabular-nums; }
 .note { font-size: 12.5px; color: var(--grey); line-height: 1.4; margin-top: 8px; }
 .err { color: #b3261e; }
-.webnav { display: flex; justify-content: center; gap: 8px; padding-top: 6px; }
-.leaflet-top.leaflet-left { left: 404px; }
+@media (min-width: 761px) { .leaflet-top.leaflet-left { left: 404px; } }
 .mrbar { position: fixed; z-index: 1001; top: calc(var(--safe-t, 0px) + 12px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
   padding: 9px 18px; background: linear-gradient(90deg, #0b3a53, #12668a); color: #fff; font: 600 15px var(--font); text-decoration: none; letter-spacing: .01em;
   box-shadow: 0 2px 10px rgba(0,0,0,.35); border-radius: 999px; white-space: nowrap; }
 .mrbar:hover { background: linear-gradient(90deg, #0e4664, #1678a2); }
 .mrbar-dot { width: 10px; height: 10px; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 0 3px rgba(255,210,63,.3); }
 .mrbar-go { font-size: 17px; transition: transform .15s; } .mrbar:hover .mrbar-go { transform: translateX(3px); }
-@media (max-width: 1100px) { .busy { bottom: calc(72px + var(--bar-h, 0px)); } }
+@media (min-width: 761px) and (max-width: 1100px) { .busy { bottom: calc(72px + var(--bar-h, 0px)); } }
 @media (max-width: 1100px) { .mrbar { top: auto; bottom: calc(var(--safe-b, 0px) + 14px); font-size: 14px; padding: 8px 14px; } }
 @media (max-width: 760px) { .mrbar { display: none; } }
 @media (min-width: 761px) { #mrBtn { display: none; } #shareBtn { grid-column: 1 / -1; } } /* one marine reserves button: the bar, or on phones the panel's */
@@ -48,6 +47,57 @@
 .mrkey i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #111; margin-right: 7px; vertical-align: -1px; }
 .mrkey i.sq { border-radius: 2px; border-width: 2px; }
 #areaBox .btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.sheet-grab, .sheet-x, .hsp-strip { display: none; }
+/* Phones: the panel is a short sheet showing one thing at a time (data-view: home, area, sp, spot or prof), so the map keeps
+   the screen; its handle opens it (.open) to everything. The species' own styles are in species.js, hence the ids here. */
+@media (max-width: 760px) {
+  .panel { width: auto; padding-top: 0; max-height: 60dvh; }
+  .panel.open { max-height: 72dvh; }
+  .panel .scroll { margin: 0 -10px; padding: 0 10px; overflow-x: hidden; }
+  .leaflet-draw-tooltip { display: none; } /* it follows a mouse; on a phone it sat stuck behind the name */
+  .sheet-grab { display: block; flex: none; height: 24px; margin: 0 -10px; border: 0; background: none; cursor: pointer; touch-action: none; }
+  .sheet-grab::before { content: ''; display: block; width: 44px; height: 5px; margin: 0 auto; border-radius: 3px; background: var(--grey); opacity: .55; }
+  .panel[data-view=home]:not(.open) .sheet-grab { display: none; } .panel[data-view=home]:not(.open) { padding-top: 8px; }
+  .panel[data-view=spot] .sheet-x { display: block; position: absolute; z-index: 2; top: 2px; right: 2px; width: 42px; height: 42px; border: 0; background: none; color: var(--grey); font-size: 16px; cursor: pointer; }
+  .tools { display: flex; flex: none; } .tools .btn { flex: 1 1 auto; min-height: 40px; font-size: 12.5px; padding: 0 5px; }
+  .panel.open .tools { margin-bottom: 8px; }
+  .navline { flex: none; }
+  .mrkey { width: auto; font-size: 11.5px; padding: 5px 8px; }
+  #map:not(.drawing) .leaflet-draw { display: none; } /* the sheet's buttons start a drawing; these are its finish and undo */
+  .hsp-pop { width: 190px; } #map .hsp-pop img { height: 120px; object-fit: cover; }
+  .panel:not(.open) :is(.tools, .more), .panel:not(.open) :is(#areaBox, #areaSp, #spot, #profHome) { display: none; }
+  .panel:not(.open)[data-view=home] .tools { display: flex; }
+  .panel:not(.open)[data-view=home] #spot:not(.read), .panel:not(.open)[data-view=spot] #spot, .panel:not(.open)[data-view=prof] #profHome { display: block; }
+  .panel:not(.open):is([data-view=area], [data-view=sp]) .navline { display: none; }
+  .panel:not(.open) :is(#spot .sub, #spot dl) { display: none; }
+  .panel:not(.open) .big { margin: 0 34px 0 0 !important; } .panel:not(.open) .big b { font-size: 26px; }
+  .panel:not(.open) #chart { height: 110px; margin-top: 4px; } .panel:not(.open) #profile .btn { min-height: 32px; }
+  /* an area or reserve: its name, 3D, and what's recorded there in one row to swipe along */
+  .panel:not(.open)[data-view=area] #areaBox { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; }
+  .panel:not(.open) :is(.facts, #aTouch, #aOther) { display: none; }
+  .panel:not(.open) #areaBox :is(.aname, .sub) { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .panel:not(.open) .aname { font-size: 15px; }
+  .panel:not(.open) #areaBox .btns { margin: 0; } .panel:not(.open) #areaBox .btn { min-height: 34px; flex: none; }
+  .panel:not(.open) #areaBox .note { grid-column: 1 / -1; margin: 4px 0 0; }
+  .panel:not(.open):is([data-view=area], [data-view=sp]) #areaSp { display: block; }
+  .panel:not(.open) #areaSp :is(.sub, .hsp-gallery) { display: none; }
+  .panel:not(.open) #areaSp.has .hsp-note, .panel:not(.open)[data-view=area] #areaSp .hsp-card { display: none; }
+  .panel:not(.open)[data-view=sp] #areaSp :is(.hsp-chips, .hsp-note) { display: none; }
+  .panel:not(.open) #areaSp .hsp-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 8px -10px 0; padding: 0 10px; }
+  .panel:not(.open) #areaSp .hsp-chips button { flex: none; padding: 5px 9px; }
+  .panel:not(.open)[data-view=area] #areaSp .hsp-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 8px -10px 0; padding: 0 10px 2px; }
+  #areaSp .hsp-strip .hsp-sp { flex: 0 0 76px; width: 76px; } #areaSp .hsp-strip .ph { height: 62px; aspect-ratio: auto; } #areaSp .hsp-strip .noph { font-size: 9.5px; padding: 2px; }
+  #areaSp .hsp-strip .nm { padding: 2px 4px 3px; font-size: 11px; } #areaSp .hsp-strip .nm b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #areaSp .hsp-strip .nm em { display: none; }
+  /* the kind you picked: a small photo beside its name, with the photo's credit under */
+  .panel:not(.open) #areaSp .hsp-card:not([hidden]) { display: grid; grid-template-columns: 116px minmax(0, 1fr); grid-template-rows: 1fr 18px; border: 0; margin: 0; }
+  .panel:not(.open) #areaSp .spv { display: contents; }
+  .panel:not(.open) #areaSp .spv :is(img, .msg) { grid-area: 1 / 1 / 3 / 2; width: 116px; height: 116px; object-fit: cover; font-size: 11px; text-align: center; }
+  .panel:not(.open) #areaSp .spv .nav { top: 78px; margin: 0; width: 34px; height: 34px; line-height: 32px; } .panel:not(.open) #areaSp .spv .nav.prev { left: 3px; } .panel:not(.open) #areaSp .spv .nav.next { left: 79px; right: auto; }
+  .panel:not(.open) #areaSp .spv .count { left: 4px; top: 4px; bottom: auto; }
+  .panel:not(.open) #areaSp .spv .cap { grid-area: 2 / 2; padding: 0 0 0 10px; font-size: 10.5px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .panel:not(.open) #areaSp .hsp-card .body { grid-area: 1 / 2; padding: 0 0 0 10px; font-size: 12.5px; } .panel:not(.open) #areaSp .hsp-card .body b { display: inline-block; padding-right: 34px; line-height: 1.2; }
+  .panel:not(.open) #areaSp .hsp-card .links { margin-top: 4px; } .panel:not(.open) #areaSp .hsp-card .links a { min-height: 0; padding: 4px 10px; font-size: 12.5px; }
+  #areaSp .hsp-card .x { width: 34px; height: 34px; } .panel:not(.open) #areaSp .hsp-card .x { top: -8px; right: -4px; background: none; color: var(--grey); }
+}
 </style>
 </head>
 <body>
@@ -58,7 +108,9 @@
   <a class="brand-by" href="https://www.rutherfordecology.co.nz/" target="_blank" rel="noopener" style="text-decoration:none">by <strong>Rutherford</strong>&nbsp;<em>ecology</em></a>
 </div>
 
-<div class="panel" id="panel">
+<div class="panel" id="panel" data-view="home">
+  <button class="sheet-grab" type="button" id="sheetGrab" aria-label="Show more" aria-expanded="false" aria-controls="panel"></button>
+  <button class="sheet-x" type="button" id="sheetX" aria-label="Close">✕</button>
   <div class="tools">
     <button class="btn" type="button" id="areaBtn" title="Draw a shape on the map: corners with clicks, double-click to finish. The square and circle buttons on the map draw those.">Draw an area</button>
     <button class="btn" type="button" id="profBtn">Draw a profile</button>
@@ -68,7 +120,7 @@
   <div class="scroll">
     <div id="areaBox" hidden></div>
     <div id="areaSp" hidden></div>
-    <div id="spot"><p class="hint">Click the sea for its depth. <strong>Draw an area</strong> (or use the square and circle on the map) for the seabed in 3D and the species recorded there. <strong>Draw a profile</strong> for the seabed side on.</p></div>
+    <div id="spot"><p class="hint"><span class="long">Click the sea for its depth. <strong>Draw an area</strong> (or use the square and circle on the map) for the seabed in 3D and the species recorded there. <strong>Draw a profile</strong> for the seabed side on.</span><span class="short">Tap the sea for its depth.</span></p></div>
     <div id="profHome">
       <div id="profile" hidden>
         <div class="big"><b id="pDeep"></b><span id="pWhat"></span></div>
@@ -78,8 +130,10 @@
       </div>
     </div>
   </div>
-  <p class="nav"><strong>Not for navigation.</strong> Depths are below NZVD2016, New Zealand’s height datum, about mean sea level (charts use about the lowest tide): add or take off the tide.</p>
-  <div class="webnav"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog"><span data-icon="info" data-icon-size="15"></span>About</button><button class="bmc" id="offBtn" type="button" aria-haspopup="dialog"><span data-icon="download" data-icon-size="15"></span>Offline</button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener"><span data-icon="coffee" data-icon-size="15"></span>Buy me a coffee</a></div>
+  <div class="navline">
+  <p class="nav"><strong>Not for navigation.</strong> <span class="long">Depths are below NZVD2016, New Zealand’s height datum, about mean sea level (charts use about the lowest tide): add or take off the tide.</span><span class="short">Below NZVD2016, about mean sea level: allow for tide.</span></p>
+  <div class="foot"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog" aria-label="About"><span data-icon="info" data-icon-size="15"></span><span class="lbl">About</span></button><button class="bmc" id="offBtn" type="button" aria-haspopup="dialog" aria-label="Offline"><span data-icon="download" data-icon-size="15"></span><span class="lbl">Offline</span></button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener" aria-label="Buy me a coffee"><span data-icon="coffee" data-icon-size="15"></span><span class="lbl">Buy me a coffee</span></a></div>
+  </div>
 </div>
 
 <details class="layers" id="layers" open>
@@ -122,17 +176,17 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-data.js?v=1.7.0"></script>
-<script src="../depth-core.js?v=1.7.0"></script>
-<script src="photos.js?v=1.7.0"></script>
-<script src="reserves/reserves.js?v=1.7.0"></script>
-<script src="place3d.js?v=1.7.0"></script>
-<script src="species.js?v=1.7.0"></script>
-<script src="view3d.js?v=1.7.0"></script>
+<script src="../depth-data.js?v=1.8.0"></script>
+<script src="../depth-core.js?v=1.8.0"></script>
+<script src="photos.js?v=1.8.0"></script>
+<script src="reserves/reserves.js?v=1.8.0"></script>
+<script src="place3d.js?v=1.8.0"></script>
+<script src="species.js?v=1.8.0"></script>
+<script src="view3d.js?v=1.8.0"></script>
 <script>
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
-document.documentElement.style.setProperty('--panel-h', '0px');
+new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
 /* ---------- the map (as the phone version's) ---------- */
 const map = L.map('map', { zoomControl: false, minZoom: 4, maxZoom: 20, rotate: true, touchRotate: true, shiftKeyRotate: true, pitchDrag: true,
@@ -148,11 +202,42 @@ const depths = new DepthLayer({ pane: 'depths', minZoom: 4, maxZoom: 20, updateW
 showSurveyCoast();
 depths.on('load', autoScale); map.on('moveend', autoScale);
 layersBox();
+if (!wide()) $('layers').open = false;
+
+/* ---------- phones: the panel as a short sheet ---------- */
+// It shows the last thing asked for (facing); once that's gone, whatever else is there. Opened by its handle, it shows everything.
+let facing = 'home';
+const spotHint = $('spot').innerHTML;
+function sheet(want, open = false) {
+  if (want) facing = want;
+  const has = { spot: !!spot, prof: !$('profile').hidden, sp: !!(areaSp && areaSp.chosen && areaSp.chosen()), area: !$('areaBox').hidden, home: true };
+  if (!has[facing]) facing = ['sp', 'prof', 'area', 'home'].find(k => has[k]);
+  $('panel').dataset.view = drawing ? 'home' : facing;
+  $('panel').classList.toggle('open', open);
+  $('sheetGrab').setAttribute('aria-expanded', open); $('sheetGrab').setAttribute('aria-label', open ? 'Show less' : 'Show more');
+  if (!open && !wide()) $('panel').querySelector('.scroll').scrollTop = 0;
+}
+{ // tap the handle, or drag it up or down
+  const grab = $('sheetGrab'); let y0 = null, draggedAt = 0;
+  grab.onpointerdown = (e) => { y0 = e.clientY; grab.setPointerCapture(e.pointerId); };
+  grab.onpointerup = (e) => { const dy = y0 == null ? 0 : e.clientY - y0; y0 = null; if (Math.abs(dy) > 12) { draggedAt = Date.now(); sheet(null, dy < 0); } };
+  grab.onclick = () => { if (Date.now() - draggedAt > 300) sheet(null, !$('panel').classList.contains('open')); };
+}
+$('sheetX').onclick = () => { spot = null; if (spotMark) spotMark.remove(); $('spot').innerHTML = spotHint; $('spot').classList.remove('read'); sheet(); setHash(); };
+// The part of the map not under the panel, as padding for fitBounds. least: the height the sheet is about to grow to
+const mapPad = (least = 0) => wide() ? { paddingTopLeft: [$('panel').offsetWidth + 40, 30], paddingBottomRight: [innerWidth > 1100 ? 270 : 20, 30] }
+  : { paddingTopLeft: [24, 76], paddingBottomRight: [24, Math.max(least, $('panel').offsetHeight) + 40] };
+// On a phone, move the map up if the sheet covers this point
+function keepInView(ll) {
+  if (wide()) return;
+  const under = map.latLngToContainerPoint(ll).y - (innerHeight - $('panel').offsetHeight - 40);
+  if (under > 0) map.panBy([0, under]);
+}
 
 /* ---------- a spot's depth ---------- */
 let spot = null, spotMark = null, drawing = false, drawEndedAt = 0, profile = null, area = null;
 async function readSpot(ll) {
-  spot = ll; setHash();
+  spot = ll; setHash(); $('spot').classList.add('read'); sheet('spot');
   if (!spotMark) spotMark = L.circleMarker(ll, { radius: 7, color: '#fff', weight: 3, fillColor: '#e0362b', fillOpacity: 1, interactive: false }) /* red, so it isn't mistaken for a reserve */.addTo(map);
   spotMark.setLatLng(ll).addTo(map);
   $('spot').innerHTML = '<p class="hint">Reading…</p>';
@@ -162,9 +247,9 @@ async function readSpot(ll) {
     const lon = west(ll.lng), sea = p.src === 'gebco';
     $('spot').innerHTML = '<div class="sub">This spot</div>' + (p.src
       ? '<div class="big" style="margin-top:4px"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? (sea ? 'deep, below mean sea level<br>(the offshore grid)' : 'deep, below NZVD2016<br>(about mean sea level)') : 'above NZVD2016 (about mean<br>sea level): land, or shore that dries') + '</span></div>'
-      + (p.est ? '<p class="hint">' + EST_NOTE + '</p>' : '')
+      + (p.est ? '<p class="hint more">' + EST_NOTE + '</p>' : '')
       : '<p class="none">No bathymetric data here</p>' + (p.why === 'gap' ? '<p class="hint">The LiDAR survey got no reading here. Murky water, kelp or breaking waves can stop the laser.</p>' : p.why === 'outside' ? '<p class="hint">This is outside the area HowDeep covers.</p>' : '')) +
-      (sea ? '<p class="hint">' + (p.type >= 98 ? 'Offshore grid: ' + seaHow(p.type) : 'Offshore grid (GEBCO), one depth every 400 m or so' + (p.h < 0 ? ', here ' + seaHow(p.type) : '')) + (p.blend ? ', eased to meet the LiDAR nearby' : '') + '. A reef or pin smaller than that won’t show.</p>' : '') +
+      (sea ? '<p class="hint more">' + (p.type >= 98 ? 'Offshore grid: ' + seaHow(p.type) : 'Offshore grid (GEBCO), one depth every 400 m or so' + (p.h < 0 ? ', here ' + seaHow(p.type) : '')) + (p.blend ? ', eased to meet the LiDAR nearby' : '') + '. A reef or pin smaller than that won’t show.</p>' : '') +
       '<dl><dt>Plotter</dt><dd>' + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + '</dd><dt>Decimal</dt><dd>' + ll.lat.toFixed(6) + ', ' + lon.toFixed(6) + '</dd><dt>NZTM2000</dt><dd>' + Math.round(p.x) + ' E, ' + Math.round(p.y) + ' N</dd>' +
       (p.survey ? '<dt>Survey</dt><dd>' + esc(p.survey.name) + ', from chart datum (Gisborne) to NZVD2016</dd>' : sv.length ? '<dt>Survey</dt><dd>LINZ LiDAR, ' + sv.map(q => esc(q.name) + ', ' + esc(q.when)).join('<br>') + '</dd>' : '') + '</dl>';
     const inR = MR.length ? mrAt(MR, ll.lng, ll.lat) : null;
@@ -172,6 +257,7 @@ async function readSpot(ll) {
       $('spot').insertAdjacentHTML('beforeend', '<p class="hint">In <strong>' + esc(inR.name) + '</strong>. <a href="#" id="spotR">Show this reserve</a></p>');
       $('spotR').onclick = (e) => { e.preventDefault(); selectReserve(inR); };
     }
+    keepInView(ll);
   } catch (e) {
     if (spot === ll) $('spot').innerHTML = '<p class="hint">Couldn’t read the depth (' + esc(e.message) + '). Click again to retry.</p>';
   }
@@ -210,9 +296,9 @@ const drawControl = new L.Control.Draw({ position: 'topleft', draw: {
   marker: false, circlemarker: false } });
 map.addControl(drawControl);
 const tool = (k) => drawControl._toolbars.draw._modes[k].handler;
-map.on('draw:drawstart', (e) => { map.doubleClickZoom.disable(); drawing = e.layerType; $('map').classList.add('drawing');
+map.on('draw:drawstart', (e) => { map.doubleClickZoom.disable(); drawing = e.layerType; $('map').classList.add('drawing'); sheet();
   $('profBtn').textContent = e.layerType === 'polyline' ? 'Cancel line' : 'Draw a profile'; $('areaBtn').textContent = e.layerType === 'polygon' ? 'Cancel area' : 'Draw an area'; });
-map.on('draw:drawstop', () => { setTimeout(() => map.doubleClickZoom.enable(), 400); drawing = false; drawEndedAt = Date.now(); $('map').classList.remove('drawing'); $('profBtn').textContent = 'Draw a profile'; $('areaBtn').textContent = 'Draw an area'; });
+map.on('draw:drawstop', () => { setTimeout(() => map.doubleClickZoom.enable(), 400); drawing = false; drawEndedAt = Date.now(); sheet(); $('map').classList.remove('drawing'); $('profBtn').textContent = 'Draw a profile'; $('areaBtn').textContent = 'Draw an area'; });
 map.on('draw:created', (e) => {
   const t = e.layerType, l = e.layer;
   if (t === 'polyline') readProfile(l.getLatLngs());
@@ -226,12 +312,14 @@ $('areaBtn').onclick = () => drawing === 'polygon' ? tool('polygon').disable() :
 const profLayer = L.layerGroup().addTo(map);
 const hoverMark = L.circleMarker([0, 0], { radius: 6, color: '#111', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false });
 function placeProfile() {
-  const bar = !$('profile').hidden;
+  const bar = !$('profile').hidden && wide(); // on a phone it stays in the sheet
   (bar ? $('pbar') : $('profHome')).appendChild($('profile'));
   $('pbar').hidden = !bar;
   document.documentElement.style.setProperty('--bar-h', bar ? $('pbar').offsetHeight + 12 + 'px' : '0px');
+  sheet($('profile').hidden ? null : 'prof');
   if (profile && profile.s) showProfile();
 }
+matchMedia('(min-width: 761px)').addEventListener('change', placeProfile);
 $('pClear').onclick = () => { profile = null; profLayer.clearLayers(); hoverMark.remove(); $('profile').hidden = true; placeProfile(); setHash(); };
 $('pCsv').onclick = () => saveFile('howdeep-profile.csv', 'text/csv', profileCsv());
 let resizeT; addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (profile && profile.s && !$('profile').hidden) showProfile(); }, 200); });
@@ -287,15 +375,16 @@ async function readArea(sh) {
     '';
   wireArea();
   startSpecies(sh, g, R);
+  sheet('area');
 }
 
 // What's been recorded in it (web/species.js): inside the outline only
 function startSpecies(sh, g, R) {
-  const el = $('areaSp'); el.hidden = false;
+  const el = $('areaSp'); el.hidden = false; el.classList.remove('has');
   if (g.m2 > 50 * 1e6 && !R) { el.innerHTML = '<div class="sub">Recorded here</div><p class="note">Species lists go up to 50 km²: draw a smaller area.</p>'; return; }
   const core = (lat, lon) => { const [x, y] = toNztm(lon > 180 ? lon - 360 : lon, lat); return insideG(g, x, y); };
   areaSp = speciesIn({ el, map, layer: spLayer, rings: ringsLL(sh, g), inside: core,
-    where: R ? 'in the reserve' : 'in this area' });
+    where: R ? 'in the reserve' : 'in this area', onChoose: (id) => sheet(id ? 'sp' : 'area', !id && $('panel').classList.contains('open')), fitPad: mapPad });
 }
 const touchHtml = (t) => t.length ? '<p class="hint">' + (t.length === 1 ? 'In or overlapping ' : 'Overlapping ') + t.map(r => '<a href="#" data-r="' + r.slug + '">' + esc(r.name) + '</a>').join(', ') + '.</p>' : '';
 // The depth layer clipped to a reserve while it's picked (DepthLayer.clip), and redrawn
@@ -306,7 +395,7 @@ function setClip(g) {
 }
 // The picked reserve isn't shaded on the reserves layer (just its outline), the others are
 function shade(slug) { for (const r of MR) if (r.poly) r.poly.setStyle({ fillOpacity: r.slug === slug ? 0 : .12, opacity: r.slug === slug ? 0 : 1 }); }
-function clearArea() { setClip(null); shade(null); areaRun++; area = null; area3d = null; areaLayer.clearLayers(); drop3d(); $('areaBox').hidden = true; if (areaSp) { areaSp.stop(); areaSp = null; } $('areaSp').hidden = true; $('areaSp').innerHTML = ''; setHash(); }
+function clearArea() { setClip(null); shade(null); areaRun++; area = null; area3d = null; areaLayer.clearLayers(); drop3d(); $('areaBox').hidden = true; if (areaSp) { areaSp.stop(); areaSp = null; } $('areaSp').hidden = true; $('areaSp').innerHTML = ''; sheet(); setHash(); }
 function wireArea() {
   $('aClear').onclick = clearArea;
   $('a3d').onclick = () => area3d && area3d.open($('a3d')).catch(e => { $('areaBox').insertAdjacentHTML('beforeend', '<p class="note err">3D: ' + esc(e.message) + '</p>'); });
@@ -319,11 +408,11 @@ let MR = [], mrDrawn = null, mrShown = store.get('web.reserves', '1') === '1';
 const mrFull = new Map();
 map.createPane('mr', map._rotatePane || undefined).style.zIndex = 390;
 async function selectReserve(r, opts = {}) {
-  $('areaBox').hidden = false; $('areaBox').innerHTML = '<h2 class="aname">' + esc(r.name) + '</h2><p class="note">Reading DOC’s boundary…</p>';
+  $('areaBox').hidden = false; $('areaBox').innerHTML = '<h2 class="aname">' + esc(r.name) + '</h2><p class="note">Reading DOC’s boundary…</p>'; sheet('area');
   try {
     const full = mrFull.get(r.slug) || await mrOne(r.name); mrFull.set(r.slug, full); full.group = r.group;
     await readArea({ kind: 'reserve', r: full });
-    if (opts.fit !== false) { const b = L.latLngBounds(full.rings.flat().map(([x, y]) => [y, east(x)])); map.fitBounds(b, { paddingTopLeft: [wide() ? $('panel').offsetWidth + 40 : 20, 30], paddingBottomRight: [wide() ? 270 : 20, 30] }); }
+    if (opts.fit !== false) { const b = L.latLngBounds(full.rings.flat().map(([x, y]) => [y, east(x)])); map.fitBounds(b, mapPad(200)); }
   } catch (e) { $('areaBox').innerHTML = '<p class="note err">Couldn’t get the reserve’s boundary from DOC (' + esc(e.message) + '). Try again.</p>'; }
 }
 async function drawReserves() {
@@ -337,8 +426,9 @@ async function drawReserves() {
 }
 $('mrSeg').onclick = (e) => { if (!e.target.dataset.v) return; mrShown = e.target.dataset.v === '1'; store.set('web.reserves', mrShown ? '1' : '0'); drawReserves(); };
 function showAllReserves() {
+  sheet();
   if (!mrShown) { mrShown = true; store.set('web.reserves', '1'); drawReserves(); }
-  map.flyToBounds(L.latLngBounds(MR_NZ), { paddingTopLeft: [wide() ? $('panel').offsetWidth + 20 : 10, 60], paddingBottomRight: [10, 10], duration: 1.2 });
+  map.flyToBounds(L.latLngBounds(MR_NZ), { paddingTopLeft: [wide() ? $('panel').offsetWidth + 20 : 10, 60], paddingBottomRight: [10, wide() ? 10 : $('panel').offsetHeight + 10], duration: 1.2 });
 }
 $('mrBar').onclick = (e) => { e.preventDefault(); showAllReserves(); };
 $('mrBtn').onclick = showAllReserves;

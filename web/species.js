@@ -10,6 +10,8 @@
      core:   (lat, lon) => true when it's in the area itself, for "N in the reserve" (optional)
      pad:    degrees round the outline to look in (for a strip round it); with pad, GBIF is searched by box, not outline
      where:  words for the note, e.g. 'in the reserve or within about 100 m of it' (default 'in this area')
+     onChoose: (id or null) a kind was picked or let go (optional)
+     fitPad: () => fitBounds padding, the part of the map a panel covers (optional)
    sp.stop() ends it (clears the dots); sp.nearest(containerPoint) is the dot within reach of a click, if any;
    sp.seaPoints() is NZTM [x, y] of its sea-life sightings on iNaturalist, for where to open the 3D.
    Needs Leaflet and depth-core.js ($, esc). */
@@ -83,7 +85,7 @@
     let alive = true, species = [], group = null, chosen = null, grown = [], raf = 0, done = false;
     const el = o.el, map = o.map, layer = o.layer, q = (c) => el.querySelector(c);
     el.innerHTML = '<div class="sub">Recorded here <span class="hsp-n" style="text-transform:none;letter-spacing:0;font-weight:500"></span></div>' +
-      '<div class="hsp-chips"></div><p class="note hsp-note">Getting iNaturalist’s sightings…</p><div class="hsp-card" hidden></div><div class="hsp-gallery"></div>';
+      '<div class="hsp-chips"></div><p class="note hsp-note">Getting iNaturalist’s sightings…</p><div class="hsp-strip"></div><div class="hsp-card" hidden></div><div class="hsp-gallery"></div>';
     const pts = o.rings.flat(), lons = pts.map(p => p[0]), lats = pts.map(p => p[1]), pad = o.pad || 0, where = o.where || 'in this area';
     const box = { w: Math.min(...lons) - pad, e: Math.max(...lons) + pad, s: Math.min(...lats) - pad, n: Math.max(...lats) + pad };
     const east = (lon) => lon < 0 ? lon + 360 : lon;
@@ -94,25 +96,30 @@
       const count = (g) => species.filter(s => groupOf(s.ic) === g).length;
       q('.hsp-chips').innerHTML = species.length ? '<button type="button" data-g="" class="' + (group === null ? 'on' : '') + '">All ' + species.length + '</button>' +
         GROUPS.filter(g => count(g)).map(g => '<button type="button" data-g="' + esc(g[0]) + '" class="' + (group === g[0] ? 'on' : '') + '"><i style="background:' + g[2] + '"></i>' + esc(g[0]) + ' ' + count(g) + '</button>').join('') : '';
-      q('.hsp-chips').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; group = b.dataset.g || null; chosen = null; chips(); gallery(); marks(); };
+      q('.hsp-chips').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; group = b.dataset.g || null; chosen = null; chips(); gallery(); q('.hsp-strip').scrollLeft = 0; picked(); marks(); };
     }
     /* The list: a section for each group, which folds up, with its kinds in taxonomic order (by their place in iNaturalist's
        tree, so families and genera sit together; GBIF-only kinds by GBIF's class, order and family until iNaturalist knows them) */
     const tile = (s) => '<button type="button" class="hsp-sp' + (chosen === s.id ? ' on' : '') + '" data-id="' + esc(s.id) + '" title="' + esc((s.common ? s.common + ' · ' : '') + s.name) + '">' +
         '<span class="ph"' + (s.photo ? ' style="background-image:url(\'' + esc(photoUrl(s.photo.url, 'small')) + '\')"' + (s.photo.ref ? ' title="Photo from its iNaturalist species page: not taken here"' : '') + '>' : '><span class="noph">no photo we can show</span>') + '<span>' + s.obs.length + '</span></span>' +
         '<span class="nm"><b>' + esc(s.common || s.name) + '</b>' + (s.common ? '<em>' + esc(s.name) + '</em>' : '') + '</span></button>';
-    const folded = new Set();
+    const folded = new Set(), picked = () => { if (o.onChoose) o.onChoose(chosen); };
     const taxKey = (s) => s.anc || ('~' + (s.lineage || '') + '/' + s.name);
     function gallery() {
       const list = species.filter(s => !group || groupOf(s.ic)[0] === group);
+      el.classList.toggle('has', species.length > 0);
+      const flat = []; // the same kinds in one row, for a phone (shown by the page's styles)
       q('.hsp-gallery').innerHTML = GROUPS.map(g => {
         const mine = list.filter(s => groupOf(s.ic) === g).sort((a, b) => taxKey(a) < taxKey(b) ? -1 : taxKey(a) > taxKey(b) ? 1 : 0);
         if (!mine.length) return '';
+        flat.push(...mine);
         return '<details class="hsp-sec" data-g="' + esc(g[0]) + '"' + (folded.has(g[0]) ? '' : ' open') + '><summary><i style="background:' + g[2] + '"></i>' + esc(g[0]) + ' <span>' + mine.length + '</span></summary>' +
           '<div class="hsp-grid">' + mine.map(tile).join('') + '</div></details>';
       }).join('');
       for (const d of q('.hsp-gallery').querySelectorAll('.hsp-sec')) d.ontoggle = () => { d.open ? folded.delete(d.dataset.g) : folded.add(d.dataset.g); };
-      q('.hsp-gallery').onclick = (e) => { const b = e.target.closest('.hsp-sp'); if (!b) return; chosen = chosen === b.dataset.id ? null : b.dataset.id; gallery(); marks(true); if (chosen) q('.hsp-card').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+      const strip = q('.hsp-strip'), at = strip.scrollLeft;
+      strip.innerHTML = flat.map(tile).join(''); strip.scrollLeft = at;
+      q('.hsp-gallery').onclick = strip.onclick = (e) => { const b = e.target.closest('.hsp-sp'); if (!b) return; chosen = chosen === b.dataset.id ? null : b.dataset.id; gallery(); picked(); marks(true); if (chosen) q('.hsp-card').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
       card();
     }
     function card() {
@@ -129,7 +136,7 @@
 
         '<div class="links"><a class="btn" href="' + (taxon ? 'https://www.inaturalist.org/taxa/' + taxon : 'https://www.inaturalist.org/search?q=' + encodeURIComponent(s.name)) + '" target="_blank" rel="noopener">Find out more</a></div></div>';
       c.hidden = false;
-      c.querySelector('.x').onclick = () => { chosen = null; gallery(); marks(); };
+      c.querySelector('.x').onclick = () => { chosen = null; gallery(); picked(); marks(); };
       spViewer(c.querySelector('.spv'), s);
     }
     function popup(s, x) {
@@ -149,10 +156,10 @@
           pts.push(x.ll);
           const r0 = x.gbif ? (chosen ? 6 : 4) : (chosen ? 7 : 5);
           L.circleMarker(x.ll, x.gbif ? { r0, radius: r0, color: col, weight: 2, fillColor: '#fff', fillOpacity: .9 } : { r0, radius: r0, color: '#fff', weight: 1.5, fillColor: col, fillOpacity: .95 })
-            .bindPopup(() => popup(s, x)).addTo(layer);
+            .bindPopup((m) => { if (o.fitPad) { const p = o.fitPad(), po = m.getPopup().options; po.autoPanPaddingTopLeft = [p.paddingTopLeft[0] - 14, p.paddingTopLeft[1]]; po.autoPanPaddingBottomRight = [10, p.paddingBottomRight[1]]; } return popup(s, x); }).addTo(layer);
         }
       }
-      if (zoom && chosen && pts.length) map.fitBounds(L.latLngBounds(pts).pad(.3), { maxZoom: Math.max(map.getZoom(), 15) });
+      if (zoom && chosen && pts.length) map.fitBounds(L.latLngBounds(pts).pad(.3), { maxZoom: Math.max(map.getZoom(), 15), ...(o.fitPad ? o.fitPad() : {}) });
     }
     // Easier to click: dots near the pointer grow by half; a click that near opens the nearest
     const onMove = (e) => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
@@ -287,7 +294,7 @@
 
     const MARINE = ['Fish', 'Shellfish & snails', 'Other sea life', 'Seaweeds'];
     return {
-      nearest,
+      nearest, chosen: () => chosen,
       seaPoints: () => species.filter(s => MARINE.includes(groupOf(s.ic)[0])).flatMap(s => s.obs.filter(x => !x.gbif).map(x => toNztm(x.ll[1] > 180 ? x.ll[1] - 360 : x.ll[1], x.ll[0]))),
       ready: () => done,
       stop() { alive = false; layer.clearLayers(); map.off('mousemove', onMove); map.getContainer().removeEventListener('click', onPop); }

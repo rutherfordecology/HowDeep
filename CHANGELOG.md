@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0
+- HowDeep web on a phone: the map gets most of the screen. The panel is a short sheet showing one thing at a time; tap or drag its handle for the rest. Layers starts closed.
+- A reserve or area's species are a row to swipe along under the map. Picking one shows a small photo and its name, and the map moves so its dots are in the part you can see. Pop-ups and tapped spots keep clear of the sheet too.
+- Fix: the "Reading depths…" sign was stretched down the whole screen on phones.
+- Fix: on phones, the finish and undo buttons for a drawing were off the side of the screen, and a profile covered the panel.
+- On a computer, picking a species also keeps its dots clear of the panel.
+
 ## 1.7.0
 - Much faster. The map's depths are worked out by background workers (depth-worker.js), so the map no longer freezes while they load, and the working out itself is several times quicker (holes in the LiDAR filled a tile at a time instead of over and over; the LiDAR's edge kept once worked out). The depths are the same as before.
 - Finished map tiles are kept on the device for 14 days, within the same 300 MB, so a place looked at before comes back in about half a second.

@@ -69,8 +69,8 @@ async function mrDrawAll(map, list, opts = {}) {
   layer.addTo(map);
   const nL = list.filter(r => lidar.has(r.slug)).length, key = L.control({ position: opts.keyAt || 'bottomleft' });
   key.onAdd = () => { const d = L.DomUtil.create('div', 'mrkey'); d.innerHTML =
-    '<div><i style="background:#ffd23f"></i>Reserve with coastal LiDAR (' + nL + '): the seabed a metre at a time in 3D</div>' +
-    '<div><i style="background:#fff"></i>No coastal LiDAR yet (' + (list.length - nL) + '): only the coarse offshore grid</div>' +
+    '<div><i style="background:#ffd23f"></i>Reserve with coastal LiDAR (' + nL + ')<span class="long">: the seabed a metre at a time in 3D</span></div>' +
+    '<div><i style="background:#fff"></i>No coastal LiDAR yet (' + (list.length - nL) + ')<span class="long">: only the coarse offshore grid</span></div>' +
     '<div><i class="sq" style="background:rgba(255,61,127,.6);border-color:#ff3d7f"></i>LINZ coastal LiDAR</div>'; return d; };
   key.addTo(map);
   return { layer, lidar, key };
