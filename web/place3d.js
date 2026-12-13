@@ -4,7 +4,7 @@
      name:      for the title
      marks:     flags in the 3D, [{ lat, lon, label }]
      start:     { lat, lon }: where to open the 3D in a big area before there are sightings to go by
-     where:     words for that spot, e.g. 'where people snorkel, Pouawa'
+     where:     words for that spot, e.g. 'Pouawa'
      seaPoints: () => [[x, y], ...] NZTM of sea-life sightings in the area; the 3D opens where they cluster
    p.open(btn) opens it (where the sea life is in a big area; all of a small one); p.prep() builds that in the background.
    Inside the outline: coastal LiDAR, then land LiDAR (1 m or more above the sea), then out past the laser the offshore grid,
@@ -95,11 +95,12 @@
     async function open(btn) {
       const m = await prep(btn);
       if (!m.d.n) throw new Error('nothing to show here: no LiDAR, land or offshore grid');
-      const what = m.here === 'all' ? 'All of it, and 100 m round' : m.here === 'sea' ? 'Round where most of its sea life has been recorded, and 200 m round that' : m.here === 'start' ? 'Round ' + (o.where || 'the start') + ', and 200 m round' : 'The middle of it, and 200 m round';
+      const named = o.where && (m.here === 'sea' || m.here === 'start'); // the title says where already
+      const what = named ? '' : m.here === 'all' ? 'All of it, and 100 m round' : m.here === 'sea' ? 'Round where most of its sea life has been recorded, and 200 m round that' : m.here === 'start' ? 'Round the start, and 200 m round' : 'The middle of it, and 200 m round';
       open3d({ d: m.d, cell: m.cell, w: m.w, h: m.h, marks: o.marks || [], extent: EXTENT, tileCell: Math.max(8, m.cell),
         refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(q => q.d),
         title: (o.name || 'This area') + ' in 3D' + (m.here === 'sea' || m.here === 'start' ? ' · ' + (o.where || 'where most sea life has been recorded') : ''),
-        foot: FOOT(what + ': a point every ' + m.cell + ' m to start, sharper the nearer you are, down to every metre.') });
+        foot: FOOT((what ? what + ': a' : 'A') + ' point every ' + m.cell + ' m to start, sharper the nearer you are, down to every metre.') });
     }
     return { open, prep, inside, fromEdge, extent: EXTENT };
   }

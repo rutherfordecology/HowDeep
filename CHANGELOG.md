@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.1
+- Te Tapuwae o Rongokako: the 3D view's title just says Pouawa, without "where people snorkel", and the note under it no longer says what it's round.
+
 ## 1.8.0
 - HowDeep web on a phone: the map gets most of the screen. The panel is a short sheet showing one thing at a time; tap or drag its handle for the rest. Layers starts closed.
 - A reserve or area's species are a row to swipe along under the map. Picking one shows a small photo and its name, and the map moves so its dots are in the part you can see. Pop-ups and tapped spots keep clear of the sheet too.

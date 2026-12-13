@@ -5,7 +5,7 @@
 const MR_EXTRAS = {
   'te-tapuwae-o-rongokako': {
     facts: '2,452 ha of sea off Pouawa and Whangara, about 16 km north of Gisborne, set up in 1999 with the support of Ngāti Konohi, who hold mana whenua here.',
-    doc: 'https://www.doc.govt.nz/te-tapuwae-o-rongokako', start: { lat: -38.60846, lon: 178.19527 }, where: 'where people snorkel, Pouawa',
+    doc: 'https://www.doc.govt.nz/te-tapuwae-o-rongokako', start: { lat: -38.60846, lon: 178.19527 }, where: 'Pouawa',
     marks: [{ lat: -(38 + 36.412 / 60), lon: 178 + 11.474 / 60, label: 'Car park' }]
   }
 };
