@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.0
+- Nudibranchs are golden orbs while swimming, with their own line in the tally and bigger gold dots on the round map.
+- Points for what you find: 10 for a common species up to 100 for a very rare one, by how many times it's been recorded in New Zealand (GBIF). Nudibranchs are worth double. Only the first of each kind counts, and a find that isn't named to species gets 10.
+- Your finds are listed on the left with their points, newest first, and kept in your browser between dives. Start again clears them.
+- Seabirds and shorebirds recorded here float on the surface to find, up to 120 m away. They show while you're at the surface, and everything else once you dive.
+
 ## 1.13.0
 - Sea life markers are 3D up close: a glassy bubble in the group's colour with a solid question mark (a tick once opened) turning inside it. They stay sharp however near you get.
 - The markers only show once you dive. At the surface the view is clear, and the round map still shows where they are.

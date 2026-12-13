@@ -5,23 +5,26 @@
      life.kinds           Map of name => { id, name, common, inat, gbifKey, group, n (records), obs }, as photos.js wants them
      life.state           'loading', 'ok' or 'error'
    From iNaturalist (sightings with photos) and GBIF (surveys, museums, herbaria; not its copies of iNaturalist's, nor eBird).
-   Sea life only: fish, shellfish, other animals, seaweeds and seagrass, whales, dolphins and seals. Only records placed to within
+   Sea life only: nudibranchs, fish, shellfish, other animals, seaweeds and seagrass, whales, dolphins and seals, and birds of the sea and shore. Only records placed to within
    150 m, and not those iNaturalist hides the true place of.
    Needs depth-data.js (toNztm). */
 (() => {
   // Bright, to show up underwater
-  const GROUPS = { fish: ['Fish', '#ffa62b'], shell: ['Shellfish & snails', '#d9a3ff'], other: ['Other sea life', '#ff6f69'], weed: ['Seaweeds', '#a5e65a'], mammal: ['Sea mammals', '#ffffff'] };
+  const GROUPS = { nudi: ['Nudibranchs', '#ffd400'], fish: ['Fish', '#ffa62b'], shell: ['Shellfish & snails', '#d9a3ff'], other: ['Other sea life', '#ff6f69'], weed: ['Seaweeds', '#a5e65a'], mammal: ['Sea mammals', '#ffffff'], bird: ['Birds, at the surface', '#5b9bff'] };
   const R = 800, AGAIN = 450, APART = 40, ACC = 150;
   const INAT = '50c9509d-22c7-4a22-a47d-8c48425ef4a7', EBIRD = '4fa7b334-ce0d-4e88-aaae-2e0c138d049e';
   const PHYLA = [44, 52, 54, 50, 43, 105, 42, 53, 110, 106, 98, 36].map(k => '&phylumKey=' + k).join('');
   const json = async (u) => { for (let t = 0; ; t++) { try { const r = await fetch(u, { headers: { Accept: 'application/json' } }); if (!r.ok) throw new Error(new URL(u).host + ' returned ' + r.status); return await r.json(); } catch (e) { if (t === 2) throw e; await new Promise(ok => setTimeout(ok, 1500 * (t + 1))); } } };
   // By iNaturalist's tree; '' isn't sea life. Out: land snails, centipedes, earthworms and leeches, slaters, velvet worms, land flatworms
   const LAND = [47485, 144128, 63089, 84718, 51836, 84642];
+  // Birds of the sea and shore: petrels, penguins, shags and gannets, gulls and waders, ducks, herons, grebes, tropicbirds
+  const WATER = [67565, 67564, 71268, 67561, 6888, 67566, 67563, 67567], WATERS = /^(Procellariiformes|Sphenisciformes|Suliformes|Charadriiformes|Anseriformes|Pelecaniformes|Podicipediformes|Phaethontiformes)$/;
   function inatGroup(t) {
     const a = t.ancestor_ids || [], has = (...ids) => ids.some(i => a.includes(i)), ic = t.iconic_taxon_name;
     if (has(...LAND)) return '';
     if (ic === 'Actinopterygii' || has(196614)) return 'fish'; // and sharks and rays
-    if (ic === 'Mollusca') return 'shell';
+    if (ic === 'Mollusca') return has(47113) ? 'nudi' : 'shell'; // sea slugs of the order Nudibranchia
+    if (ic === 'Aves') return has(...WATER) ? 'bird' : '';
     if (ic === 'Mammalia') return has(152871, 41736, 41687) ? 'mammal' : '';
     if (ic === 'Chromista') return 'weed';
     if (ic === 'Plantae') return has(57774, 50863, 52615) ? 'weed' : '';
@@ -29,9 +32,10 @@
   }
   function gbifGroup(x) {
     const p = x.phylum, c = x.class;
+    if (c === 'Aves') return WATERS.test(x.order) ? 'bird' : '';
     if (p === 'Chordata') return !c || c === 'Elasmobranchii' || c === 'Holocephali' || /^(Actinopter|Teleost|Myxini|Petromyzont)/.test(c) ? 'fish' : /^(Ascidiacea|Thaliacea|Appendicularia)$/.test(c) ? 'other' :
       c === 'Mammalia' && (x.order === 'Cetacea' || /^(Otariidae|Phocidae|Delphinidae|Balaenopteridae|Ziphiidae|Phocoenidae|Physeteridae|Balaenidae)$/.test(x.family)) ? 'mammal' : '';
-    if (p === 'Mollusca') return x.order === 'Stylommatophora' ? '' : 'shell';
+    if (p === 'Mollusca') return x.order === 'Stylommatophora' ? '' : x.order === 'Nudibranchia' ? 'nudi' : 'shell';
     if (p === 'Arthropoda') return /^(Malacostraca|Maxillopoda|Thecostraca|Pycnogonida)$/.test(c) ? 'other' : '';
     if (p === 'Annelida') return c === 'Clitellata' ? '' : 'other';
     return ['Rhodophyta', 'Ochrophyta', 'Chlorophyta'].includes(p) ? 'weed' : 'other';
@@ -44,6 +48,7 @@
       let s = kinds.get(k.name);
       if (!s) kinds.set(k.name, s = { ...k, n: 0, obs: [], at: [] });
       if (k.inat && !s.inat) { s.inat = s.id = k.inat; s.common = k.common; s.group = k.group; }
+      if (k.common && !s.common) s.common = k.common;
       if (k.gbifKey && !s.gbifKey) s.gbifKey = k.gbifKey;
       s.n++; if (r.ph && s.obs.length < 12) s.obs.push({ id: r.inat, ph: r.ph });
       const [E, N] = toNztm(r.lon, r.lat);
@@ -53,15 +58,16 @@
       const p = Math.round(E / 3) + '/' + Math.round(N / 3), i = piles.get(p) || 0, far = 2.5 * Math.sqrt(i), turn = i * 2.4; piles.set(p, i + 1);
       list.push({ ...r, E: E + far * Math.cos(turn), N: N + far * Math.sin(turn), kind: s, group: s.group, up: s.group === 'fish' || s.group === 'mammal' ? 1 + (list.length * .618 % 1) * 1.6 : .45 });
     }
-    async function inat(lat, lon) {
-      for (let page = 0, below = 0; page < 4; page++) {
+    async function inat(lat, lon, what, pages) {
+      for (let page = 0, below = 0; page < pages; page++) {
         const j = await json('https://api.inaturalist.org/v1/observations?lat=' + lat.toFixed(5) + '&lng=' + lon.toFixed(5) + '&radius=' + R / 1000 + '&photos=true&verifiable=true&acc_below=' + (ACC + 1) +
-          '&iconic_taxa=Actinopterygii,Mollusca,Animalia,Chromista,Plantae,Mammalia&per_page=200&order_by=id&order=desc' + (below ? '&id_below=' + below : ''));
+          '&iconic_taxa=' + what + '&per_page=200&order_by=id&order=desc' + (below ? '&id_below=' + below : ''));
         for (const x of j.results) {
           const t = x.taxon, g = x.geojson && x.geojson.coordinates, group = t && inatGroup(t);
           if (!group || !g || x.obscured || !(x.public_positional_accuracy <= ACC) || x.public_positional_accuracy == null) continue;
           const ph = (x.photos || []).find(p => p.license_code);
-          add({ id: t.id, inat: t.id, name: t.name, common: t.preferred_common_name || '', group },
+          const sub = /^(subspecies|variety|form)$/.test(t.rank) && t.min_species_taxon_id, id = sub || t.id; // counted as its species
+          add({ id, inat: id, name: sub ? t.name.split(' ').slice(0, 2).join(' ') : t.name, common: !sub && t.preferred_common_name || '', group },
             { id: 'i' + x.id, inat: x.id, lon: g[0], lat: g[1], when: x.observed_on || '', who: (x.user && (x.user.name || x.user.login)) || '', by: 'iNaturalist', href: 'https://www.inaturalist.org/observations/' + x.id, ph: ph ? { url: ph.url, by: ph.attribution } : null });
         }
         if (j.results.length < 200) return; below = j.results[j.results.length - 1].id;
@@ -86,7 +92,7 @@
       const [E, N] = toNztm(lon, lat);
       if (busy || performance.now() < waitTo || done.some(([a, b]) => Math.hypot(a - E, b - N) < AGAIN)) return;
       busy = true; life.state = 'loading';
-      const got = await Promise.allSettled([inat(lat, lon), gbif(lat, lon)]), bad = got.filter(g => g.status === 'rejected');
+      const got = await Promise.allSettled([inat(lat, lon, 'Actinopterygii,Mollusca,Animalia,Chromista,Plantae,Mammalia', 4).then(() => inat(lat, lon, 'Aves', 2)), gbif(lat, lon)]), bad = got.filter(g => g.status === 'rejected');
       for (const b of bad) console.warn(b.reason);
       if (bad.length) waitTo = performance.now() + 3e4; else done.push([E, N]); // one didn't answer: again in a while
       life.state = bad.length === 2 ? 'error' : 'ok'; busy = false;

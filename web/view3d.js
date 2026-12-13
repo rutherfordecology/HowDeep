@@ -15,7 +15,7 @@
    A round map of the aerial photos shows where you are; see miniMap.
      dive (optional): { lat, lon, face }: start swimming there at once, facing face ([x, y] NZTM) if given. swimIn (optional): (x, y) => bool, NZTM: where you may swim with no
             ground known (over a hole in the readings), so you don't swim off the edge into nothing. noSwim (optional): no Swim button
-   With sealife.js, there are markers in the water for what's been recorded there, to swim to and open; see LIFE.
+   With sealife.js and finds.js, there are markers in the water for what's been recorded there, to swim to and open, for points; see LIFE.
    drop3d() frees the graphics memory when the data changes; close3d() shuts the view.
    Needs depth-core.js (RAMP, SCALES, tidy, ddm, toLonLat, $) and howdeep.css (.v3d). */
 (() => {
@@ -477,11 +477,12 @@
   }
   /* Sea life to find (sealife.js): each record is a marker by the seabed in its group's colour with a ? on it, and what it is only
      shows once you swim within reach and open it (a click, a tap or E). Where the sea's too shallow to swim, or it was placed on the
-     shore, it moves up to 25 m to the nearest water that isn't. They only show once you dive; from the surface, the round map has them. */
-  const LIFE = { see: 60, reach: 10, solid: 20, on: true }; // solid: nearer than this, a 3D bubble rather than a flat picture
+     shore, it moves up to 25 m to the nearest water that isn't. They only show once you dive; from the surface, the round map has them.
+     Birds are the other way about: they float on the water, and show only from the surface. */
+  const LIFE = { see: 60, seeBirds: 120, reach: 10, solid: 20, on: true }; // solid: nearer than this, a 3D bubble rather than a flat picture
   try { LIFE.on = localStorage.getItem('howdeep.web.life') !== '0'; } catch (e) {}
   let caught = null; // the marker whose card is open
-  const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = Object.assign(seaLife(), { found: new Set() })) : null;
+  const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = Object.assign(seaLife(), { found: new Set(window.finds ? finds.list.map(f => f.name) : []) })) : null;
   const faces = new Map(); // the markers' pictures, by colour and mark
   function face(col, mark) {
     const k = col + mark; if (faces.has(k)) return faces.get(k);
@@ -497,6 +498,7 @@
   /* Up close, a marker is a glassy bubble in its colour with a solid ? (or a tick) in it, so it's sharp however near you get.
      Shapes and materials are made once and shared. */
   let solids = null;
+  const GOLD = '#ffd400'; // nudibranchs: a golden orb, solid rather than glassy
   function solid(col, open) {
     if (!solids) {
       const v = (x, y) => new THREE.Vector3(x, y, 0), bar = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 64, r, 14);
@@ -507,16 +509,22 @@
     }
     const k = col + open; let m = solids.mats.get(k);
     if (!m) {
-      m = { glyph: new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x8a9499, specular: 0x666666, shininess: 60, transparent: true }), // transparent only to be drawn late
-        bubble: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uCol: { value: new THREE.Color(col) }, uA: { value: open ? .55 : 1 } },
+      const gold = col === GOLD;
+      m = { glyph: new THREE.MeshPhongMaterial({ color: gold ? 0x4a2c00 : 0xffffff, emissive: gold ? 0x2a1700 : 0x8a9499, specular: 0x666666, shininess: 60, transparent: true }), // transparent only to be drawn late
+        bubble: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uCol: { value: new THREE.Color(col) }, uA: { value: open ? .55 : 1 }, uGold: { value: gold ? 1 : 0 } },
           vertexShader: 'varying vec3 vN, vP; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
-          fragmentShader: `uniform vec3 uCol; uniform float uA; varying vec3 vN, vP;
+          fragmentShader: `uniform vec3 uCol; uniform float uA, uGold; varying vec3 vN, vP;
             void main() {
               vec3 n = normalize(vN), v = normalize(cameraPosition - vP); float rim = pow(1. - max(dot(n, v), 0.), 2.2);
               float shine = pow(max(dot(reflect(-v, n), normalize(vec3(-.5, 1., -.4))), 0.), 50.), sky = smoothstep(.2, 1., n.y) * .25;
+              if (uGold > .5) { // polished metal: dark gold to pale by which way it faces, with the mark showing through the middle
+                float lit = clamp(dot(n, normalize(vec3(-.5, 1., -.4))) * .5 + .5, 0., 1.);
+                vec3 c = mix(vec3(.62, .36, .02), vec3(1., .82, .16), smoothstep(.1, .6, lit)); c = mix(c, vec3(1., .97, .75), smoothstep(.72, 1., lit) * .7 + shine);
+                gl_FragColor = vec4(min(c, 1.), clamp(.3 + rim * 1.6 + shine, 0., 1.) * mix(.7, 1., uA)); return;
+              }
               gl_FragColor = vec4(mix(uCol * (.82 + sky), vec3(1.), clamp(rim * .55 + shine, 0., 1.)), clamp((.1 + rim * .9 + shine) * uA, 0., 1.));
             }` }) };
-      m.back = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(.86), transparent: true, opacity: open ? .4 : .82, depthWrite: false, side: THREE.BackSide }); // most of the colour, behind the mark so it stands out
+      m.back = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(gold ? 1 : .86), transparent: true, opacity: gold ? (open ? .7 : .97) : open ? .4 : .82, depthWrite: false, side: THREE.BackSide }); // most of the colour, behind the mark so it stands out
       solids.mats.set(k, m);
     }
     const g = new THREE.Group(), glyph = new THREE.Group(); g.userData.glyph = glyph; g.add(glyph);
@@ -529,7 +537,7 @@
     const wet = (a, b) => { const q = ground(a, b); return q && q[0] <= -SWIM.min - .2; };
     r.x = null;
     if (wet(x, z)) { r.x = x; r.z = z; return; }
-    for (const far of [5, 10, 15, 20, 25]) for (let i = 0; i < 8; i++) { const a = x + far * Math.cos(i * Math.PI / 4), b = z + far * Math.sin(i * Math.PI / 4); if (wet(a, b)) { r.x = a; r.z = b; return; } }
+    for (const far of r.group === 'bird' ? [5, 10, 15, 20, 25, 40, 60] : [5, 10, 15, 20, 25]) for (let i = 0; i < 8; i++) { const a = x + far * Math.cos(i * Math.PI / 4), b = z + far * Math.sin(i * Math.PI / 4); if (wet(a, b)) { r.x = a; r.z = b; return; } }
   }
   const dropSolid = (r) => { if (r.ball) { view.scene.remove(r.ball); r.ball = null; } };
   const dropSprite = (r) => { if (!r.sp) return; dropSolid(r); view.scene.remove(r.sp); r.sp.material.dispose(); r.sp = null; };
@@ -542,11 +550,11 @@
       for (const r of L.list) if (r.x === undefined) settle(r);
       score(L);
     }
-    if (s.h >= 0) { L.list.forEach(dropSprite); $('v3dAsk').hidden = true; return; } // only underwater
-    const see = LIFE.see;
+    const above = s.h >= 0, see = above ? LIFE.seeBirds : LIFE.see, pxPerM = view.renderer.domElement.clientHeight / (2 * Math.tan(view.camera.fov * Math.PI / 360));
     let near = null, nd = Infinity;
     for (const r of L.list) {
       if (r.x == null) continue;
+      if ((r.group === 'bird') !== above) { dropSprite(r); continue; } // birds at the surface, the rest underwater
       const d2 = Math.hypot(r.x - s.x, r.z - s.z);
       if (d2 > see) { dropSprite(r); continue; }
       if (!r.g || !(now < r.again)) { r.g = ground(r.x, r.z); r.again = now + 400 + Math.random() * 200; } // the ground sharpens as you near it
@@ -554,9 +562,10 @@
       if (!r.sp) { r.sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: null, transparent: true, depthWrite: false })); r.sp.renderOrder = 6; view.scene.add(r.sp); r.near = null; }
       const free = r.up > .5; // fish swim: at the depth they were recorded, if that's known
       r.h = Math.max(g[0] + .4, Math.min(-.4, free && r.depth && -r.depth > g[0] + .4 ? -r.depth : g[0] + r.up + (free ? Math.sin(now / 900 + r.E) * .15 : 0)));
+      if (above) r.h = .5 + Math.sin(now / 800 + r.E) * .07; // bobbing on the water
       r.far = Math.hypot(d2, r.h - s.h);
-      r.sp.position.set(r.x, (r.h - b.mid) * v3.exag, r.z);
-      const close = r.far < LIFE.reach, size = (r.open ? .9 : 1.25) * (close && !r.open ? 1.12 + Math.sin(now / 260) * .05 : 1); r.sp.scale.setScalar(size);
+      r.sp.position.set(r.x, above ? r.h - b.mid * v3.exag : (r.h - b.mid) * v3.exag, r.z);
+      const close = r.far < LIFE.reach, size = Math.max(above ? 24 * r.far / pxPerM : 0, (r.open ? .9 : 1.25) * (r.group === 'nudi' ? 1.2 : 1)) * (close && !r.open ? 1.12 + Math.sin(now / 260) * .05 : 1); r.sp.scale.setScalar(size);
       const solidNow = r.far < LIFE.solid + (r.near ? 1 : 0); // a little slack, so it doesn't flick between the two
       if (solidNow !== r.near) {
         r.near = solidNow; r.sp.material.map = face(L.groups[r.group][1], solidNow ? '' : r.open ? '✓' : '?'); r.sp.material.needsUpdate = true;
@@ -566,7 +575,7 @@
         r.ball.position.copy(r.sp.position); r.ball.scale.setScalar(size / 1.25);
         r.ball.userData.glyph.rotation.y = Math.atan2(s.x - r.x, s.z - r.z) + Math.sin(now / 900 + r.N) * (r.open ? .25 : .7);
       }
-      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / 20)) * (r.open ? .6 : 1) * (r.near ? .55 : 1);
+      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / 20)) * (r.open ? .6 : 1) * (r.near && r.group !== 'nudi' ? .55 : 1);
       if (close && !r.open && r.far < nd && onScreen(r) && !hiddenBy(r)) { nd = r.far; near = r; }
     }
     const ask = $('v3dAsk'); ask.hidden = !near || !!caught;
@@ -596,32 +605,45 @@
   let sayT = 0;
   function say(t) { const e = $('v3dSay'); e.textContent = t; e.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { e.hidden = true; }, 1800); }
   function open(r, L) {
-    const k = r.kind, fresh = !L.found.has(k.name), box = $('v3dCard'), relock = document.pointerLockElement === view.renderer.domElement;
+    const k = r.kind, f = finds.add(k, r.href), fresh = f.fresh, e = f.entry, box = $('v3dCard'), relock = document.pointerLockElement === view.renderer.domElement;
     L.found.add(k.name); r.open = true; dropSprite(r); caught = r; r.relock = relock; letGo();
     if (relock) document.exitPointerLock(); // the mouse, for the card
     const obs = r.ph ? [{ id: r.inat, ph: r.ph }, ...k.obs.filter(o => o.id !== r.inat)] : k.obs, col = L.groups[k.group][1];
     const words = () => {
       const deep = r.depth ? ', ' + r.depth + ' m down' : '';
-      box.querySelector('.say').innerHTML = '<span class="tag"><i style="background:' + col + '"></i>' + esc(L.groups[k.group][0]) + (fresh ? ' · new find' : ' · found before') + '</span><b>' + esc(k.common || k.name) + '</b>' + (k.common ? '<em>' + esc(k.name) + '</em>' : '') +
+      box.querySelector('.say').innerHTML = '<span class="tag"><i style="background:' + col + '"></i>' + esc(L.groups[k.group][0]) + (fresh ? ' · new find' : ' · found before') + '</span>' +
+        '<span class="pts' + (k.group === 'nudi' ? ' gold' : '') + '">' + (e.pts == null ? 'Working out its points…' : (fresh ? '+' : '') + e.pts + ' points · ' + esc(e.tier) + (k.group === 'nudi' ? ' · nudibranch, so double' : '')) + '</span><b>' + esc(k.common || k.name) + '</b>' + (k.common ? '<em>' + esc(k.name) + '</em>' : '') +
         '<p>Recorded near here ' + (r.when ? esc(r.when) : '(no date)') + (r.who ? ', ' + esc(r.who) : '') + esc(deep) + '. ' + k.n + ' record' + (k.n > 1 ? 's' : '') + ' round here. <a href="' + esc(r.href) + '" target="_blank" rel="noopener">On ' + r.by + '</a></p>';
     };
     box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><div class="spv"></div><div class="say"></div>'; words(); box.hidden = false; $('v3dHud').classList.add('carded');
     box.querySelector('.v3d-info-x').onclick = uncatch;
     const look = { name: k.name, common: k.common, id: k.id, inat: k.inat, gbifKey: k.gbifKey, obs };
     if (window.spViewer) spViewer(box.querySelector('.spv'), look);
-    if (!k.common && !k.inat && !k.asked) { // known only to GBIF: its everyday name from iNaturalist
+    if (!k.common && !k.asked) { // known only to GBIF, or by a subspecies: its everyday name from iNaturalist
       k.asked = true;
-      fetch('https://api.inaturalist.org/v1/taxa?per_page=5&q=' + encodeURIComponent(k.name)).then(q => q.json()).then(j => { const t = (j.results || []).find(q => q.name === k.name); if (t && t.preferred_common_name) { k.common = t.preferred_common_name; if (caught === r) words(); } }).catch(() => {});
+      fetch('https://api.inaturalist.org/v1/taxa?per_page=5&q=' + encodeURIComponent(k.name)).then(q => q.json()).then(j => { const t = (j.results || []).find(q => q.name === k.name); if (t && t.preferred_common_name) { k.common = t.preferred_common_name; finds.named(k.name, k.common); if (caught === r) words(); } }).catch(() => {});
     }
     score(L);
+    finds.rate(e).catch(er => console.warn('points', er)).then(() => { if (caught === r) words(); if (swim && model && model.life === L) score(L); });
   }
   function uncatch() { if (!caught) return; caught = null; $('v3dCard').hidden = true; $('v3dCard').innerHTML = ''; $('v3dHud').classList.remove('carded'); }
   function score(L) { // how many kinds of each group you've found, of those with a marker
     const kinds = new Map(); for (const r of L.list) if (r.x != null) kinds.set(r.kind.name, r.kind.group);
     const all = [...kinds], got = (l) => l.filter(([n]) => L.found.has(n)).length, box = $('v3dLife');
-    const html = '<b>' + (all.length ? 'Found ' + got(all) + ' of ' + all.length + ' kinds' : L.state === 'loading' ? 'Looking for sea life…' : L.state === 'error' ? 'Sea life didn’t load; trying again soon' : 'No sea life recorded here yet') + '</b>' +
+    const html = '<b>' + (all.length ? 'Found ' + got(all) + ' of ' + all.length + ' kinds here' : L.state === 'loading' ? 'Looking for sea life…' : L.state === 'error' ? 'Sea life didn’t load; trying again soon' : 'No sea life recorded here yet') + '</b>' +
       Object.entries(L.groups).map(([g, [name, col]]) => { const l = all.filter(q => q[1] === g); return l.length ? '<span><i style="background:' + col + '"></i><u>' + name + '</u> ' + got(l) + '/' + l.length + '</span>' : ''; }).join('');
-    if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; } box.hidden = false;
+    finds.catchUp();
+    const mine = finds.list, pts = finds.total(), more = !mine.length ? '' : '<div class="mine"><b>' + pts.toLocaleString('en-NZ') + ' points</b><em>' + mine.length + ' kind' + (mine.length > 1 ? 's' : '') + ' found, newest first</em><ol>' +
+      mine.map(f => '<li title="' + esc(f.name + (f.tier ? ': ' + f.tier.toLowerCase() : '') + (f.n != null ? ', ' + f.n.toLocaleString('en-NZ') + ' records in New Zealand' : '')) + '"><i style="background:' + (L.groups[f.group] || ['', '#fff'])[1] + '"></i><a href="' + esc(f.href) + '" target="_blank" rel="noopener">' + esc(f.common || f.name) + '</a><u>' + (f.pts == null ? '…' : f.pts) + '</u></li>').join('') +
+      '</ol><em>Rarer in New Zealand, more points. Nudibranchs count double.</em><button type="button">Start again</button></div>';
+    if (box.dataset.html !== html + more) {
+      const ol = box.querySelector('ol'), at = ol && ol.children.length === mine.length ? ol.scrollTop : 0; box.innerHTML = html + more; box.dataset.html = html + more;
+      if (more) {
+        box.querySelector('ol').scrollTop = at;
+        box.querySelector('button').onclick = () => { letGo(); if (!confirm('Clear your list of finds and your points?')) return; finds.clear(); L.found.clear(); uncatch(); for (const r of L.list) if (r.open) { r.open = false; dropSprite(r); } score(L); };
+      }
+    }
+    box.hidden = false;
   }
   /* The round map while swimming: the aerial photos from above, turned so ahead is up, you in the middle, N on the rim.
      M, or a click or tap on it, changes how far it shows. Where there's no photo that close in, a wider one is stretched. */
@@ -664,7 +686,7 @@
     for (const f of view.flags || []) { const [x, y] = spot(f.userData.x, f.userData.z); g.beginPath(); g.arc(x, y, 4, 0, 7); g.fillStyle = '#e2453c'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke(); }
     const L = lifeOf(); if (L) for (const r of L.list) { // sea life: a dot in its group's colour, a ring once it's found
       if (r.x == null) continue; const [x, y] = spot(r.x, r.z); if (Math.hypot(x, y) > R) continue;
-      g.beginPath(); g.arc(x, y, r.open ? 3 : 2.6, 0, 7); g.lineWidth = r.open ? 1.5 : 1; g.strokeStyle = r.open ? L.groups[r.group][1] : 'rgba(0,0,0,.55)'; if (!r.open) { g.fillStyle = L.groups[r.group][1]; g.fill(); } g.stroke();
+      g.beginPath(); g.arc(x, y, (r.open ? 3 : 2.6) + (r.group === 'nudi' ? 1.4 : 0), 0, 7); g.lineWidth = r.open ? 1.5 : 1; g.strokeStyle = r.open ? L.groups[r.group][1] : 'rgba(0,0,0,.55)'; if (!r.open) { g.fillStyle = L.groups[r.group][1]; g.fill(); } g.stroke();
     }
     const half = Math.atan(Math.tan(view.camera.fov * Math.PI / 360) * view.camera.aspect), beam = g.createRadialGradient(0, 0, 0, 0, 0, R * .6); // what you're looking at
     beam.addColorStop(0, 'rgba(255,255,255,.5)'); beam.addColorStop(1, 'rgba(255,255,255,0)');
