@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.3
+- HowDeep web: the marine reserves key is at the bottom right, above the zoom buttons, so it no longer covers Rakiura and the south; narrower to suit.
+
 ## 1.6.2
 - Desktop: "by Rutherford ecology" under the HowDeep name is larger (14.5 px, was 12).
 

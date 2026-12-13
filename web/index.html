@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.6.2">
+<link rel="stylesheet" href="../howdeep.css?v=1.6.3">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -42,10 +42,10 @@
 @media (max-width: 760px) { .mrbar { display: none; } }
 .aname { font-size: 19px; line-height: 1.2; margin: 2px 0 4px; }
 .facts { font-size: 13px; color: var(--grey); line-height: 1.45; margin: 0 0 6px; } .facts a { color: inherit; }
-.mrkey { background: rgba(255,255,255,.93); padding: 8px 10px; font: 12.5px/1.6 var(--font); color: #222; box-shadow: 0 1px 6px rgba(0,0,0,.3); margin-left: 410px !important; }
+.mrkey { background: rgba(255,255,255,.93); padding: 8px 10px; font: 12.5px/1.6 var(--font); color: #222; box-shadow: 0 1px 6px rgba(0,0,0,.3); width: 250px; }
+.mrkey div { padding-left: 18px; text-indent: -18px; line-height: 1.35; } .mrkey div + div { margin-top: 4px; }
 .mrkey i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #111; margin-right: 7px; vertical-align: -1px; }
 .mrkey i.sq { border-radius: 2px; border-width: 2px; }
-@media (max-width: 1100px) { .mrkey { margin-bottom: 62px !important; } }
 #areaBox .btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 </style>
 </head>
@@ -121,14 +121,14 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-core.js?v=1.6.2"></script>
-<script src="photos.js?v=1.6.2"></script>
-<script src="reserves/reserves.js?v=1.6.2"></script>
-<script src="place3d.js?v=1.6.2"></script>
-<script src="species.js?v=1.6.2"></script>
-<script src="view3d.js?v=1.6.2"></script>
+<script src="../depth-core.js?v=1.6.3"></script>
+<script src="photos.js?v=1.6.3"></script>
+<script src="reserves/reserves.js?v=1.6.3"></script>
+<script src="place3d.js?v=1.6.3"></script>
+<script src="species.js?v=1.6.3"></script>
+<script src="view3d.js?v=1.6.3"></script>
 <script>
-const VERSION = '1.6.2';
+const VERSION = '1.6.3';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 document.documentElement.style.setProperty('--panel-h', '0px');
 
@@ -328,7 +328,7 @@ async function drawReserves() {
   if (mrDrawn) { mrDrawn.layer.remove(); mrDrawn.key.remove(); mrDrawn = null; }
   for (const b of $('mrSeg').children) b.classList.toggle('on', (b.dataset.v === '1') === mrShown);
   if (!mrShown || !MR.length) return;
-  mrDrawn = await mrDrawAll(map, MR, { pane: 'mr', lidarLayer: false, onPick: selectReserve });
+  mrDrawn = await mrDrawAll(map, MR, { pane: 'mr', lidarLayer: false, keyAt: 'bottomright', onPick: selectReserve });
   shade(area && area.sh.kind === 'reserve' && area.sh.r.slug);
   const k = mrDrawn.key.getContainer(), keyShow = () => { k.style.display = map.getZoom() < 9 ? '' : 'none'; };
   map.on('zoomend', keyShow); keyShow();
