@@ -8,6 +8,8 @@
      seaPoints: () => [[x, y], ...] NZTM of sea-life sightings in the area; the 3D opens where they cluster
      dive:      { lat, lon }: open swimming there
      at, reach: [x, y] NZTM and metres: open with just that much round that point; the rest loads as you go (a dive's outline is far wider)
+     tide:      metres to raise the sea by; every height is then from that level
+     reserves:  () => the marine reserves, [{ slug, name, short, rings }]: their boundaries are drawn, and a dive that starts in one is its challenge
      noSwim:    () => true to leave out the Swim button
    p.open(btn, dive) opens it (where the sea life is in a big area; all of a small one), swimming at dive if given; p.prep() builds that in the background.
    Inside the outline: coastal LiDAR, then land LiDAR (1 m or more above the sea), then out past the laser the offshore grid,
@@ -66,7 +68,7 @@
           if (!(h === h) && inR && fill[r * W + c]) { const q = toLonLat(x, y), g = adj(x, y, sea.at(east(q[0]), q[1])); if (g < 0) { h = g; k = 2; } }
           if (!inR && !(h >= 0)) continue; // beside the area, only the shore
           if (!(h === h)) continue;
-          PX[n] = x - ox; PY[n] = y - oy; PH[n] = h; PK[n] = k; n++;
+          PX[n] = x - ox; PY[n] = y - oy; PH[n] = h - (o.tide || 0); PK[n] = k; n++;
         }
         if (r % 40 === 39) await new Promise(ok => setTimeout(ok));
       }
@@ -101,10 +103,10 @@
     async function open(btn, dive = o.dive) {
       const m = await prep(btn);
       if (!m.d.n) throw new Error('nothing to show here: no LiDAR, land or offshore grid');
-      open3d({ d: m.d, cell: m.cell, w: m.w, h: m.h, marks: o.marks || [], dive, noSwim: !!(o.noSwim && o.noSwim()), swimIn: inside, extent: EXTENT, tileCell: Math.max(8, m.cell),
+      open3d({ d: m.d, cell: m.cell, w: m.w, h: m.h, marks: o.marks || [], dive, tide: o.tide || 0, reserves: o.reserves, noSwim: !!(o.noSwim && o.noSwim()), swimIn: inside, extent: EXTENT, tileCell: Math.max(8, m.cell),
         refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(q => q.d),
         title: (o.title || (o.name || 'This area') + ' in 3D') + (o.where && (m.here === 'sea' || m.here === 'start') ? ' · ' + o.where : ''),
-        foot: FOOT });
+        foot: FOOT + (o.tide ? ' Sea raised ' + o.tide + ' m for a spring high tide.' : '') });
     }
     return { open, prep, inside, fromEdge, extent: EXTENT };
   }

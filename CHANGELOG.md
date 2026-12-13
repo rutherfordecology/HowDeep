@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.16.0
+- Marine reserve challenge: a dive that starts in a reserve is its challenge, with points and a leaderboard for that reserve. Its boundary stands in the water in yellow, and you stay inside it.
+- Anywhere else, a dive is for exploring: markers have the species' names on, there are no points, and you can swim as far as you like, through reserves too.
+- Reserve boundaries show in the 3D view and on the round map, and a reserve's panel says it's a marine reserve.
+- An area you've drawn that's too shallow to swim in offers a spring high tide: 0.3 m more water, or up to 0.9 m if that's what it takes.
+- Sea life is looked up ahead of you as you swim, so it's there when you arrive. Drawing an area only sets where a dive starts; you can swim on out of it.
+- Points are a tenth of what they were: 1 for a common species up to 10 for a very rare one, nudibranchs still double. Finds you already have are converted.
+- The points for a new find pop up as you open it.
+- The species card goes away when you start moving.
+- The mouse wheel zooms the round map while you swim, from 60 m to 4 km across. Clicking it or M still steps through three sizes.
+- Sea life shows through the surface once you're within about 6 m of it, and so do birds from underneath.
+
 ## 1.15.0
 - A leaderboard for points from sea life found while swimming: the top 20, with your place. Put a name in to add your score, update it as you find more, or take yourself off. It's in the panel, and in your list of finds while swimming.
 

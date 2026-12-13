@@ -188,6 +188,12 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .v3d-card .pts { display: block; margin-top: 3px; font-weight: 600; color: var(--base); } .v3d-card .pts.gold { color: #8a6100; }
 .v3d-aim { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,.75); box-shadow: 0 0 2px #000; }
 .v3d-ask { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); padding: 5px 12px; background: rgba(8,32,46,.8); color: #fff; border-radius: 4px; font-size: 14px; white-space: nowrap; }
+.v3d-pop { position: absolute; left: 50%; top: 52px; z-index: 3; transform: translateX(-50%); padding: 6px 18px 8px; background: rgba(8,32,46,.88); color: #fff; border-radius: 8px; font-size: 18px; font-weight: 600; text-align: center; white-space: nowrap; pointer-events: none; animation: v3dpop 2.8s ease-out both; }
+.v3d-pop.intro { white-space: normal; width: max-content; max-width: min(340px, calc(100% - 40px)); box-sizing: border-box; font-size: 20px; line-height: 1.25; animation-duration: 5.5s; border: 2px solid #ffd23f; }
+.v3d-life .mode { display: block; margin: 0 0 6px; padding: 4px 8px; background: rgba(255,255,255,.16); border-radius: 3px; font-size: 13px; line-height: 1.3; } .v3d-life .mode.res { background: #ffd23f; color: #17242c; } .v3d-life .mode small { display: block; font-size: 11px; font-weight: 500; }
+.v3d-pop[hidden] { display: none; } .v3d-pop b { font-size: 34px; line-height: 1.1; } .v3d-pop small { display: block; font-size: 12px; font-weight: 400; opacity: .85; } .v3d-pop.gold b { color: #ffd400; }
+@keyframes v3dpop { 0% { opacity: 0; transform: translateX(-50%) scale(.6); } 8% { opacity: 1; transform: translateX(-50%) scale(1.12); } 14%, 82% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; transform: translateX(-50%) translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { .v3d-pop { animation: none; } }
 .v3d-ask .t { display: none; } .carded .v3d-aim { display: none; }
 .v3d-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 320px; max-width: calc(100% - 20px); max-height: calc(100% - 20px); overflow: auto; background: var(--bg); color: var(--text); border-radius: 8px; box-shadow: 0 6px 30px rgba(0,0,0,.5); pointer-events: auto; animation: v3dcard .28s ease-out; z-index: 3; }
 @keyframes v3dcard { from { transform: translate(-50%, -50%) scale(.6) rotateY(80deg); opacity: 0; } }
