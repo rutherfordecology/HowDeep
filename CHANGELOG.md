@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.1
+- The button that starts a marine reserve's dive now says Dive Challenge.
+
 ## 1.16.0
 - Marine reserve challenge: a dive that starts in a reserve is its challenge, with points and a leaderboard for that reserve. Its boundary stands in the water in yellow, and you stay inside it.
 - Anywhere else, a dive is for exploring: markers have the species' names on, there are no points, and you can swim as far as you like, through reserves too.
