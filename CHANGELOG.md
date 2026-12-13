@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.2
+- HowDeep web: the "This spot" reading (coordinates, survey) is gone from the panel: the depth is in the bubble beside the spot. Inside a reserve you haven't opened, the panel still offers it.
+- Both versions: click the spot again to clear it, on a computer too.
+
 ## 1.9.1
 - Species: far fewer tiles with no photo. Kinds that arrived while photos were being looked up were skipped, and one busy answer from iNaturalist meant no photo for good. The species' own photo now comes with its sightings, the rest are looked up 30 at a time and tried again if it's busy.
 

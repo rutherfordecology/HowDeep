@@ -284,8 +284,8 @@ function spotBubble(mark, t, direction = 'auto') {
   if (typeof t !== 'string') t = !t.src ? 'No data' : (t.src === 'gebco' ? '≈ ' + Math.abs(Math.round(t.h)) : (t.est ? '≈ ' : '') + Math.abs(t.h).toFixed(1)) + ' m' + (t.h < 0 ? '' : ' above sea level');
   mark.unbindTooltip().bindTooltip(t, { permanent: true, direction, offset: [direction === 'left' ? -12 : 12, 0], opacity: 1, className: 'spot-tip' });
 }
-// Whether a tap was on the spot already showing (on a phone, that clears it)
-const onSpot = (e) => !wide() && spot && map.latLngToContainerPoint(spot).distanceTo(e.containerPoint) < 22;
+// Whether a click was on the spot already showing, which clears it
+const onSpot = (e) => spot && map.latLngToContainerPoint(spot).distanceTo(e.containerPoint) < 22;
 const wide = () => matchMedia('(min-width: 761px)').matches;
 
 /* ---------- sharing the view: the phone's share sheet where there is one, else the link is copied ---------- */
