@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.8
+- Contours: which spacings fit now goes by how crowded the lines would be on screen, not just the range of depths, so 1 m contours are greyed out over rough reef until you're close enough to read them.
+
 ## 1.6.7
 - HowDeep web: one marine reserves button, not two. The bar on the map stays; the panel's button now shows only on phones, where there's no bar.
 - Offline's hover explanation reworded.

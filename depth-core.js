@@ -409,10 +409,11 @@ const look = { base: store.get('base', 'aerial') === 'map' ? 'map' : 'aerial', o
 
 // The depth that gets the darkest blue: one of these, or worked out from what's on screen
 const SCALES = [0, 2, 3, 5, 8, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000];
-let autoDeep = 3000, span = 3000; // span: shallowest to deepest water on screen, for what contours fit
+let autoDeep = 3000, rough = 10; // rough: metres the seabed changes per pixel where it's busiest on screen, for what contours fit
 const deepest = () => SCALES[look.scale] || autoDeep;
 const tidy = (d) => [1, 2, 5, 10, 20, 50, 100, 200].find(v => v >= d) || 500;
-const finest = () => span > 80 ? tidy(span / 40) : 1; // contours closer than this would fill the map
+const CROWD = .13; // at most about this share of pixels on contour lines, where they're closest
+const finest = () => tidy(rough / CROWD); // contours closer than this would fill the map
 const contourStep = () => look.contours && Math.max(look.contours < 0 ? tidy(deepest() / 10) : look.contours, finest());
 const GAMMA = () => deepest() >= 200 ? .5 : 1; // over deep water, more of the colours go to the shelf
 // Sand through turquoise to navy
@@ -537,7 +538,7 @@ const DepthLayer = L.GridLayer.extend({
 });
 /* Auto colours: the darkest blue goes to about the deepest water on screen. And which contours fit. */
 function autoScale() {
-  const v = [], b = map.getPixelBounds(undefined, depths._tileZoom);
+  const v = [], slopes = [], b = map.getPixelBounds(undefined, depths._tileZoom);
   for (const k in depths._tiles) {
     const t = depths._tiles[k], g = t.el._g;
     if (!g || t.coords.z !== depths._tileZoom) continue;
@@ -545,12 +546,24 @@ function autoScale() {
       const h = g[(y + 1) * M + x + 1], X = t.coords.x * N + x, Y = t.coords.y * N + y;
       if (h < 0 && X > b.min.x && X < b.max.x && Y > b.min.y && Y < b.max.y) v.push(-h);
     }
+    // How much the depth changes from pixel to pixel, averaged over 32-pixel squares: that over the spacing is how crowded the lines are
+    const a = t.el._off;
+    for (let y = 0; y < N; y += 32) for (let x = 0; x < N; x += 32) {
+      const X = t.coords.x * N + x + 16, Y = t.coords.y * N + y + 16;
+      if (X < b.min.x || X > b.max.x || Y < b.min.y || Y > b.max.y) continue;
+      let sum = 0, n = 0;
+      for (let j = 1; j < 32; j += 3) for (let i = 1; i < 32; i += 3) {
+        const q = (y + j + 1) * M + x + i + 1, h = g[q], e = g[q + 1], s = g[q + M];
+        if (h < 0 && e === e && s === s && a[q] === a[q + 1] && a[q] === a[q + M]) { sum += Math.abs(e - h) + Math.abs(s - h); n++; }
+      }
+      if (n > 30) slopes.push(sum / n);
+    }
   }
   if (v.length < 8) return;
   v.sort((a, b) => a - b);
   const was = deepest() + '/' + contourStep(), fine = finest(), upTo = (d) => SCALES.find(q => q && q >= d) || 5000;
-  const low = v[Math.floor(v.length * .97)];
-  autoDeep = upTo(low); span = upTo(low - v[Math.floor(v.length * .03)]);
+  autoDeep = upTo(v[Math.floor(v.length * .97)]);
+  if (slopes.length) { slopes.sort((a, b) => a - b); rough = slopes[Math.floor(slopes.length * .85)]; }
   const now = deepest() + '/' + contourStep();
   if (now !== was || finest() !== fine) showLook();
   if (now !== was) depths.repaint();
