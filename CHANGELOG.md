@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.13.0
+- Sea life markers are 3D up close: a glassy bubble in the group's colour with a solid question mark (a tick once opened) turning inside it. They stay sharp however near you get.
+- The markers only show once you dive. At the surface the view is clear, and the round map still shows where they are.
+- Dive here in a marine reserve starts you in the shallows (3 m or less) near things recorded there, somewhere a little different each time, rather than in the middle of the map. A spot you've clicked still comes first.
+- Draw a box, shape or circle and choose Dive in this area to start inside it: in its shallows near things recorded there if it has any, otherwise anywhere in it that's deep enough to swim.
+- Only marine reserves with coastal LiDAR can be dived in, as the rest have just the coarse offshore grid: in those, Dive here is greyed out and the 3D view has no Swim.
+- The seabed and shore keep loading as you swim after Dive here, up to 20 km from where you started, rather than ending 750 m out. Gaps in the LiDAR are filled from the offshore grid there, so there are no holes in the seabed.
+- Photos from GBIF load again (the address for them had changed), and a photo that won't load is left out rather than shown as a blank.
+- The round map while swimming is bigger: up to 320 px across, from 190.
+
 ## 1.12.1
 - Dive here goes to the spot you clicked if it's in view, otherwise to the middle of the map (the sea nearest it). It no longer takes you back to a spot in another reserve, and opening a reserve clears a spot outside it. Once you're zoomed in you don't have to click a spot first.
 - Swimming at the surface, the sea life markers show up to 250 m away (it was 60 m, and faint), big enough to see and not hidden by bumps in the seabed. Land still hides them.

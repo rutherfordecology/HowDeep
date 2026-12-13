@@ -7,7 +7,9 @@
      where:     words for that spot, e.g. 'Pouawa'
      seaPoints: () => [[x, y], ...] NZTM of sea-life sightings in the area; the 3D opens where they cluster
      dive:      { lat, lon }: open swimming there
-   p.open(btn) opens it (where the sea life is in a big area; all of a small one); p.prep() builds that in the background.
+     at, reach: [x, y] NZTM and metres: open with just that much round that point; the rest loads as you go (a dive's outline is far wider)
+     noSwim:    () => true to leave out the Swim button
+   p.open(btn, dive) opens it (where the sea life is in a big area; all of a small one), swimming at dive if given; p.prep() builds that in the background.
    Inside the outline: coastal LiDAR, then land LiDAR (1 m or more above the sea), then out past the laser the offshore grid,
    eased to meet the LiDAR. Beside it, the shore, LAND_STRIP back. More loads as you move about, sharper the nearer you are.
    Needs depth-core.js and view3d.js. */
@@ -22,7 +24,7 @@
   function place3d(o) {
     // The outline in NZTM, each ring with its box, so a point far from a ring skips it
     const RINGN = o.rings.map(r => { const p = r.map(([x, y]) => toNztm(x, y)), xs = p.map(q => q[0]), ys = p.map(q => q[1]); return { p, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
-    const ALL = RINGN.flatMap(r => r.p), LONS = o.rings.flat().map(p => east(p[0])), LATS = o.rings.flat().map(p => p[1]);
+    const ALL = RINGN.flatMap(r => r.p);
     const inside = (x, y) => { let k = false; for (const R of RINGN) { if (y < R.y0 || y > R.y1 || x > R.x1) continue; const r = R.p; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) k = !k; } } return k; };
     const fromEdge = (x, y) => { let best = Infinity; for (const R of RINGN) { if (x < R.x0 - best || x > R.x1 + best || y < R.y0 - best || y > R.y1 + best) continue; const r = R.p; for (let i = 0; i < r.length; i++) { const [ax, ay] = r[i], [bx, by] = r[(i + 1) % r.length], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy; let t = l2 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); best = Math.min(best, Math.hypot(ax + t * dx - x, ay + t * dy - y)); } } return best; };
     const bx = [Math.min(...ALL.map(p => p[0])), Math.min(...ALL.map(p => p[1])), Math.max(...ALL.map(p => p[0])), Math.max(...ALL.map(p => p[1]))];
@@ -32,6 +34,7 @@
     // The area and its shore inside an NZTM box, a point every 2^level metres
     async function buildModel(bx0, by0, bx1, by1, level) {
       const CELL = 2 ** level, X0 = Math.floor(bx0 / CELL) * CELL, Y0 = Math.floor(by0 / CELL) * CELL, X1 = bx1, Y1 = by1;
+      const CORN = [[X0, Y0], [X1, Y0], [X0, Y1], [X1, Y1]].map(([x, y]) => toLonLat(x, y)), LONS = CORN.map(q => east(q[0])), LATS = CORN.map(q => q[1]);
       const [coast, land, sea, adj] = await Promise.all([reader(level, X0, Y0, X1, Y1), reader(Math.max(level, LAND_LEVEL), X0, Y0, X1, Y1, LAND_GRID).catch(() => ({ any: false })),
         seaReader(Math.min(...LONS) - .02, Math.min(...LATS) - .02, Math.max(...LONS) + .02, Math.max(...LATS) + .02), seaEdge(X0, Y0, X1, Y1)]);
       const W = Math.ceil((X1 - X0) / CELL), H = Math.ceil((Y1 - Y0) / CELL), C = new Float32Array(W * H).fill(NaN);
@@ -44,6 +47,7 @@
       for (let r = 0; r < H; r++) { let run = 0; for (let c = 0; c < W + R; c++) { if (c < W && C[r * W + c] === C[r * W + c]) run = R * 2 + 1; else if (run) run--; const t = c - R; if (t >= 0 && t < W && run) wide[r * W + t] = 1; } }
       for (let c = 0; c < W; c++) { let run = 0; for (let r = 0; r < H + R; r++) { if (r < H && wide[r * W + c]) run = R * 2 + 1; else if (run) run--; const t = r - R; if (t >= 0 && t < H && run) nearL[t * W + c] = 1; } }
       for (let i = 0; i < W * H; i++) if (inA[i] && !(C[i] === C[i]) && !nearL[i]) { fill[i] = 1; todo.push(i); }
+      if (o.at) { fill.set(inA); todo.length = 0; } // a dive: no holes to swim over, so every gap gets the offshore grid, eased to meet the LiDAR
       while (todo.length) {
         const i = todo.pop(), c = i % W;
         for (const j of [c > 0 ? i - 1 : -1, c < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < W * H && !fill[j] && inA[j] && !(C[j] === C[j])) { fill[j] = 1; todo.push(j); }
@@ -72,6 +76,7 @@
     // else a known spot, else the middle
     let here = false;
     function openBox() {
+      if (o.at) { here = 'all'; return [o.at[0] - o.reach, o.at[1] - o.reach, o.at[0] + o.reach, o.at[1] + o.reach]; }
       if (small) { here = 'all'; return [bx[0], bx[1], bx[2], bx[3]]; }
       const pts = (o.seaPoints ? o.seaPoints() : []).filter(([x, y]) => inside(x, y));
       let [cx, cy] = o.start ? toNztm(o.start.lon, o.start.lat) : [(bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2], best = 0;
@@ -93,10 +98,10 @@
       buildP = job().catch(e => { buildP = null; builtKey = ''; throw e; });
       return btn ? busyBtn(btn, () => buildP) : buildP;
     }
-    async function open(btn) {
+    async function open(btn, dive = o.dive) {
       const m = await prep(btn);
       if (!m.d.n) throw new Error('nothing to show here: no LiDAR, land or offshore grid');
-      open3d({ d: m.d, cell: m.cell, w: m.w, h: m.h, marks: o.marks || [], dive: o.dive, swimIn: inside, extent: EXTENT, tileCell: Math.max(8, m.cell),
+      open3d({ d: m.d, cell: m.cell, w: m.w, h: m.h, marks: o.marks || [], dive, noSwim: !!(o.noSwim && o.noSwim()), swimIn: inside, extent: EXTENT, tileCell: Math.max(8, m.cell),
         refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(q => q.d),
         title: (o.title || (o.name || 'This area') + ' in 3D') + (o.where && (m.here === 'sea' || m.here === 'start') ? ' · ' + o.where : ''),
         foot: FOOT });

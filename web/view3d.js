@@ -13,8 +13,8 @@
             With it (and extent) the view loads tiles round where you look, finer the nearer they are, down to 1 m.
    Swim puts the camera at the sea surface (W A S D or the arrows, mouse to look, Space or C held to dive); see startSwim.
    A round map of the aerial photos shows where you are; see miniMap.
-     dive (optional): { lat, lon }: start swimming there at once. swimIn (optional): (x, y) => bool, NZTM: where you may swim with no
-            ground known (over a hole in the readings), so you don't swim off the edge into nothing
+     dive (optional): { lat, lon, face }: start swimming there at once, facing face ([x, y] NZTM) if given. swimIn (optional): (x, y) => bool, NZTM: where you may swim with no
+            ground known (over a hole in the readings), so you don't swim off the edge into nothing. noSwim (optional): no Swim button
    With sealife.js, there are markers in the water for what's been recorded there, to swim to and open; see LIFE.
    drop3d() frees the graphics memory when the data changes; close3d() shuts the view.
    Needs depth-core.js (RAMP, SCALES, tidy, ddm, toLonLat, $) and howdeep.css (.v3d). */
@@ -299,7 +299,7 @@
     contours(); key();
     $('v3dFoot').textContent = model.foot || '';
     $('v3dTitle').textContent = model.title || 'The seabed in 3D';
-    $('v3dSwim').hidden = !(lo < -SWIM.min);
+    $('v3dSwim').hidden = !(lo < -SWIM.min) || !!model.noSwim;
     view.d = d; built = true;
   }
   function key() {
@@ -413,7 +413,7 @@
         }` });
     const w = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); w.rotation.x = -Math.PI / 2; w.renderOrder = 5; return w;
   }
-  function startSwim(at) { // at: { lat, lon } to start there, else the middle of the view
+  function startSwim(at) { // at: { lat, lon, face } to start there, else the middle of the view
     const v = view; if (!v || !v.base || swim) return;
     // In the water nearest the middle of the view, over LiDAR if there's any, facing the way the view faces
     const d = model.d, q0 = at && toNztm(at.lon, at.lat), t = q0 ? { x: q0[0] - d.ox, z: -(q0[1] - d.oy) } : v.controls.target, dir = v.camera.getWorldDirection(new THREE.Vector3());
@@ -423,6 +423,7 @@
     const c = v.camera, g0 = at && ground(t.x, t.z), here = g0 && g0[0] <= -SWIM.min; // the very spot, if it's deep enough
     swim = { x: here ? t.x : d.X[best], z: here ? t.z : -d.Y[best], h: SWIM.eye, yaw: Math.atan2(-dir.x, -dir.z), pitch: -.12, vx: 0, vz: 0, vh: 0, at: performance.now(), lod: 0, hud: 0,
       was: { pos: c.position.clone(), target: v.controls.target.clone(), fov: c.fov, near: c.near } };
+    if (at && at.face) swim.yaw = Math.atan2(swim.x - (at.face[0] - d.ox), swim.z + (at.face[1] - d.oy));
     CONT.uRock.value = 1; $('v3dFoot').textContent = (model.foot || '').replace(/^Paler[^.]*\. /, ''); v.controls.enabled = false; c.fov = 70; c.near = .1; c.updateProjectionMatrix();
     v.water = waterMesh(); v.water.scale.setScalar(Math.min(4e4, c.far)); v.scene.add(v.water); if (v.sea) v.sea.visible = false;
     letGo(); $('v3dInfo').hidden = true; $('v3dHud').hidden = false; $('v3d').classList.add('swimming');
@@ -476,21 +477,52 @@
   }
   /* Sea life to find (sealife.js): each record is a marker by the seabed in its group's colour with a ? on it, and what it is only
      shows once you swim within reach and open it (a click, a tap or E). Where the sea's too shallow to swim, or it was placed on the
-     shore, it moves up to 25 m to the nearest water that isn't. From the surface they show from further off, never too small to
-     see, and through the seabed's bumps (at that low angle they'd hide most of them), though not through land. */
-  const LIFE = { see: 60, seeAbove: 250, reach: 10, on: true };
+     shore, it moves up to 25 m to the nearest water that isn't. They only show once you dive; from the surface, the round map has them. */
+  const LIFE = { see: 60, reach: 10, solid: 20, on: true }; // solid: nearer than this, a 3D bubble rather than a flat picture
   try { LIFE.on = localStorage.getItem('howdeep.web.life') !== '0'; } catch (e) {}
   let caught = null; // the marker whose card is open
   const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = Object.assign(seaLife(), { found: new Set() })) : null;
   const faces = new Map(); // the markers' pictures, by colour and mark
   function face(col, mark) {
     const k = col + mark; if (faces.has(k)) return faces.get(k);
-    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), glow = g.createRadialGradient(64, 64, 24, 64, 64, 64);
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.scale(2, 2); const glow = g.createRadialGradient(64, 64, 24, 64, 64, 64);
     glow.addColorStop(0, col); glow.addColorStop(.35, col + '66'); glow.addColorStop(1, col + '00');
     g.fillStyle = glow; g.fillRect(0, 0, 128, 128);
-    g.beginPath(); g.arc(64, 64, 33, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke();
-    g.fillStyle = '#0b2a3a'; g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mark, 64, 67);
+    if (mark) { // with none, just the glow, for round the 3D one
+      g.beginPath(); g.arc(64, 64, 33, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke();
+      g.fillStyle = '#0b2a3a'; g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mark, 64, 67);
+    }
     const t = new THREE.CanvasTexture(c); faces.set(k, t); return t;
+  }
+  /* Up close, a marker is a glassy bubble in its colour with a solid ? (or a tick) in it, so it's sharp however near you get.
+     Shapes and materials are made once and shared. */
+  let solids = null;
+  function solid(col, open) {
+    if (!solids) {
+      const v = (x, y) => new THREE.Vector3(x, y, 0), bar = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 64, r, 14);
+      const ball = (x, y, r) => new THREE.SphereGeometry(r, 18, 14).translate(x, y, 0);
+      solids = { mats: new Map(), bubble: new THREE.SphereGeometry(.36, 48, 32),
+        ask: [bar([v(-.11, .09), v(-.085, .155), v(0, .195), v(.085, .155), v(.105, .08), v(.06, .015), v(.005, -.03), v(0, -.095)], .034), ball(-.11, .09, .034), ball(0, -.095, .034), ball(0, -.185, .043)],
+        tick: [bar([v(-.13, .01), v(-.085, -.045), v(-.04, -.1)], .034), bar([v(-.04, -.1), v(.05, .02), v(.14, .14)], .034), ball(-.13, .01, .034), ball(-.04, -.1, .036), ball(.14, .14, .034)] };
+    }
+    const k = col + open; let m = solids.mats.get(k);
+    if (!m) {
+      m = { glyph: new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x8a9499, specular: 0x666666, shininess: 60, transparent: true }), // transparent only to be drawn late
+        bubble: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uCol: { value: new THREE.Color(col) }, uA: { value: open ? .55 : 1 } },
+          vertexShader: 'varying vec3 vN, vP; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
+          fragmentShader: `uniform vec3 uCol; uniform float uA; varying vec3 vN, vP;
+            void main() {
+              vec3 n = normalize(vN), v = normalize(cameraPosition - vP); float rim = pow(1. - max(dot(n, v), 0.), 2.2);
+              float shine = pow(max(dot(reflect(-v, n), normalize(vec3(-.5, 1., -.4))), 0.), 50.), sky = smoothstep(.2, 1., n.y) * .25;
+              gl_FragColor = vec4(mix(uCol * (.82 + sky), vec3(1.), clamp(rim * .55 + shine, 0., 1.)), clamp((.1 + rim * .9 + shine) * uA, 0., 1.));
+            }` }) };
+      m.back = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(.86), transparent: true, opacity: open ? .4 : .82, depthWrite: false, side: THREE.BackSide }); // most of the colour, behind the mark so it stands out
+      solids.mats.set(k, m);
+    }
+    const g = new THREE.Group(), glyph = new THREE.Group(); g.userData.glyph = glyph; g.add(glyph);
+    for (const geo of open ? solids.tick : solids.ask) { const q = new THREE.Mesh(geo, m.glyph); q.renderOrder = 7; glyph.add(q); }
+    const back = new THREE.Mesh(solids.bubble, m.back), front = new THREE.Mesh(solids.bubble, m.bubble); back.renderOrder = 6.5; front.renderOrder = 8; g.add(back, front);
+    return g;
   }
   function settle(r) { // where its marker goes, once the ground there is known; r.x is null if there's nowhere
     const x = r.E - model.d.ox, z = -(r.N - model.d.oy), g = ground(x, z); if (!g) return;
@@ -499,7 +531,8 @@
     if (wet(x, z)) { r.x = x; r.z = z; return; }
     for (const far of [5, 10, 15, 20, 25]) for (let i = 0; i < 8; i++) { const a = x + far * Math.cos(i * Math.PI / 4), b = z + far * Math.sin(i * Math.PI / 4); if (wet(a, b)) { r.x = a; r.z = b; return; } }
   }
-  const dropSprite = (r) => { if (!r.sp) return; view.scene.remove(r.sp); r.sp.material.dispose(); r.sp = null; };
+  const dropSolid = (r) => { if (r.ball) { view.scene.remove(r.ball); r.ball = null; } };
+  const dropSprite = (r) => { if (!r.sp) return; dropSolid(r); view.scene.remove(r.sp); r.sp.material.dispose(); r.sp = null; };
   function dropLife() { uncatch(); if (model && model.life) model.life.list.forEach(dropSprite); $('v3dLife').hidden = $('v3dAsk').hidden = true; }
   function lifeStep(now) {
     const L = lifeOf(), s = swim, b = view.base; if (!L) return;
@@ -509,24 +542,31 @@
       for (const r of L.list) if (r.x === undefined) settle(r);
       score(L);
     }
-    const above = s.h > 0, see = above ? LIFE.seeAbove : LIFE.see, pxPerM = view.renderer.domElement.clientHeight / (2 * Math.tan(view.camera.fov * Math.PI / 360));
+    if (s.h >= 0) { L.list.forEach(dropSprite); $('v3dAsk').hidden = true; return; } // only underwater
+    const see = LIFE.see;
     let near = null, nd = Infinity;
     for (const r of L.list) {
       if (r.x == null) continue;
       const d2 = Math.hypot(r.x - s.x, r.z - s.z);
       if (d2 > see) { dropSprite(r); continue; }
-      if (!r.g || !(now < r.again)) { r.g = ground(r.x, r.z); r.again = now + 400 + Math.random() * 200; r.land = undefined; } // the ground sharpens as you near it
+      if (!r.g || !(now < r.again)) { r.g = ground(r.x, r.z); r.again = now + 400 + Math.random() * 200; } // the ground sharpens as you near it
       const g = r.g; if (!g) { dropSprite(r); continue; }
-      if (!r.sp) { r.sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: face(L.groups[r.group][1], r.open ? '✓' : '?'), transparent: true, depthWrite: false })); r.sp.renderOrder = 6; /* over the water's surface, to be seen from above */ view.scene.add(r.sp); }
+      if (!r.sp) { r.sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: null, transparent: true, depthWrite: false })); r.sp.renderOrder = 6; view.scene.add(r.sp); r.near = null; }
       const free = r.up > .5; // fish swim: at the depth they were recorded, if that's known
       r.h = Math.max(g[0] + .4, Math.min(-.4, free && r.depth && -r.depth > g[0] + .4 ? -r.depth : g[0] + r.up + (free ? Math.sin(now / 900 + r.E) * .15 : 0)));
       r.far = Math.hypot(d2, r.h - s.h);
       r.sp.position.set(r.x, (r.h - b.mid) * v3.exag, r.z);
-      if (above && r.land === undefined) r.land = hiddenBy(r);
-      r.sp.visible = !(above && r.land); r.sp.material.depthTest = !above;
-      const close = r.far < LIFE.reach, least = above ? (r.open ? 22 : 36 - 12 * r.far / see) * r.far / pxPerM : 0; // m across, to be that many px
-      r.sp.scale.setScalar(Math.max(least, r.open ? .9 : 1.25) * (close && !r.open ? 1.15 + Math.sin(now / 160) * .1 : 1));
-      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / (above ? 60 : 20))) * (r.open ? .6 : 1);
+      const close = r.far < LIFE.reach, size = (r.open ? .9 : 1.25) * (close && !r.open ? 1.12 + Math.sin(now / 260) * .05 : 1); r.sp.scale.setScalar(size);
+      const solidNow = r.far < LIFE.solid + (r.near ? 1 : 0); // a little slack, so it doesn't flick between the two
+      if (solidNow !== r.near) {
+        r.near = solidNow; r.sp.material.map = face(L.groups[r.group][1], solidNow ? '' : r.open ? '✓' : '?'); r.sp.material.needsUpdate = true;
+        if (solidNow) { r.ball = solid(L.groups[r.group][1], r.open); view.scene.add(r.ball); } else dropSolid(r);
+      }
+      if (r.ball) { // it faces you, swinging from side to side to show it's solid
+        r.ball.position.copy(r.sp.position); r.ball.scale.setScalar(size / 1.25);
+        r.ball.userData.glyph.rotation.y = Math.atan2(s.x - r.x, s.z - r.z) + Math.sin(now / 900 + r.N) * (r.open ? .25 : .7);
+      }
+      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / 20)) * (r.open ? .6 : 1) * (r.near ? .55 : 1);
       if (close && !r.open && r.far < nd && onScreen(r) && !hiddenBy(r)) { nd = r.far; near = r; }
     }
     const ask = $('v3dAsk'); ask.hidden = !near || !!caught;
@@ -535,9 +575,9 @@
     const p = r.sp && r.sp.position.clone().project(view.camera), c = view.renderer.domElement;
     return p && p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 ? [(p.x + 1) / 2 * c.clientWidth, (1 - p.y) / 2 * c.clientHeight] : null;
   }
-  function hiddenBy(r) { // is the seabed in the way? From the surface, only land is
-    const n = Math.max(8, Math.min(30, Math.round(r.far / 8))), above = swim.h > 0;
-    for (let i = 1; i < n; i++) { const f = i / n, g = ground(swim.x + (r.x - swim.x) * f, swim.z + (r.z - swim.z) * f); if (g && g[0] > (above ? swim.h : swim.h + (r.h - swim.h) * f)) return true; } return false;
+  function hiddenBy(r) { // is the seabed in the way?
+    const n = Math.max(8, Math.min(30, Math.round(r.far / 8)));
+    for (let i = 1; i < n; i++) { const f = i / n, g = ground(swim.x + (r.x - swim.x) * f, swim.z + (r.z - swim.z) * f); if (g && g[0] > swim.h + (r.h - swim.h) * f) return true; } return false;
   }
   // The marker at a point on the view (or, with none, the nearest to its middle): opens it if it's in reach. True if there was one
   function tryOpen(at) {

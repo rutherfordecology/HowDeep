@@ -169,7 +169,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .v3d-depth, .v3d-keys { position: absolute; left: 50%; transform: translateX(-50%); background: rgba(8,32,46,.72); color: #fff; border-radius: 4px; text-align: center; }
 .v3d-depth { top: 10px; padding: 6px 14px; font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .v3d-keys { bottom: 12px; padding: 5px 12px; font-size: 12.5px; max-width: 94%; }
-.v3d-mini { position: absolute; right: 14px; top: 12px; width: 190px; padding: 0; border: 0; background: none; color: #fff; font: inherit; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.v3d-mini { position: absolute; right: 14px; top: 12px; width: min(320px, 46vh, 34vw); padding: 0; border: 0; background: none; color: #fff; font: inherit; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .v3d-view .v3d-mini canvas { position: static; width: 100%; height: auto; aspect-ratio: 1; border-radius: 50%; border: 3px solid rgba(255,255,255,.9); box-shadow: 0 2px 12px rgba(0,0,0,.45); box-sizing: border-box; }
 .v3d-mini span { display: inline-block; margin-top: 5px; padding: 1px 8px; border-radius: 4px; background: rgba(8,32,46,.72); font-size: 11px; white-space: nowrap; }
 /* Sea life to find: the score, what to press, and the card of the one you opened */
@@ -202,7 +202,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   .v3d.swimming .v3d-foot, .v3d.swimming .v3d-bar label, .v3d.swimming .v3d-bar .seg { display: none; }
   .v3d.swimming .v3d-bar .v3d-lifeon { display: inline-flex; } .v3d.swimming .v3d-bar b { flex-basis: 72%; }
   .v3d-life { top: 52px; font-size: 11px; line-height: 1.4; padding: 5px 8px; } .v3d-life > b { font-size: 12px; } .v3d-card .spv img, .v3d-card .spv .msg { height: 190px; }
-  .v3d-mini { top: 52px; right: 10px; width: 124px; } .v3d-mini span { font-size: 10px; padding: 1px 5px; }
+  .v3d-mini { top: 52px; right: 10px; width: min(180px, 46vw, 40vh); } .v3d-mini span { font-size: 10px; padding: 1px 5px; }
 }
 /* Offline box */
 #offline .btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }

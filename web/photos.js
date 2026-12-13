@@ -26,7 +26,23 @@
   const json = (u) => fetch(u, { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : null).catch(() => null);
   const size = (u, s) => u.replace(/\/(square|small|medium|large|original)\./, '/' + s + '.');
   const fromInat = (p, here) => ({ thumb: size(p.url || p.square_url, 'small'), medium: size(p.url || p.square_url, 'medium'), large: size(p.url || p.square_url, 'large'), by: p.attribution || p.by || '', from: here ? 'a sighting here' : 'iNaturalist' });
-  const gbifImg = (u, w) => 'https://api.gbif.org/v1/image/unsafe/fit-in/' + w + 'x/' + encodeURIComponent(u);
+  // GBIF's own copy of a record's image, w px wide: it's filed under the record and the MD5 of the image's address
+  function md5(s) {
+    const b = new TextEncoder().encode(s), n = ((b.length + 8 >> 6) + 1) * 16, w = new Int32Array(n), rot = [[7, 12, 17, 22], [5, 9, 14, 20], [4, 11, 16, 23], [6, 10, 15, 21]];
+    b.forEach((c, i) => { w[i >> 2] |= c << i % 4 * 8; }); w[b.length >> 2] |= 128 << b.length % 4 * 8; w[n - 2] = b.length * 8;
+    const h = [0x67452301, 0xefcdab89 | 0, 0x98badcfe | 0, 0x10325476];
+    for (let o = 0; o < n; o += 16) {
+      let [A, B, C, D] = h;
+      for (let i = 0; i < 64; i++) {
+        const r = i >> 4, f = r === 0 ? B & C | ~B & D : r === 1 ? D & B | ~D & C : r === 2 ? B ^ C ^ D : C ^ (B | ~D), g = [i, 5 * i + 1, 3 * i + 5, 7 * i][r] % 16;
+        const t = A + f + Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) + w[o + g] | 0, q = rot[r][i % 4];
+        A = D; D = C; C = B; B = B + (t << q | t >>> 32 - q) | 0;
+      }
+      h[0] = h[0] + A | 0; h[1] = h[1] + B | 0; h[2] = h[2] + C | 0; h[3] = h[3] + D | 0;
+    }
+    return h.map(x => [0, 8, 16, 24].map(k => (x >>> k & 255).toString(16).padStart(2, '0')).join('')).join('');
+  }
+  const gbifImg = (key, u, w) => 'https://api.gbif.org/v1/image/cache/fit-in/' + w + 'x/occurrence/' + key + '/media/' + md5(u);
   const taxonOf = (s) => s.inat || (/^\d+$/.test(String(s.id)) ? s.id : null);
   const strip = (h) => String(h || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 
@@ -44,7 +60,7 @@
       if (m.type !== 'StillImage' || !m.identifier || !m.license || /rights reserved/i.test(m.license) || seen.has(m.identifier)) continue;
       seen.add(m.identifier);
       const lic = String(m.license).replace(/^https?:\/\/creativecommons\.org\/(licenses|publicdomain)\//, 'CC ').replace(/\/$/, '').toUpperCase();
-      out.push({ thumb: gbifImg(m.identifier, 300), medium: gbifImg(m.identifier, 800), large: gbifImg(m.identifier, 1600), raw: m.identifier,
+      out.push({ thumb: gbifImg(o.key, m.identifier, 300), medium: gbifImg(o.key, m.identifier, 800), large: gbifImg(o.key, m.identifier, 1600), raw: m.identifier,
         by: [m.rightsHolder || m.creator || o.recordedBy || '', lic].filter(Boolean).join(', ') + (o.datasetName ? ' · ' + o.datasetName : ''), from: 'GBIF', href: 'https://www.gbif.org/occurrence/' + o.key });
       if (out.length >= n) return out;
     }
@@ -84,7 +100,7 @@
   let lb = null, lbList = [], lbI = 0;
   function lbShow() {
     const p = lbList[lbI], im = lb.querySelector('img');
-    im.src = p.medium; im.src = p.large; im.onerror = () => { if (p.raw && im.src !== p.raw) im.src = p.raw; };
+    im.src = p.medium; im.src = p.large; im.onerror = () => { im.onerror = null; if (p.ok) im.src = p.ok; }; // the size that loaded in the card
     lb.querySelector('p').innerHTML = (lbList.length > 1 ? (lbI + 1) + ' of ' + lbList.length + ' · ' : '') + esc(p.by || '') + ' · ' + esc(p.from) + (p.href ? ' · <a href="' + esc(p.href) + '" target="_blank" rel="noopener">source</a>' : '');
     lb.querySelector('.prev').hidden = lb.querySelector('.next').hidden = lbList.length < 2;
   }
@@ -100,22 +116,34 @@
     }
     lbList = list; lbI = i || 0; lbShow(); lb.showModal();
   }
-  // In the card: the photos one at a time, ‹ › to scroll, click for full size
+  // In the card: the photos one at a time, ‹ › to scroll, click for full size. One that won't load (some museums' don't) is left out
   async function spViewer(el, s) {
     style();
     el.className = 'spv'; el.innerHTML = '<div class="msg">Finding photos…</div>';
     const list = await spPhotos(s);
     if (!el.isConnected) return;
-    if (!list.length) { el.innerHTML = '<div class="msg">No openly licensed photo found anywhere.</div>'; return; }
+    const none = () => { el.innerHTML = '<div class="msg">No openly licensed photo found anywhere.</div>'; };
+    if (!list.length) { none(); return; }
     let i = 0;
+    const drop = async (p) => {
+      const k = list.indexOf(p); if (k < 0) return; const was = k === i;
+      list.splice(k, 1); if (k < i) i--;
+      if (!list.length && !s._commons) { s._commons = true; list.push(...await commons(s, 6)); if (!el.isConnected) return; }
+      if (!list.length) { none(); return; }
+      i %= list.length; if (was) show(); else count();
+    };
+    const count = () => {
+      el.querySelector('.count').textContent = (i + 1) + ' / ' + list.length;
+      el.querySelector('.prev').hidden = el.querySelector('.next').hidden = el.querySelector('.count').hidden = list.length < 2;
+    };
     el.innerHTML = '<img alt="' + esc(s.common || s.name) + '" title="Click for full size"><button type="button" class="nav prev" aria-label="Previous photo">‹</button><button type="button" class="nav next" aria-label="Next photo">›</button><span class="count"></span><div class="cap"></div>';
     const im = el.querySelector('img'), show = () => {
-      const p = list[i]; im.src = p.medium; im.onerror = () => { if (p.raw && im.src !== p.raw) im.src = p.raw; };
-      el.querySelector('.count').textContent = (i + 1) + ' / ' + list.length;
+      const p = list[i]; let raw = false;
+      im.onload = () => { if (list[i] === p) p.ok = im.currentSrc || im.src; };
+      im.onerror = () => { if (list[i] !== p) return; if (p.raw && !raw) { raw = true; im.src = p.raw; } else drop(p); };
+      im.src = p.medium; count();
       el.querySelector('.cap').innerHTML = 'Photo ' + esc(p.by || '') + ' · from ' + esc(p.from) + (p.href ? ' · <a href="' + esc(p.href) + '" target="_blank" rel="noopener">source</a>' : '');
     };
-    el.querySelector('.prev').hidden = el.querySelector('.next').hidden = list.length < 2;
-    el.querySelector('.count').hidden = list.length < 2;
     el.querySelector('.prev').onclick = () => { i = (i + list.length - 1) % list.length; show(); };
     el.querySelector('.next').onclick = () => { i = (i + 1) % list.length; show(); };
     im.onclick = () => spLightbox(list, i);
@@ -123,6 +151,8 @@
     im.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
     im.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) (dx < 0 ? el.querySelector('.next') : el.querySelector('.prev')).click(); });
     show();
+    // GBIF's others are tried quietly, so the ones that won't load are gone before you get to them
+    for (const p of list.slice(1).filter(p => p.raw && !p.ok)) { const t = new Image(); t.onload = () => { p.ok = p.ok || t.src; }; t.onerror = () => { if (t.src !== p.raw) t.src = p.raw; else { t.onerror = null; if (el.isConnected && el.querySelector('.count')) drop(p); } }; t.src = p.medium; }
   }
   Object.assign(window, { spPhotos, spFirst, spViewer, spLightbox });
 })();

@@ -14,10 +14,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.12.1">
+<link rel="stylesheet" href="../howdeep.css?v=1.13.0">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
+#diveBtn:disabled { background: var(--wash); color: var(--grey); cursor: default; }
 .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .tools .btn { min-height: 36px; font-size: 13.5px; }
 .tools .btn.on { background: var(--base-2); }
@@ -123,7 +124,7 @@
   </div>
   <div class="scroll">
     <div id="areaBox" hidden></div>
-    <div id="spot"><p class="hint"><span class="long">Click the sea for its depth, then <strong>Dive here</strong> to swim there in 3D. <strong>Draw an area</strong> (or use the square and circle on the map) for the seabed in 3D and the species recorded there. <strong>Draw a profile</strong> for the seabed side on.</span><span class="short">Tap the sea for its depth, or to dive there.</span></p></div>
+    <div id="spot"><p class="hint"><span class="long">Click the sea for its depth, then <strong>Dive here</strong> to swim there in 3D. <strong>Draw an area</strong> (or use the square and circle on the map) to dive in it, or for its seabed in 3D and the species recorded there. <strong>Draw a profile</strong> for the seabed side on.</span><span class="short">Tap the sea for its depth, or to dive there.</span></p></div>
     <div id="areaSp" hidden></div>
     <div id="profHome">
       <div id="profile" hidden>
@@ -180,16 +181,16 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-data.js?v=1.12.1"></script>
-<script src="../depth-core.js?v=1.12.1"></script>
-<script src="photos.js?v=1.12.1"></script>
-<script src="reserves/reserves.js?v=1.12.1"></script>
-<script src="place3d.js?v=1.12.1"></script>
-<script src="species.js?v=1.12.1"></script>
-<script src="sealife.js?v=1.12.1"></script>
-<script src="view3d.js?v=1.12.1"></script>
+<script src="../depth-data.js?v=1.13.0"></script>
+<script src="../depth-core.js?v=1.13.0"></script>
+<script src="photos.js?v=1.13.0"></script>
+<script src="reserves/reserves.js?v=1.13.0"></script>
+<script src="place3d.js?v=1.13.0"></script>
+<script src="species.js?v=1.13.0"></script>
+<script src="sealife.js?v=1.13.0"></script>
+<script src="view3d.js?v=1.13.0"></script>
 <script>
-const VERSION = '1.12.1';
+const VERSION = '1.13.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
@@ -266,8 +267,8 @@ function spotText(r) {
 // Dive here: the seabed round a spot in 3D, swimming there: the spot you clicked if it's in view, else the middle of what you're
 // looking at (the part of the map not under the panel). Beside View in 3D while an area's open, else with the spot
 let diveAt = null, dive3d = null;
-const DIVE_R = 750, diveB = document.createElement('button');
-diveB.type = 'button'; diveB.className = 'btn'; diveB.id = 'diveBtn'; diveB.textContent = 'Dive here'; diveB.title = 'Swim in 3D, and dive to the seabed, at the spot you clicked, or else in the middle of the map';
+const DIVE_R = 750, ROAM = 20000, diveB = document.createElement('button');
+diveB.type = 'button'; diveB.className = 'btn'; diveB.id = 'diveBtn'; diveB.textContent = 'Dive here'; diveB.title = 'Swim in 3D, and dive to the seabed, at the spot you clicked, or else in the middle of the map (in a marine reserve or an area you’ve drawn, in the shallows near things recorded there)';
 const DIVE_ZOOM = 13; // with nothing picked, the middle of the map means somewhere from here in
 function inView() { const p = mapPad(), s = map.getSize(); return [p.paddingTopLeft[0], p.paddingTopLeft[1], s.x - p.paddingBottomRight[0], s.y - p.paddingBottomRight[1]]; }
 function spotInView() { // the clicked spot, if it's on the map and not under the panel
@@ -283,22 +284,110 @@ function middle() { // the sea nearest the middle of the view, from the depths o
   }
   return at(cx, cy);
 }
+/* Only reserves with coastal LiDAR can be dived in: elsewhere there's just the coarse offshore grid */
+const noLidar = (R) => { const r = R && MR.find(q => q.slug === R.slug); return !!r && r.lidar === false; };
+let diving = false;
+function diveState() { // greyed out in a reserve without it
+  if (diving) return;
+  const ll = diveSpot(), A = drawn(), no = ll ? noLidar(MR.length && mrAt(MR, ll.lng, ll.lat)) : A ? drawnNoLidar(A) : noLidar(diveReserve());
+  diveB.disabled = no; diveB.textContent = no ? 'Can’t dive: no LiDAR' : A && !ll ? 'Dive in this area' : 'Dive here';
+}
 function placeDive() {
   const a3 = !$('areaBox').hidden && $('a3d');
   const can = a3 || spotInView() || map.getZoom() >= DIVE_ZOOM;
   $('spot').classList.toggle('dive', !!can && !a3);
+  if (can) diveState();
   if (!can) diveB.remove(); else if (a3) { if (a3.nextSibling !== diveB) a3.after(diveB); } else if ($('spot').firstChild !== diveB) $('spot').prepend(diveB);
 }
 map.on('moveend', placeDive);
+/* In a marine reserve with no spot clicked: somewhere a bit different each time, in water 3 m deep or less, with things recorded
+   close by. One of the reserve's sightings is picked at random (from those on screen, if there are a few), the seabed round it is
+   read, and the start is one of the shallow places there with sightings within 50 m.
+   The same in an area you've drawn, except that if it has no such shallows, anywhere in it that's wet will do. */
+const SHALLOW = [1.2, 2.7], CLOSE = 50, mrSeen = new Map(); // a little under 3 m, as the finer seabed differs a bit
+const drawn = () => area && area.sh.kind !== 'reserve' ? area : null;
+function diveSpot() { // the clicked spot, unless there's a drawn area and it's outside that
+  const ll = spotInView(), A = drawn(); if (!ll || !A) return ll;
+  const [x, y] = toNztm(west(ll.lng), ll.lat); return insideG(A.g, x, y) ? ll : null;
+}
+const drawnNoLidar = (A) => mrTouching(MR, ringsLL(A.sh, A.g)).some(noLidar); // over a reserve that can't be dived in
+function diveReserve() { // the one that's open, if any of it's on screen, else the one the middle of the map is in
+  const R = area && area.sh.kind === 'reserve' && area.sh.r, b = map.getBounds();
+  if (R && b.intersects(L.latLngBounds(R.rings.flat().map(([x, y]) => [y, east(x)])))) return R;
+  const [x0, y0, x1, y1] = inView(), c = map.containerPointToLatLng([(x0 + x1) / 2, (y0 + y1) / 2]), m = middle();
+  return MR.length ? mrAt(MR, c.lng, c.lat) || mrAt(MR, m.lng, m.lat) : null;
+}
+async function seenIn(id, rings, g) { // iNaturalist's sea life in it, placed to within 150 m: [{ x, y (NZTM), ll }]
+  if (mrSeen.has(id)) return mrSeen.get(id);
+  const p = rings.flat(), xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+  const r = await fetch('https://api.inaturalist.org/v1/observations?swlat=' + Math.min(...ys) + '&swlng=' + Math.min(...xs) + '&nelat=' + Math.max(...ys) + '&nelng=' + Math.max(...xs) +
+    '&iconic_taxa=Actinopterygii,Mollusca,Animalia,Chromista&photos=true&verifiable=true&acc_below=151&per_page=200&order_by=random');
+  if (!r.ok) throw new Error('iNaturalist returned ' + r.status);
+  const seen = (await r.json()).results.filter(o => !o.obscured && o.geojson).map(o => { const [lon, lat] = o.geojson.coordinates, [x, y] = toNztm(lon, lat); return { x, y, ll: L.latLng(lat, east(lon)) }; }).filter(o => insideG(g, o.x, o.y));
+  mrSeen.set(id, seen); return seen;
+}
+function shallowSpot(d, cell, g, seen, any) { // any: at any depth, LiDAR or not
+  // in a 3D model's points: { x, y, n: sightings close by, face: the middle of them }, or null
+  const wet = new Set(), key = (x, y) => Math.round(x / cell) + '/' + Math.round(y / cell), x0 = d.X[0], y0 = d.Y[0];
+  for (let i = 0; i < d.n; i++) if (d.H[i] < -.7) wet.add(key(d.X[i] - x0, d.Y[i] - y0));
+  const open = (i) => { let k = 0; for (let a = 0; a < 8; a++) if (wet.has(key(d.X[i] - x0 + 12 * Math.cos(a * Math.PI / 4), d.Y[i] - y0 + 12 * Math.sin(a * Math.PI / 4)))) k++; return k >= 6; }; // not a rock pool
+  const all = []; for (let i = 0; i < d.n; i++) if (d.H[i] <= -SHALLOW[0] && (any || d.K[i] === 0 && d.H[i] >= -SHALLOW[1])) all.push(i); // LiDAR only
+  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+  let best = null, tried = 0;
+  for (const i of all) {
+    const x = d.X[i] + d.ox, y = d.Y[i] + d.oy, by = seen.filter(s => Math.hypot(s.x - x, s.y - y) <= CLOSE);
+    if (best && by.length <= best.n || !insideG(g, x, y) || !open(i)) continue;
+    best = { x, y, n: by.length, face: by.length ? [by.reduce((t, s) => t + s.x, 0) / by.length, by.reduce((t, s) => t + s.y, 0) / by.length] : null };
+    if (best.n >= 3 || ++tried > 4000) break; // the first with a few: which one is down to the shuffle
+  }
+  return best;
+}
+// The seabed DIVE_R round a point to start with, and more as you swim, as far as ROAM
+const divePlace = (x, y, title, dive) => place3d({ rings: [Array.from({ length: 64 }, (_, i) => toLonLat(x + ROAM * Math.cos(i * Math.PI / 32), y + ROAM * Math.sin(i * Math.PI / 32)).slice(0, 2))], at: [x, y], reach: DIVE_R, title, dive });
+async function diveInReserve(R) { // true if it found somewhere
+  const g = shapeNztm({ kind: 'reserve', r: R }); let seen = [];
+  try { seen = await seenIn(R.slug, R.rings, g); } catch (e) { console.warn('sightings', e); }
+  const b = map.getBounds(), here = seen.filter(s => b.contains(s.ll)), from = here.length >= 5 ? here : seen, m = middle(), [mx, my] = toNztm(west(m.lng), m.lat);
+  let best = null;
+  for (let t = 0; t < (from.length ? 6 : 1) && !(best && best.n); t++) {
+    const c = from.length ? from[Math.floor(Math.random() * from.length)] : { x: mx, y: my }, p = divePlace(c.x, c.y, 'Dive in ' + R.name), q = await p.prep(diveB), s = q.d.n ? shallowSpot(q.d, q.cell, g, seen) : null;
+    if (s && (!best || s.n > best.n)) best = { ...s, p };
+  }
+  if (!best) return false;
+  const [lon, lat] = toLonLat(best.x, best.y); await best.p.open(diveB, { lat, lon, face: best.face }); return true;
+}
 diveB.onclick = async () => {
-  const ll = spotInView() || middle();
   document.querySelectorAll('.dive-err').forEach(e => e.remove());
+  const at0 = diveSpot(), A = !at0 && drawn(), R = !at0 && !A && diveReserve(), wrong = (t) => diveB.parentElement && diveB.parentElement.insertAdjacentHTML('afterend', '<p class="note err dive-err">Dive: ' + esc(t) + '</p>');
+  if (A) {
+    diving = true; diveB.disabled = true; diveB.textContent = 'Finding a spot…';
+    try { if (!await diveInDrawn(A)) wrong('there’s no water deep enough to swim in here. Draw it over the sea.'); } catch (e) { console.warn('dive', e); wrong(e.message); } finally { diving = false; diveB.disabled = false; diveState(); }
+    return;
+  }
+  if (R) {
+    diving = true; diveB.disabled = true; diveB.textContent = 'Finding a spot…';
+    try { if (await diveInReserve(R)) return; } catch (e) { console.warn('dive', e); } finally { diving = false; diveB.disabled = false; diveState(); }
+  }
+  const ll = at0 || middle();
   if (!dive3d || map.distance(dive3d.ll, ll) > 1) {
     const at = { lat: ll.lat, lon: ll.lng > 180 ? ll.lng - 360 : ll.lng }, [x, y] = toNztm(at.lon, at.lat);
-    dive3d = { ll, p: place3d({ rings: [Array.from({ length: 64 }, (_, i) => toLonLat(x + DIVE_R * Math.cos(i * Math.PI / 32), y + DIVE_R * Math.sin(i * Math.PI / 32)).slice(0, 2))], title: 'Dive at ' + ddm(at.lat, 'N', 'S') + ', ' + ddm(at.lon, 'E', 'W'), dive: at }) };
+    dive3d = { ll, p: divePlace(x, y, 'Dive at ' + ddm(at.lat, 'N', 'S') + ', ' + ddm(at.lon, 'E', 'W'), at) };
   }
   try { await dive3d.p.open(diveB); } catch (e) { dive3d = null; diveB.parentElement && diveB.insertAdjacentHTML('afterend', '<p class="note err dive-err">Dive: ' + esc(e.message) + '</p>'); }
 };
+async function diveInDrawn(A) { // true if there's water in it
+  const g = A.g, rings = ringsLL(A.sh, g); let seen = [], best = null;
+  try { seen = await seenIn(JSON.stringify(rings), rings, g); } catch (e) { console.warn('sightings', e); }
+  const one = g.x1 - g.x0 <= 2 * DIVE_R && g.y1 - g.y0 <= 2 * DIVE_R; // all read at once; a bigger one, a part at a time
+  const some = () => { if (seen.length) return seen[Math.floor(Math.random() * seen.length)]; for (let i = 0; i < 200; i++) { const x = g.x0 + Math.random() * (g.x1 - g.x0), y = g.y0 + Math.random() * (g.y1 - g.y0); if (insideG(g, x, y)) return { x, y }; } return { x: (g.x0 + g.x1) / 2, y: (g.y0 + g.y1) / 2 }; };
+  for (let t = 0; t < (one ? 1 : 6) && !(best && best.shallow && (best.n || !seen.length)); t++) {
+    const c = one ? { x: (g.x0 + g.x1) / 2, y: (g.y0 + g.y1) / 2 } : some(), p = divePlace(c.x, c.y, 'Dive in this area'), q = await p.prep(diveB); if (!q.d.n) continue;
+    const sh = shallowSpot(q.d, q.cell, g, seen), s = sh || shallowSpot(q.d, q.cell, g, seen, true);
+    if (s && (!best || (sh && !best.shallow) || (!!sh === best.shallow && s.n > best.n))) best = { ...s, p, shallow: !!sh };
+  }
+  if (!best) return false;
+  const [lon, lat] = toLonLat(best.x, best.y); await best.p.open(diveB, { lat, lon, face: best.face }); return true;
+}
 map.on('click', (e) => { if (drawing || measuring() || Date.now() - drawEndedAt <= 400) return; const m = areaSp && areaSp.nearest(e.containerPoint); if (m) { m.openPopup(); return; } onSpot(e) ? clearSpot() : readSpot(e.latlng); });
 map.on('mousemove', (e) => {
   if (failTimer) return;
@@ -427,7 +516,7 @@ async function readArea(sh) {
   areaLayer.clearLayers(); drop3d(); if (areaSp) { areaSp.stop(); areaSp = null; }
   (g.circle ? L.circle(sh.c, { ...AREA, radius: sh.r }) : L.polygon(ringsLL(sh, g).map(r => r.map(([x, y]) => [y, east(x)])), R ? AREA_RES : AREA)).addTo(areaLayer);
   const rings = ringsLL(sh, g);
-  area3d = place3d({ rings, name: R ? R.name : 'This area', marks: X.marks, start: X.start, where: X.where, seaPoints: () => areaSp ? areaSp.seaPoints() : [] });
+  area3d = place3d({ rings, name: R ? R.name : 'This area', marks: X.marks, start: X.start, where: X.where, noSwim: () => R ? noLidar(R) : touch.some(noLidar), seaPoints: () => areaSp ? areaSp.seaPoints() : [] });
   // The panel: the reserve's name and introduction, or the area's size and any reserves it's in; then depths; then species
   const touch = !R && MR.length ? mrTouching(MR, rings) : [];
   const box = $('areaBox'); box.hidden = false;
@@ -499,6 +588,7 @@ $('mrBar').onclick = (e) => { e.preventDefault(); showAllReserves(); };
 $('mrBtn').onclick = showAllReserves;
 const mrReady = mrList().then(l => {
   MR = l; drawReserves();
+  mrSurveys().then(sv => { if (!sv.length) return; for (const r of MR) r.lidar = r.rings.flat().some(([x, y]) => sv.some(s => mrInRing(mrEast(x), y, s))); placeDive(); });
   if (area && area.sh.kind !== 'reserve' && $('aTouch')) { $('aTouch').innerHTML = touchHtml(mrTouching(MR, ringsLL(area.sh, area.g))); wireArea(); } // an area opened from a link before the list was in
 }).catch(e => console.warn('reserves', e));
 
