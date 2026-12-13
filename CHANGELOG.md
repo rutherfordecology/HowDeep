@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.6
+- HowDeep web: no label on the cursor over a marine reserve (its name and whether it has coastal LiDAR).
+
 ## 1.6.5
 - Hovering over Offline says briefly what it does.
 
