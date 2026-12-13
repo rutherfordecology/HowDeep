@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.9.3">
+<link rel="stylesheet" href="../howdeep.css?v=1.10.0">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -160,7 +160,7 @@
     <p>HowDeep for a computer. The seabed round New Zealand: LINZ's coastal LiDAR close to shore, where it's been flown, with a depth every metre; the GEBCO 2026 world grid, one depth every 400 m or so, everywhere else. The phone version, with your saved points, is <a href="../">here</a>.</p>
     <h3>Offline</h3><p><strong>Offline</strong> saves the depths for the view, or for an area or reserve on the web version, on this device, so HowDeep works there with no connection. Places you look at are also kept (up to 300 MB), so they don’t download again. The aerial photos and map aren’t saved. On a phone your browser may offer to install HowDeep as an app.</p>
     <h3>An area</h3>
-    <p><strong>Draw an area</strong>, or use the square or circle on the map, up to 100 ha. HowDeep reads LINZ's 1 m LiDAR under it and gives how much of it was surveyed, the shallowest and deepest water, the average depth and how much lies in each depth band. The deepest spot and the shallowest underwater spot are marked on the map. <strong>View in 3D</strong> shows the seabed there as one point a square metre; drag to turn, right-drag to move, scroll to zoom, click a point for its depth. Only the LiDAR is used: an area with no LiDAR has no numbers.</p>
+    <p><strong>Draw an area</strong>, or use the square or circle on the map, up to 100 ha. HowDeep reads LINZ's 1 m LiDAR under it and gives how much of it was surveyed, the shallowest and deepest water, the average depth and how much lies in each depth band. The deepest spot and the shallowest underwater spot are marked on the map. <strong>View in 3D</strong> shows the seabed there as one point a square metre; drag to turn, right-drag to move, scroll to zoom, click a point for its depth. <strong>Swim</strong> puts you at the sea surface there: W A S D to swim, the mouse to look round, and Space held down to dive. Only the LiDAR is used: an area with no LiDAR has no numbers.</p>
     <p>LiDAR gives one height a square metre: the seabed, with what grows on it taken off. Where the laser got no reading (murky water, kelp or surf) there's a gap, counted as not surveyed. In 3D, gaps up to about 100 m across are filled in from the readings round them.</p>
     <h3>The map</h3>
     <p>Move the mouse over the sea for a quick depth; <strong>click</strong> to keep one on the map, and click it again to clear it. The ruler measures a distance or an area. <strong>Draw a profile</strong> shows the seabed side on along a line, across the bottom of the screen. Right-drag turns the map; the compass puts north back up. <strong>Share</strong> copies a link to what's on screen.</p>
@@ -179,15 +179,15 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-data.js?v=1.9.3"></script>
-<script src="../depth-core.js?v=1.9.3"></script>
-<script src="photos.js?v=1.9.3"></script>
-<script src="reserves/reserves.js?v=1.9.3"></script>
-<script src="place3d.js?v=1.9.3"></script>
-<script src="species.js?v=1.9.3"></script>
-<script src="view3d.js?v=1.9.3"></script>
+<script src="../depth-data.js?v=1.10.0"></script>
+<script src="../depth-core.js?v=1.10.0"></script>
+<script src="photos.js?v=1.10.0"></script>
+<script src="reserves/reserves.js?v=1.10.0"></script>
+<script src="place3d.js?v=1.10.0"></script>
+<script src="species.js?v=1.10.0"></script>
+<script src="view3d.js?v=1.10.0"></script>
 <script>
-const VERSION = '1.9.3';
+const VERSION = '1.10.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 

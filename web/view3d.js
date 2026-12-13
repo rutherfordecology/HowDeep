@@ -11,6 +11,7 @@
      marks (optional): [{ lat, lon, label }], little flags stood on the ground there
      refine (optional): async (x0, y0, x1, y1, cell) => d, the same kind of points for an NZTM box at a finer cell (a power of 2).
             With it (and extent) the view loads tiles round where you look, finer the nearer they are, down to 1 m.
+   Swim puts the camera at the sea surface (W A S D or the arrows, mouse to look, Space or C held to dive); see startSwim.
    drop3d() frees the graphics memory when the data changes; close3d() shuts the view.
    Needs depth-core.js (RAMP, SCALES, tidy, ddm, toLonLat, $) and howdeep.css (.v3d). */
 (() => {
@@ -36,18 +37,21 @@
       '<label>Darkest at <input type="range" id="v3dDeep" min="0" max="23" step="1" value="0" title="Far left: the deepest water here"><span id="v3dDeepVal">Auto</span></label>' +
       '<label id="v3dContL">Contours <select id="v3dCont">' + [[0, 'Off'], [-1, 'Auto'], [1, '1 m'], [2, '2 m'], [5, '5 m'], [10, '10 m'], [20, '20 m'], [50, '50 m']].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label>' +
       '<label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>' +
-      '<label><input type="checkbox" id="v3dDark"> Dark</label><button class="btn" type="button" id="v3dClose">Close</button></div>' +
-      '<div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div id="v3dLod" hidden style="position:absolute;left:10px;top:10px;background:rgba(255,255,255,.85);color:#123;font-size:12px;padding:3px 7px;border-radius:3px;pointer-events:none"></div><div class="v3d-info" id="v3dInfo" hidden></div></div>' +
+      '<label><input type="checkbox" id="v3dDark"> Dark</label><button class="btn ghost" type="button" id="v3dSwim" title="Swim at the surface and dive to the seabed">Swim</button><button class="btn" type="button" id="v3dClose">Close</button></div>' +
+      '<div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div id="v3dLod" hidden style="position:absolute;left:10px;top:10px;background:rgba(255,255,255,.85);color:#123;font-size:12px;padding:3px 7px;border-radius:3px;pointer-events:none"></div><div class="v3d-info" id="v3dInfo" hidden></div>' +
+      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-depth" id="v3dDepth"></div><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Shift</b> faster · <b>mouse</b> look, click to lock it · <b>Esc</b> frees the mouse, then stops</div>' +
+      '<div class="v3d-stick" id="v3dStick" aria-label="Swim"><i></i></div><button class="v3d-dive" type="button" id="v3dDive">Dive</button></div></div>' +
       '<div class="v3d-foot"><div class="v3d-key" id="v3dKey"></div><div id="v3dFoot"></div></div>';
     document.body.appendChild(el);
     $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
     $('v3dClose').onclick = close3d;
-    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('v3d').hidden) close3d(); });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('v3d').hidden) { if (swim) stopSwim(); else close3d(); } });
+    swimControls(el);
     $('v3dExag').oninput = (e) => { v3.exag = +e.target.value; $('v3dExagVal').textContent = v3.exag.toFixed(1) + '×'; if (view) view.group.scale.y = v3.exag; };
     $('v3dSize').oninput = (e) => { v3.size = +e.target.value; $('v3dSizeVal').textContent = v3.size; try { localStorage.setItem('howdeep.web.size', v3.size); } catch (er) {} if (view && view.pts) view.pts.material.size = v3.size; };
     $('v3dDeep').oninput = (e) => { v3.scale = +e.target.value; cancelAnimationFrame(deepRaf); deepRaf = requestAnimationFrame(recolour); };
     $('v3dCont').onchange = (e) => { v3.cont = +e.target.value; try { localStorage.setItem('howdeep.web.cont3d', v3.cont); } catch (er) {} contours(); };
-    $('v3dDark').onchange = (e) => { v3.dark = e.target.checked; try { localStorage.setItem('howdeep.web.dark', v3.dark ? '1' : '0'); } catch (er) {} if (view) view.renderer.setClearColor(v3.dark ? 0x000000 : 0xdfe6ea); };
+    $('v3dDark').onchange = (e) => { v3.dark = e.target.checked; try { localStorage.setItem('howdeep.web.dark', v3.dark ? '1' : '0'); } catch (er) {} background(); };
     el.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { v3.draw = b.dataset.draw; try { localStorage.setItem('howdeep.web.draw', v3.draw); } catch (e) {} show(); });
   }
   let deepRaf = 0;
@@ -134,7 +138,7 @@
     g.fillStyle = '#e2453c'; g.fillRect(4, 2, tw + pad * 2, fs + 12);
     g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(label, 4 + pad, 2 + (fs + 12) / 2 + 1);
     const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, sizeAttenuation: false, depthTest: false, transparent: true }));
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, sizeAttenuation: false, depthTest: false, transparent: true, fog: false }));
     sp.center.set(2 / W, 0); sp.renderOrder = 10; sp.userData.px = [W / 2, H / 2]; // drawn at half size, for sharp text
     return sp;
   }
@@ -167,7 +171,7 @@
     v.camera.updateMatrixWorld();
     const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(v.camera.projectionMatrix, v.camera.matrixWorldInverse));
     const yl = (b.lo - b.mid) * v3.exag, yh = Math.max(yl + 1, (b.hi - b.mid) * v3.exag);
-    const seen = (bx) => fr.intersectsBox(new THREE.Box3(new THREE.Vector3(bx[0] - ox, yl, -(bx[3] - oy)), new THREE.Vector3(bx[2] - ox, yh, -(bx[1] - oy))));
+    const seen = (bx) => (swim && Math.hypot(Math.max(bx[0] - camX, 0, camX - bx[2]), Math.max(bx[1] - camY, 0, camY - bx[3])) < 150) || fr.intersectsBox(new THREE.Box3(new THREE.Vector3(bx[0] - ox, yl, -(bx[3] - oy)), new THREE.Vector3(bx[2] - ox, yh, -(bx[1] - oy))));
     const want = (bx) => { const nx = Math.max(bx[0], Math.min(camX, bx[2])), ny = Math.max(bx[1], Math.min(camY, bx[3])); return Math.max(1, 2 ** Math.floor(Math.log2(Math.hypot(nx - camX, ny - camY, camH) * pa * 2))); };
     const inside = (bx, c) => bx[0] >= c[0] && bx[2] <= c[2] && bx[1] >= c[1] && bx[3] <= c[3];
     const meets = (bx, c) => bx[0] < c[2] && bx[2] > c[0] && bx[1] < c[3] && bx[3] > c[1];
@@ -223,6 +227,7 @@
     } finally { v.workers--; v.tileBusy = v.workers > 0; }
   }
   function build() {
+    stopSwim();
     const d = model.d, v = view, cell = model.cell || 1;
     lodRun++; dropTiles(); $('v3dLod').hidden = true;
     for (const k of ['pts', 'sheet', 'sea']) if (v[k]) { v.group.remove(v[k]); v[k].geometry.dispose(); v[k].material.dispose(); v[k] = null; }
@@ -261,6 +266,7 @@
     contours(); key();
     $('v3dFoot').textContent = model.foot || '';
     $('v3dTitle').textContent = model.title || 'The seabed in 3D';
+    $('v3dSwim').hidden = !(lo < -SWIM.min);
     view.d = d; built = true;
   }
   function key() {
@@ -308,6 +314,171 @@
     if (y + box.offsetHeight > vr.height - 8) y = Math.max(8, vr.height - box.offsetHeight - 8);
     box.style.left = x + 'px'; box.style.top = y + 'px';
   }
+  /* ---------- Swim: the camera at the sea surface, as in a game; down while the dive key is held, back up when it's let go ---------- */
+  // Metres and seconds. eye: above the sea at the surface; clear: above the seabed; min: the shallowest water to swim in; see: how far you see underwater
+  const SWIM = { eye: .35, clear: .8, min: .5, speed: 5, fast: 15, dive: 4, diveFast: 10, see: 70 };
+  let swim = null; // { x, z: in the view's frame; h: the eye's height (NZVD2016); yaw, pitch; vx, vz, vh; was: the orbit camera to go back to }
+  const held = new Set(), stick = { x: 0, y: 0 };
+  const MOVES = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'dive', KeyC: 'dive', ShiftLeft: 'fast', ShiftRight: 'fast' };
+  const letGo = () => { held.clear(); stick.x = stick.y = 0; const k = $('v3dStick'); if (k) k.firstChild.style.transform = ''; };
+  function background() { if (view) view.renderer.setClearColor(view.scene.fog ? view.scene.fog.color : v3.dark ? 0x000000 : swim ? 0xc4dfec : 0xdfe6ea); }
+  const grids = new WeakMap(); // each set of points as a grid, to look a height up in
+  function gridOf(d, cell) {
+    let g = grids.get(d); if (g) return g;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let k = 0; k < d.n; k++) { if (d.X[k] < x0) x0 = d.X[k]; if (d.X[k] > x1) x1 = d.X[k]; if (d.Y[k] < y0) y0 = d.Y[k]; if (d.Y[k] > y1) y1 = d.Y[k]; }
+    const W = Math.round((x1 - x0) / cell) + 1, Hh = Math.round((y1 - y0) / cell) + 1, at = new Int32Array(W * Hh).fill(-1);
+    for (let k = 0; k < d.n; k++) at[Math.round((d.Y[k] - y0) / cell) * W + Math.round((d.X[k] - x0) / cell)] = k;
+    grids.set(d, g = { x0, y0, W, Hh, at, cell }); return g;
+  }
+  function heightIn(d, cell, X, Y) { // between the four points round it, or those of them there are; [height, source] or null
+    const g = gridOf(d, cell), fx = (X - g.x0) / cell, fy = (Y - g.y0) / cell, c = Math.floor(fx), r = Math.floor(fy);
+    let sum = 0, w = 0, src = 0;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      if (c + i < 0 || r + j < 0 || c + i >= g.W || r + j >= g.Hh) continue;
+      const k = g.at[(r + j) * g.W + c + i]; if (k < 0) continue;
+      const q = Math.abs(1 - i - (fx - c)) * Math.abs(1 - j - (fy - r)); sum += q * d.H[k]; w += q; if (d.K && d.K[k] === 2) src = 2;
+    }
+    return w > 1e-6 ? [sum / w, src] : null;
+  }
+  function ground(x, z) { // the ground as it's drawn here: the finest tile showing, else the opening model
+    const m = model, E = x + m.d.ox, N = -z + m.d.oy; let best = null;
+    for (const t of view.tiles.values()) if (t.on && t.d && E >= t.bx[0] && E <= t.bx[2] && N >= t.bx[1] && N <= t.bx[3] && (!best || t.c < best.c)) best = t;
+    return (best && heightIn(best.d, best.c, E - best.d.ox, N - best.d.oy)) || heightIn(m.d, m.cell || 1, x, -z);
+  }
+  /* The water's surface while swimming: ripples worked out in the shader, no picture to load. From above, clear looking down and
+     more like the sky towards the horizon, with glints of sun; from below, bright overhead and fading into the blue. */
+  function waterMesh() {
+    const m = new THREE.ShaderMaterial({
+      transparent: true, side: THREE.DoubleSide, depthWrite: false, extensions: { derivatives: true },
+      uniforms: { uT: { value: 0 }, uFog: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uSee: { value: SWIM.see }, uUnder: { value: 0 } },
+      vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `
+        uniform float uT, uSee, uUnder; uniform vec3 uFog, uSky; varying vec3 vW;
+        vec2 slope = vec2(0.);
+        void wave(vec2 p, float px, float a, float len, float steep) { // one train of ripples, gone once it's finer than the pixels
+          vec2 d = vec2(cos(a), sin(a)); float k = 6.2832 / len;
+          slope += d * cos(dot(p, d) * k + uT * sqrt(9.8 * k)) * steep * (1. - smoothstep(.15, .5, px / len));
+        }
+        void main() {
+          vec2 p = vW.xz; float px = max(length(dFdx(p)), length(dFdy(p)));
+          p += .35 * vec2(sin(p.y * .9 + uT * .5), sin(p.x * .8 - uT * .4)) + 1.6 * vec2(sin(p.y * .13), sin(p.x * .11)); // bent, so they don't line up in rows
+          wave(p, px, .5, 9., .07); wave(p, px, 1.3, 5.3, .07); wave(p, px, -.3, 3.1, .08); wave(p, px, 2.1, 1.9, .08); wave(p, px, .9, 1.1, .08); wave(p, px, -1.1, .63, .07);
+          vec3 n = normalize(vec3(-slope.x, 1., -slope.y)), v = normalize(cameraPosition - vW);
+          float dist = length(cameraPosition - vW); vec3 c; float a;
+          if (uUnder < .5) {
+            float f = pow(1. - clamp(dot(n, v), 0., 1.), 4.), glint = pow(max(dot(reflect(-v, n), normalize(vec3(-1., 1.4, -1.))), 0.), 260.);
+            c = mix(vec3(.10, .40, .52), uSky, clamp(f * 1.1, 0., .85)) + dot(slope, vec2(-.6, -.6)) * 1.1;
+            a = mix(.34, .93, clamp(f * 1.5, 0., 1.)) + abs(slope.x + slope.y) * .6;
+            c += glint * .8; a += glint;
+          } else {
+            float up = clamp(dot(-n, v), 0., 1.), net = smoothstep(.10, .0, abs(slope.x + slope.y * .7)); // the bright net light makes on it
+            c = mix(uFog * 1.15, vec3(.80, .95, .98), smoothstep(.25, .95, up) * .75) + net * .16 + dot(slope, vec2(.5, .5)) * .5;
+            c = mix(c, uFog, smoothstep(uSee * .25, uSee, dist)); a = .9;
+          }
+          gl_FragColor = vec4(c, clamp(a, 0., 1.));
+        }` });
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); w.rotation.x = -Math.PI / 2; w.renderOrder = 5; return w;
+  }
+  function startSwim() {
+    const v = view; if (!v || !v.base || swim) return;
+    // In the water nearest the middle of the view, over LiDAR if there's any, facing the way the view faces
+    const d = model.d, t = v.controls.target, dir = v.camera.getWorldDirection(new THREE.Vector3());
+    let best = -1, bd = Infinity;
+    for (const [deep, fine] of [[2, true], [2, false], [SWIM.min, false]]) { if (best < 0) for (let k = 0; k < d.n; k++) if (d.H[k] < -deep && !(fine && d.K && d.K[k] === 2)) { const q = (d.X[k] - t.x) ** 2 + (-d.Y[k] - t.z) ** 2; if (q < bd) { bd = q; best = k; } } }
+    if (best < 0) return;
+    const c = v.camera;
+    swim = { x: d.X[best], z: -d.Y[best], h: SWIM.eye, yaw: Math.atan2(-dir.x, -dir.z), pitch: -.12, vx: 0, vz: 0, vh: 0, at: performance.now(), lod: 0, hud: 0,
+      was: { pos: c.position.clone(), target: t.clone(), fov: c.fov, near: c.near } };
+    v.controls.enabled = false; c.fov = 70; c.near = .1; c.updateProjectionMatrix();
+    v.water = waterMesh(); v.water.scale.setScalar(Math.min(4e4, c.far)); v.scene.add(v.water); if (v.sea) v.sea.visible = false;
+    letGo(); $('v3dInfo').hidden = true; $('v3dHud').hidden = false; $('v3d').classList.add('swimming');
+    $('v3dSwim').textContent = 'Stop swimming'; $('v3dSwim').blur();
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches) lockMouse();
+  }
+  function stopSwim() {
+    if (!swim) return;
+    const v = view, c = v.camera, w = swim.was; swim = null; letGo();
+    if (document.pointerLockElement === v.renderer.domElement) document.exitPointerLock();
+    c.position.copy(w.pos); c.fov = w.fov; c.near = w.near; c.updateProjectionMatrix();
+    v.controls.target.copy(w.target); v.controls.enabled = true; v.controls.update();
+    v.scene.fog = null; if (v.sea) v.sea.visible = true; background();
+    v.scene.remove(v.water); v.water.geometry.dispose(); v.water.material.dispose(); v.water = null;
+    $('v3dHud').hidden = true; $('v3d').classList.remove('swimming'); $('v3dSwim').textContent = 'Swim';
+    lodSoon();
+  }
+  function swimStep() {
+    const v = view, s = swim, b = v.base, now = performance.now(), dt = Math.min(.1, (now - s.at) / 1000); s.at = now;
+    const on = (k) => held.has(k) ? 1 : 0, fast = on('fast') || Math.hypot(stick.x, stick.y) > .95;
+    let f = on('f') - on('b') - stick.y, r = on('r') - on('l') + stick.x; const len = Math.hypot(f, r); if (len > 1) { f /= len; r /= len; }
+    const sp = fast ? SWIM.fast : SWIM.speed, sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), ease = 1 - Math.exp(-dt * 6);
+    s.vx += ((-sin * f + cos * r) * sp - s.vx) * ease; s.vz += ((-cos * f - sin * r) * sp - s.vz) * ease;
+    // Stay in the water and on the map: the shore stops you, and you slide along it
+    const e = model.extent, o = model.d, X0 = e ? e[0] - o.ox : b.x0, X1 = e ? e[2] - o.ox : b.x1, Y0 = e ? e[1] - o.oy : b.y0, Y1 = e ? e[3] - o.oy : b.y1;
+    const free = (x, z) => { if (x < X0 || x > X1 || -z < Y0 || -z > Y1) return false; const g = ground(x, z); return !g || g[0] <= -SWIM.min; };
+    const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
+    if (free(nx, nz)) { s.x = nx; s.z = nz; } else if (free(nx, s.z)) { s.x = nx; s.vz = 0; } else if (free(s.x, nz)) { s.z = nz; s.vx = 0; } else s.vx = s.vz = 0;
+    const g = ground(s.x, s.z), floor = Math.min(SWIM.eye, g ? g[0] + SWIM.clear : b.lo), down = on('dive'), vd = on('fast') ? SWIM.diveFast : SWIM.dive;
+    s.vh += ((down ? -vd : vd) - s.vh) * ease; s.h += s.vh * dt;
+    if (s.h <= floor) { s.h = floor; s.vh = Math.max(0, s.vh); }
+    if (s.h >= SWIM.eye) { s.h = SWIM.eye; s.vh = Math.min(0, s.vh); }
+    const c = v.camera, y = s.h > 0 ? -b.mid * v3.exag + s.h : (s.h - b.mid) * v3.exag, cp = Math.cos(s.pitch);
+    c.position.set(s.x, y, s.z);
+    v.controls.target.set(s.x - sin * cp * 10, y + Math.sin(s.pitch) * 10, s.z - cos * cp * 10); c.lookAt(v.controls.target);
+    // Underwater: blue closing in, darker with depth; above, a surface you can see
+    if (s.h < 0) {
+      if (!v.scene.fog) v.scene.fog = new THREE.Fog(0, 1, SWIM.see);
+      v.scene.fog.color.setHex(0x3f9dba).lerp(new THREE.Color(0x0c3348), Math.min(1, -s.h / 30));
+    } else v.scene.fog = null;
+    background();
+    const u = v.water.material.uniforms; v.water.position.set(s.x, -b.mid * v3.exag, s.z);
+    u.uT.value = now / 1000 % 3600; u.uUnder.value = s.h < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color);
+    if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
+    if (now - s.hud > 100) {
+      s.hud = now;
+      $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : 'At the surface') + '</b>' + (g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here');
+    }
+  }
+  function lockMouse() { const el = view.renderer.domElement; if (!el.requestPointerLock) return; try { const p = el.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } // refused: dragging still looks round
+  function swimControls(el) {
+    $('v3dSwim').onclick = () => swim ? stopSwim() : startSwim();
+    const key = (ev) => {
+      const k = MOVES[ev.code]; if (!swim || !k) return;
+      if (ev.type === 'keyup') { held.delete(k); ev.preventDefault(); return; }
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) return;
+      held.add(k); ev.preventDefault();
+    };
+    document.addEventListener('keydown', key); document.addEventListener('keyup', key);
+    window.addEventListener('blur', letGo); document.addEventListener('visibilitychange', letGo);
+    el.querySelector('.v3d-bar').addEventListener('change', () => { if (swim && document.activeElement) document.activeElement.blur(); }); // the keys go back to swimming
+    const dive = $('v3dDive'), st = $('v3dStick');
+    dive.addEventListener('pointerdown', ev => { dive.setPointerCapture(ev.pointerId); held.add('dive'); ev.preventDefault(); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) dive.addEventListener(t, () => held.delete('dive'));
+    dive.addEventListener('contextmenu', ev => ev.preventDefault());
+    const move = (ev) => {
+      const q = st.getBoundingClientRect(), R = q.width / 2; let x = (ev.clientX - q.left) / R - 1, y = (ev.clientY - q.top) / R - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+      stick.x = x; stick.y = y; st.firstChild.style.transform = 'translate(' + x * R * .6 + 'px,' + y * R * .6 + 'px)';
+    };
+    st.addEventListener('pointerdown', ev => { st.setPointerCapture(ev.pointerId); move(ev); ev.preventDefault(); });
+    st.addEventListener('pointermove', ev => { if (st.hasPointerCapture(ev.pointerId)) move(ev); });
+    for (const t of ['pointerup', 'pointercancel']) st.addEventListener(t, () => { stick.x = stick.y = 0; st.firstChild.style.transform = ''; });
+  }
+  function swimLook(cv) { // the mouse when it's locked, else a drag (mouse or finger)
+    let drag = null;
+    const turn = (dx, dy, k) => { swim.yaw -= dx * k; swim.pitch = Math.max(-1.5, Math.min(1.5, swim.pitch - dy * k)); };
+    cv.addEventListener('pointerdown', ev => { if (swim && !drag) { drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, far: 0 }; if (document.pointerLockElement !== cv) try { cv.setPointerCapture(ev.pointerId); } catch (e) {} } });
+    cv.addEventListener('pointermove', ev => {
+      if (!swim) return;
+      if (document.pointerLockElement === cv) { turn(ev.movementX, ev.movementY, .0022); return; }
+      if (!drag || ev.pointerId !== drag.id) return;
+      const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag.x = ev.clientX; drag.y = ev.clientY; drag.far += Math.hypot(dx, dy); turn(-dx, -dy, .004); // the scene follows the drag
+    });
+    for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, ev => {
+      if (!drag || ev.pointerId !== drag.id) return;
+      const click = t === 'pointerup' && drag.far < 5 && ev.pointerType === 'mouse'; drag = null;
+      if (click && swim && document.pointerLockElement !== cv) lockMouse();
+    });
+  }
   async function open3d(m) {
     if (!m || !m.d || !m.d.n) return;
     dialog();
@@ -333,16 +504,17 @@
       box.insertBefore(renderer.domElement, $('v3dMsg'));
       let down = null;
       renderer.domElement.addEventListener('pointerdown', ev => { down = [ev.clientX, ev.clientY]; });
-      renderer.domElement.addEventListener('pointerup', ev => { if (!down || ev.button !== 0 || Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) return; down = null; pick(ev); });
+      renderer.domElement.addEventListener('pointerup', ev => { if (!down || ev.button !== 0 || Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) return; down = null; if (!swim) pick(ev); });
+      swimLook(renderer.domElement);
     }
-    view.renderer.setClearColor(v3.dark ? 0x000000 : 0xdfe6ea);
+    background();
     if (!built) { msg('Building the seabed…'); await new Promise(ok => setTimeout(ok, 30)); if (my !== viewRun) return; build(); }
     msg('');
     cancelAnimationFrame(view.raf);
-    const tick = () => { view.raf = requestAnimationFrame(tick); view.controls.update(); placeFlags(); view.renderer.render(view.scene, view.camera); };
+    const tick = () => { view.raf = requestAnimationFrame(tick); if (swim) swimStep(); else view.controls.update(); placeFlags(); view.renderer.render(view.scene, view.camera); };
     tick();
   }
-  function close3d() { if (!$('v3d')) return; $('v3dInfo').hidden = true; clearTimeout(lodWait); $('v3d').hidden = true; viewRun++; if (view) cancelAnimationFrame(view.raf); }
+  function close3d() { if (!$('v3d')) return; stopSwim(); $('v3dInfo').hidden = true; clearTimeout(lodWait); $('v3d').hidden = true; viewRun++; if (view) cancelAnimationFrame(view.raf); }
   function drop3d() { // new data: the old shapes leave the graphics memory
     close3d(); model = null; built = false; lodRun++; dropFlags(); dropTiles();
     if (view) for (const k of ['pts', 'sheet', 'sea']) if (view[k]) { view.group.remove(view[k]); view[k].geometry.dispose(); view[k].material.dispose(); view[k] = null; }

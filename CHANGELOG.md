@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0
+- 3D view: Swim puts you at the sea surface, looking round as in a game. W A S D or the arrow keys swim, the mouse looks, Shift is faster, and holding Space (or C) dives, down to just above the seabed; let go and you float back up. Your depth and the seabed's are at the top. The surface has ripples and glints from above, and is bright overhead when you look up from a dive. The shore stops you, and Esc goes back to the usual view.
+- On a touch screen, a stick swims, a Dive button dives while it's held, and dragging looks round.
+
 ## 1.9.3
 - 3D view: "Darkest at" sets which depth gets the darkest blue, and contours can be turned on (off, auto, or 1 to 50 m apart).
 - Marine reserves: "DOC's page" opens each reserve's own page on DOC's site (all 49 checked), not a search that found nothing.
