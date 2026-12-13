@@ -10,6 +10,7 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 })()));
 async function prime() { // both pages and what they load, so either opens offline after one visit to either
   const c = await caches.open(SHELL);
+  await c.add(new URL('depth-worker.js', self.registration.scope)).catch(() => {}); // the pages start it from script
   for (const page of ['./', 'web/']) {
     try {
       const url = new URL(page, self.registration.scope), res = await fetch(url, { cache: 'no-cache' });
@@ -27,6 +28,11 @@ self.addEventListener('fetch', (e) => {
   if (r.method !== 'GET' || r.headers.has('range')) return;
   const u = new URL(r.url), mine = u.origin === location.origin;
   if (!(mine || APP.test(r.url)) || (mine && /\/(gebco|surveys)\//.test(u.pathname))) return; // data: the page keeps it
+  if (mine && u.pathname.endsWith('/depth-worker.js')) { // asked for with the libraries' addresses on the end, which don't matter to the kept copy
+    e.respondWith(fetch(r).then(res => { const copy = res.clone(); if (res.ok) caches.open(SHELL).then(c => c.put(u.origin + u.pathname, copy)); return res; })
+      .catch(async () => (await caches.match(u.origin + u.pathname)) || Response.error()));
+    return;
+  }
   if (r.mode === 'navigate') {
     e.respondWith(fetch(r).then(res => { const copy = res.clone(); if (res.ok) caches.open(SHELL).then(c => c.put(u.origin + u.pathname, copy)); return res; })
       .catch(async () => (await caches.match(u.origin + u.pathname)) || (await caches.match(r, { ignoreSearch: true })) || Response.error()));

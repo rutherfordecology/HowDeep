@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0
+- Much faster. The map's depths are worked out by background workers (depth-worker.js), so the map no longer freezes while they load, and the working out itself is several times quicker (holes in the LiDAR filled a tile at a time instead of over and over; the LiDAR's edge kept once worked out). The depths are the same as before.
+- Finished map tiles are kept on the device for 14 days, within the same 300 MB, so a place looked at before comes back in about half a second.
+- If the finer offshore grids are slow to answer, GEBCO's depths show after 0.6 s and the finer ones replace them when they're in.
+- Zoomed out past zoom 11, the Bay of Plenty uses the 250 m grid, not the 25 m one, which was dozens of downloads for detail too fine to see.
+- Depths start loading 0.25 s after the map stops moving (was 0.8 s); tiles you've moved past are dropped.
+- The readers moved from depth-core.js to depth-data.js. tools/serve.py is a local server that can send part of a file, which the Gisborne survey needs.
+
 ## 1.6.8
 - Contours: which spacings fit now goes by how crowded the lines would be on screen, not just the range of depths, so 1 m contours are greyed out over rough reef until you're close enough to read them.
 
