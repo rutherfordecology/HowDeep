@@ -762,10 +762,13 @@ const cell = (v) => { v = String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return
 /* ---------- saving an area for offline use ---------- */
 const savedAreas = async () => ((await idb('areas', 'readonly', o => o.getAll())) || []).sort((a, b) => b.when - a.when);
 const mb = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB';
-// The finest LiDAR kept for an area of this size: 1 m up to 40 km², then 2, 4 and 8 m; past 2500 km², too big
-const saveLevel = (km2) => km2 <= 40 ? 0 : km2 <= 160 ? 1 : km2 <= 640 ? 2 : km2 <= 2500 ? 3 : -1;
-async function saveArea({ name, box, inside, verts, onStep, signal }) {
-  const [x0, y0, x1, y1] = box, k0 = saveLevel((x1 - x0) * (y1 - y0) / 1e6);
+// The finest LiDAR kept for an area of this size: 1 m up to 15 km², then 2, 4 and 8 m; past 1000 km², too big.
+// About 7 MB a km² at 1 m where it's all LiDAR (Pouawa, 2026), a quarter of that at each coarser level, plus the offshore grids.
+const saveLevel = (km2) => km2 <= 15 ? 0 : km2 <= 60 ? 1 : km2 <= 250 ? 2 : km2 <= 1000 ? 3 : -1;
+const saveLabel = (what, b, km2 = boxKm2(b)) => { const k = saveLevel(km2);
+  return what + ' (' + (km2 < 10 ? km2.toFixed(1) : Math.round(km2)) + ' km², ' + (k < 0 ? 'too big: zoom in' : 'up to ' + mb(7e6 * km2 / 4 ** k * 1.33 + 2e6)) + ')'; };
+async function saveArea({ name, box, km2, inside, verts, onStep, signal }) {
+  const [x0, y0, x1, y1] = box, k0 = saveLevel(km2 || (x1 - x0) * (y1 - y0) / 1e6);
   if (k0 < 0) throw new Error('That’s too big to save: zoom in or draw a smaller area.');
   const id = 'a' + Date.now(), jobs = [];
   for (let k = k0; k <= MAX_LEVEL; k++) { // the LiDAR (and any LINZ survey) at every level the map uses, in 4 x 4 block pieces

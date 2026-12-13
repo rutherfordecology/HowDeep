@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=1.6.0">
+<link rel="stylesheet" href="howdeep.css?v=1.6.1">
 </head>
 <body>
 <div id="map"></div>
@@ -133,9 +133,9 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-core.js?v=1.6.0"></script>
+<script src="depth-core.js?v=1.6.1"></script>
 <script>
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 $('ver').textContent = 'v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 /* ---------- the map ---------- */
 // Two fingers twist the map on a phone; right-drag (or Ctrl-drag, or Shift-wheel) turns it on a computer. The compass puts north back up.
@@ -410,7 +410,7 @@ addEventListener('hashchange', openHash);
 openHash();
 $('shareBtn').onclick = () => { setHash(); shareLink($('shareBtn'), 'HowDeep: the seabed here'); };
 $('offBtn').onclick = () => openOffline({
-  target: () => { const b = viewBox(), c = map.getCenter(); return [{ label: 'Save this view (' + (boxKm2(b) < 10 ? boxKm2(b).toFixed(1) : Math.round(boxKm2(b))) + ' km²)', name: 'Near ' + Math.abs(c.lat).toFixed(3) + '° S, ' + west(c.lng).toFixed(3) + '° E', box: b }]; },
+  target: () => { const b = viewBox(), c = map.getCenter(); return [{ label: saveLabel('Save this view', b), name: 'Near ' + Math.abs(c.lat).toFixed(3) + '° S, ' + west(c.lng).toFixed(3) + '° E', box: b }]; },
   go: fitBox,
 });
 $('webLink').onclick = () => { setHash(); $('webLink').href = 'web/' + location.hash; };

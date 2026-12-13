@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.1
+- Offline: 1 m LiDAR saved for areas up to 15 km² (2, 4 and 8 m beyond, up to 1000 km²), since a test at Pouawa came to about 7 MB a km² at 1 m; the Save buttons give the size and an upper estimate of the download.
+
 ## 1.6.0
 - Offline: a new Offline button saves the depths for the current view (and on HowDeep web, the area or reserve that's open) on the device: the LiDAR and any LINZ survey at every level the map uses (1 m up to 40 km², coarser for bigger areas), the offshore grids and their blend. Saved areas are listed with their size, and can be shown or deleted.
 - Everything downloaded is now kept on the device (IndexedDB, in 64 KB pieces of LINZ's files), so places looked at before don't download again: up to 300 MB beyond the saved areas, oldest dropped first. Less traffic on LINZ's open data.
