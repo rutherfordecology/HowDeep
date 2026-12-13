@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=1.8.2">
+<link rel="stylesheet" href="howdeep.css?v=1.9.0">
 </head>
 <body>
 <div id="map"></div>
@@ -133,10 +133,10 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-data.js?v=1.8.2"></script>
-<script src="depth-core.js?v=1.8.2"></script>
+<script src="depth-data.js?v=1.9.0"></script>
+<script src="depth-core.js?v=1.9.0"></script>
 <script>
-const VERSION = '1.8.2';
+const VERSION = '1.9.0';
 $('ver').textContent = 'v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 /* ---------- the map ---------- */
 // Two fingers twist the map on a phone; right-drag (or Ctrl-drag, or Shift-wheel) turns it on a computer. The compass puts north back up.
@@ -184,8 +184,7 @@ $('locBtn').onclick = (e) => {
     } else { youMark.setLatLng(ll); youRing.setLatLng(ll).setRadius(acc); }
     map.setView(ll, Math.max(map.getZoom(), 14), { animate: false });
     if (innerWidth <= 760) map.panBy([0, $('panel').offsetHeight / 2], { animate: false });
-    await readSpot(ll, 'Your phone puts you here (to within ' + Math.round(acc) + ' m)');
-    if (spotMark) spotMark.remove(), spotMark = null; // the blue dot and its ring show where; the red one would hide them
+    await readSpot(ll, 'Your phone puts you here (to within ' + Math.round(acc) + ' m)', youMark); // the blue dot and its ring show where; the red one would hide them
     youRing.bringToFront(); youMark.bringToFront();
   }, err => {
     finding(false);
@@ -196,27 +195,35 @@ $('locBtn').onclick = (e) => {
 /* ---------- depth at a spot ---------- */
 let spot = null, spotMark = null, drawing = false, drawEndedAt = 0, profile = null;
 const measuring = () => !!(window.LMeasure && LMeasure.isMeasuring());
-async function readSpot(ll, name) {
+const spotHint = $('spot').innerHTML;
+function clearSpot() { spot = null; if (spotMark) spotMark.remove(); if (youMark) youMark.unbindTooltip(); $('spot').innerHTML = spotHint; setHash(); }
+async function readSpot(ll, name, you) { // you: the mark it's shown on, when that isn't the red one
   spot = ll; setHash();
   if (!spotMark) spotMark = L.circleMarker(ll, { radius: 7, color: '#fff', weight: 3, fillColor: '#e0362b', fillOpacity: 1, interactive: false }) /* red, so it isn't mistaken for a reserve */.addTo(map);
-  spotMark.setLatLng(ll);
-  $('spot').innerHTML = '<p class="hint">Reading…</p>';
+  spotMark.unbindTooltip().setLatLng(ll);
+  if (youMark) youMark.unbindTooltip();
+  if (you) spotMark.remove(); else spotMark.addTo(map);
+  const mark = you || spotMark, narrow = !wide(); // on a phone the depth is in the bubble, and the rest folds away
+  spotBubble(mark, '…');
+  if (!narrow || $('spot').querySelector('.pos[open]')) $('spot').innerHTML = '<p class="hint">Reading…</p>';
   try {
     const p = await depthOf(ll), sv = p.src === 'linz' && !p.survey ? await surveyAt(p.x, p.y).catch(() => []) : [], saved = points.some(q => Math.abs(q.lat - ll.lat) < 1e-6 && Math.abs(q.lon - west(ll.lng)) < 1e-6);
     if (spot !== ll) return;
     const lon = west(ll.lng), sea = p.src === 'gebco';
-    $('spot').innerHTML = (name ? '<p class="spot-name">' + esc(name) + '</p>' : '') + (p.src
+    spotBubble(mark, p, saved ? 'left' : 'auto'); // a saved point has its name on the right
+    const fold = '<details class="pos"' + (narrow ? '' : ' open') + '><summary>' + (narrow && !saved ? 'Details, and save this point' : 'Details') + '</summary>';
+    $('spot').innerHTML = (name && (you || !narrow) ? '<p class="spot-name">' + esc(name) + '</p>' : '') + (narrow ? fold : '') + (p.src
       ? '<div class="big"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? (sea ? 'deep, below mean sea level<br>(the offshore grid)' : 'deep, below NZVD2016<br>(about mean sea level)') : 'above NZVD2016 (about mean<br>sea level): land, or shore that dries') + '</span></div>'
       + (p.est ? '<p class="hint">' + EST_NOTE + '</p>' : '')
       : '<p class="none">No bathymetric data here</p>' + (p.why === 'gap' ? '<p class="hint">The LiDAR survey got no reading here. Murky water, kelp or breaking waves can stop the laser.</p>' : p.why === 'outside' ? '<p class="hint">This is outside the area HowDeep covers.</p>' : '')) +
-      '<details class="pos"' + (wide() ? ' open' : '') + '><summary>Details</summary>' +
+      (narrow ? '' : fold) +
       (sea ? '<p class="hint">' + (p.type >= 98 ? 'Offshore grid: ' + seaHow(p.type) : 'Offshore grid (GEBCO), one depth every 400 m or so' + (p.h < 0 ? ', here ' + seaHow(p.type) : '')) + (p.blend ? ', eased to meet the LiDAR nearby' : '') + '. A reef or pin smaller than that won’t show.</p>' : '') +
       '<dl><dt>Plotter</dt><dd>' + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + '</dd><dt>Decimal</dt><dd>' + ll.lat.toFixed(6) + ', ' + lon.toFixed(6) + '</dd><dt>NZTM2000</dt><dd>' + Math.round(p.x) + ' E, ' + Math.round(p.y) + ' N</dd>' +
-      (p.survey ? '<dt>Survey</dt><dd>' + esc(p.survey.name) + ', from chart datum (Gisborne) to NZVD2016</dd>' : sv.length ? '<dt>Survey</dt><dd>LINZ LiDAR, ' + sv.map(q => esc(q.name) + ', ' + esc(q.when)).join('<br>') + '</dd>' : '') + '</dl></details>' +
-      (saved ? '' : '<form class="btns" id="saveForm"><input id="saveName" placeholder="Name this point" aria-label="Name" maxlength="60"><button class="btn ghost" type="submit">Save point</button></form>');
+      (p.survey ? '<dt>Survey</dt><dd>' + esc(p.survey.name) + ', from chart datum (Gisborne) to NZVD2016</dd>' : sv.length ? '<dt>Survey</dt><dd>LINZ LiDAR, ' + sv.map(q => esc(q.name) + ', ' + esc(q.when)).join('<br>') + '</dd>' : '') + '</dl>' + (narrow ? '' : '</details>') +
+      (saved ? '' : '<form class="btns" id="saveForm"><input id="saveName" placeholder="Name this point" aria-label="Name" maxlength="60"><button class="btn ghost" type="submit">Save point</button></form>') + (narrow ? '</details>' : '');
     if (!saved) $('saveForm').onsubmit = (e) => { e.preventDefault(); addPoints([{ n: $('saveName').value.trim(), lat: ll.lat, lon }]); readSpot(ll, $('saveName').value.trim()); };
   } catch (e) {
-    if (spot === ll) $('spot').innerHTML = '<p class="hint">Couldn’t read the depth (' + esc(e.message) + '). Click again to retry.</p>';
+    if (spot === ll) spotBubble(mark, 'Not read: try again'), $('spot').innerHTML = '<p class="hint">Couldn’t read the depth (' + esc(e.message) + '). Click again to retry.</p>';
   }
 }
 
@@ -347,7 +354,7 @@ $('ptGpx').onclick = async () => saveFile('howdeep-points.gpx', 'application/gpx
 $('ptClear').onclick = () => { if (confirm('Remove all ' + points.length + ' points from this browser? Download them first if you want a copy.')) { points = []; store.set('points', '[]'); drawPoints(); $('coMsg').textContent = ''; } };
 drawPoints();
 
-map.on('click', (e) => { if (!drawing && !measuring() && Date.now() - drawEndedAt > 400) readSpot(e.latlng); });
+map.on('click', (e) => { if (!drawing && !measuring() && Date.now() - drawEndedAt > 400) onSpot(e) ? clearSpot() : readSpot(e.latlng); });
 map.on('mousemove', (e) => {
   if (failTimer) return;
   const { h, off } = depths.depthAt(e.latlng);

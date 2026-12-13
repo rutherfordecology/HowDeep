@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.8.2">
+<link rel="stylesheet" href="../howdeep.css?v=1.9.0">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -47,12 +47,14 @@
 .mrkey i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #111; margin-right: 7px; vertical-align: -1px; }
 .mrkey i.sq { border-radius: 2px; border-width: 2px; }
 #areaBox .btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.sheet-grab, .sheet-x, .hsp-strip { display: none; }
+.sheet-grab, .hsp-strip { display: none; }
+.lmeasure-bar { display: none; } /* its two buttons, behind the one ruler (.msr) */
+.leaflet-draw + .msr { margin-top: 0; } .msr { position: relative; }
+.msr > a { display: flex; align-items: center; justify-content: center; color: #333; cursor: pointer; } .msr > a.on { background: var(--wash); color: var(--base); }
+.msr-opts { position: absolute; left: 100%; top: 0; display: flex; } .msr-opts[hidden] { display: none; }
+.msr-opts button { height: 30px; padding: 0 11px; border: 0; border-left: 1px solid rgba(255,255,255,.35); background: var(--base); color: #fff; font: 600 13px var(--font); cursor: pointer; white-space: nowrap; } .msr-opts button:hover { background: var(--base-2); }
 #areaBox:not([hidden]) ~ #spot:not(.read) { display: none; }
-/* the depth beside the spot you clicked */
-.spot-tip { background: rgba(11,58,83,.5); color: #fff; border: 0; border-radius: 999px; box-shadow: none; padding: 4px 11px; font: 700 15px var(--font); text-shadow: 0 1px 3px rgba(0,0,0,.85); font-variant-numeric: tabular-nums; }
-.spot-tip::before { display: none; }
-/* Phones: the panel is a short sheet showing one thing at a time (data-view: home, area, sp, spot or prof), so the map keeps
+/* Phones: the panel is a short sheet showing one thing at a time (data-view: home, area, sp or prof), so the map keeps
    the screen; its handle opens it (.open) to everything. The species' own styles are in species.js, hence the ids here. */
 @media (max-width: 760px) {
   .panel { width: auto; padding-top: 0; max-height: 60dvh; }
@@ -61,8 +63,7 @@
   .leaflet-draw-tooltip { display: none; } /* it follows a mouse; on a phone it sat stuck behind the name */
   .sheet-grab { display: block; flex: none; height: 24px; margin: 0 -10px; border: 0; background: none; cursor: pointer; touch-action: none; }
   .sheet-grab::before { content: ''; display: block; width: 44px; height: 5px; margin: 0 auto; border-radius: 3px; background: var(--grey); opacity: .55; }
-  .panel[data-view=home]:not(.open) .sheet-grab { display: none; } .panel[data-view=home]:not(.open) { padding-top: 8px; }
-  .panel[data-view=spot] .sheet-x { display: block; position: absolute; z-index: 2; top: 2px; right: 2px; width: 42px; height: 42px; border: 0; background: none; color: var(--grey); font-size: 16px; cursor: pointer; }
+  .panel[data-view=home]:not(.open):not(:has(#spot.read)) .sheet-grab { display: none; } .panel[data-view=home]:not(.open):not(:has(#spot.read)) { padding-top: 8px; }
   .tools { display: flex; flex: none; } .tools .btn { flex: 1 1 auto; min-height: 40px; font-size: 12.5px; padding: 0 5px; }
   .panel.open .tools { margin-bottom: 8px; }
   .navline { flex: none; }
@@ -71,9 +72,8 @@
   .hsp-pop { width: 190px; } #map .hsp-pop img { height: 120px; object-fit: cover; }
   .panel:not(.open) :is(.tools, .more), .panel:not(.open) :is(#areaBox, #areaSp, #spot, #profHome) { display: none; }
   .panel:not(.open)[data-view=home] .tools { display: flex; }
-  .panel:not(.open)[data-view=home] #spot:not(.read), .panel:not(.open)[data-view=spot] #spot, .panel:not(.open)[data-view=prof] #profHome { display: block; }
+  .panel:not(.open)[data-view=home] #spot:not(.read), .panel:not(.open)[data-view=prof] #profHome { display: block; }
   .panel:not(.open):is([data-view=area], [data-view=sp]) .navline { display: none; }
-  .panel:not(.open) :is(#spot .sub, #spot dl) { display: none; }
   .panel:not(.open) .big { margin: 0 34px 0 0 !important; } .panel:not(.open) .big b { font-size: 26px; }
   .panel:not(.open) #chart { height: 110px; margin-top: 4px; } .panel:not(.open) #profile .btn { min-height: 32px; }
   /* an area or reserve: its name, 3D, and what's recorded there in one row to swipe along */
@@ -114,7 +114,6 @@
 
 <div class="panel" id="panel" data-view="home">
   <button class="sheet-grab" type="button" id="sheetGrab" aria-label="Show more" aria-expanded="false" aria-controls="panel"></button>
-  <button class="sheet-x" type="button" id="sheetX" aria-label="Close">✕</button>
   <div class="tools">
     <button class="btn" type="button" id="areaBtn" title="Draw a shape on the map: corners with clicks, double-click to finish. The square and circle buttons on the map draw those.">Draw an area</button>
     <button class="btn" type="button" id="profBtn">Draw a profile</button>
@@ -164,7 +163,7 @@
     <p><strong>Draw an area</strong>, or use the square or circle on the map, up to 100 ha. HowDeep reads LINZ's 1 m LiDAR under it and gives how much of it was surveyed, the shallowest and deepest water, the average depth and how much lies in each depth band. The deepest spot and the shallowest underwater spot are marked on the map. <strong>View in 3D</strong> shows the seabed there as one point a square metre; drag to turn, right-drag to move, scroll to zoom, click a point for its depth. Only the LiDAR is used: an area with no LiDAR has no numbers.</p>
     <p>LiDAR gives one height a square metre: the seabed, with what grows on it taken off. Where the laser got no reading (murky water, kelp or surf) there's a gap, counted as not surveyed. In 3D, gaps up to about 100 m across are filled in from the readings round them.</p>
     <h3>The map</h3>
-    <p>Move the mouse over the sea for a quick depth; <strong>click</strong> for the full reading. <strong>Draw a profile</strong> shows the seabed side on along a line, across the bottom of the screen. Right-drag turns the map; the compass puts north back up. <strong>Share</strong> copies a link to what's on screen.</p>
+    <p>Move the mouse over the sea for a quick depth; <strong>click</strong> for the full reading. The ruler measures a distance or an area. <strong>Draw a profile</strong> shows the seabed side on along a line, across the bottom of the screen. Right-drag turns the map; the compass puts north back up. <strong>Share</strong> copies a link to what's on screen.</p>
     <h3>How far to trust it</h3>
     <p><strong>Not for navigation.</strong> Rocks, wrecks and structures can be missing, and sand moves. Use the official charts. LiDAR depths are from New Zealand Vertical Datum 2016 (NZVD2016), New Zealand’s height datum: a gravity-based surface close to mean sea level, though not the same as the actual mean sea level at any one beach; charts measure from about the lowest tide, so they give smaller numbers.</p>
     <h3>Sources</h3>
@@ -180,15 +179,15 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-data.js?v=1.8.2"></script>
-<script src="../depth-core.js?v=1.8.2"></script>
-<script src="photos.js?v=1.8.2"></script>
-<script src="reserves/reserves.js?v=1.8.2"></script>
-<script src="place3d.js?v=1.8.2"></script>
-<script src="species.js?v=1.8.2"></script>
-<script src="view3d.js?v=1.8.2"></script>
+<script src="../depth-data.js?v=1.9.0"></script>
+<script src="../depth-core.js?v=1.9.0"></script>
+<script src="photos.js?v=1.9.0"></script>
+<script src="reserves/reserves.js?v=1.9.0"></script>
+<script src="place3d.js?v=1.9.0"></script>
+<script src="species.js?v=1.9.0"></script>
+<script src="view3d.js?v=1.9.0"></script>
 <script>
-const VERSION = '1.8.2';
+const VERSION = '1.9.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
@@ -214,7 +213,7 @@ let facing = 'home';
 const spotHint = $('spot').innerHTML;
 function sheet(want, open = false) {
   if (want) facing = want;
-  const has = { spot: !!spot, prof: !$('profile').hidden, sp: !!(areaSp && areaSp.chosen && areaSp.chosen()), area: !$('areaBox').hidden, home: true };
+  const has = { prof: !$('profile').hidden, sp: !!(areaSp && areaSp.chosen && areaSp.chosen()), area: !$('areaBox').hidden, home: true };
   if (!has[facing]) facing = ['sp', 'prof', 'area', 'home'].find(k => has[k]);
   $('panel').dataset.view = drawing ? 'home' : facing;
   $('panel').classList.toggle('open', open);
@@ -227,7 +226,7 @@ function sheet(want, open = false) {
   grab.onpointerup = (e) => { const dy = y0 == null ? 0 : e.clientY - y0; y0 = null; if (Math.abs(dy) > 12) { draggedAt = Date.now(); sheet(null, dy < 0); } };
   grab.onclick = () => { if (Date.now() - draggedAt > 300) sheet(null, !$('panel').classList.contains('open')); };
 }
-$('sheetX').onclick = () => { spot = null; if (spotMark) spotMark.remove(); $('spot').innerHTML = spotHint; $('spot').classList.remove('read'); sheet(); setHash(); };
+function clearSpot() { spot = null; if (spotMark) spotMark.remove(); $('spot').innerHTML = spotHint; $('spot').classList.remove('read'); sheet(); setHash(); }
 // The part of the map not under the panel, as padding for fitBounds. least: the height the sheet is about to grow to
 const mapPad = (least = 0) => wide() ? { paddingTopLeft: [$('panel').offsetWidth + 40, 30], paddingBottomRight: [innerWidth > 1100 ? 270 : 20, 30] }
   : { paddingTopLeft: [24, 76], paddingBottomRight: [24, Math.max(least, $('panel').offsetHeight) + 40] };
@@ -241,16 +240,16 @@ function keepInView(ll) {
 /* ---------- a spot's depth ---------- */
 let spot = null, spotMark = null, drawing = false, drawEndedAt = 0, profile = null, area = null;
 async function readSpot(ll) {
-  spot = ll; setHash(); $('spot').classList.add('read'); sheet('spot');
+  spot = ll; setHash(); $('spot').classList.add('read'); sheet(); // on a phone the depth is in the bubble, the rest in the opened sheet
   if (!spotMark) spotMark = L.circleMarker(ll, { radius: 7, color: '#fff', weight: 3, fillColor: '#e0362b', fillOpacity: 1, interactive: false }) /* red, so it isn't mistaken for a reserve */.addTo(map);
   spotMark.unbindTooltip().setLatLng(ll).addTo(map);
-  const bubble = (t) => spotMark.bindTooltip(t, { permanent: true, direction: 'auto', offset: [12, 0], opacity: 1, className: 'spot-tip' });
+  spotBubble(spotMark, '…');
   $('spot').innerHTML = '<p class="hint">Reading…</p>';
   try {
     const p = await depthOf(ll), sv = p.src === 'linz' && !p.survey ? await surveyAt(p.x, p.y).catch(() => []) : [];
     if (spot !== ll) return;
     const lon = west(ll.lng), sea = p.src === 'gebco';
-    bubble(!p.src ? 'No data' : (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m' + (p.h < 0 ? '' : ' above sea level'));
+    spotBubble(spotMark, p);
     $('spot').innerHTML = '<div class="sub">This spot</div>' + (p.src
       ? '<div class="big" style="margin-top:4px"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? (sea ? 'deep, below mean sea level<br>(the offshore grid)' : 'deep, below NZVD2016<br>(about mean sea level)') : 'above NZVD2016 (about mean<br>sea level): land, or shore that dries') + '</span></div>'
       + (p.est ? '<p class="hint more">' + EST_NOTE + '</p>' : '')
@@ -265,10 +264,10 @@ async function readSpot(ll) {
     }
     keepInView(ll);
   } catch (e) {
-    if (spot === ll) $('spot').innerHTML = '<p class="hint">Couldn’t read the depth (' + esc(e.message) + '). Click again to retry.</p>';
+    if (spot === ll) spotBubble(spotMark, 'Not read: try again'), $('spot').innerHTML = '<p class="hint">Couldn’t read the depth (' + esc(e.message) + '). Click again to retry.</p>';
   }
 }
-map.on('click', (e) => { if (drawing || Date.now() - drawEndedAt <= 400) return; const m = areaSp && areaSp.nearest(e.containerPoint); if (m) { m.openPopup(); return; } readSpot(e.latlng); });
+map.on('click', (e) => { if (drawing || measuring() || Date.now() - drawEndedAt <= 400) return; const m = areaSp && areaSp.nearest(e.containerPoint); if (m) { m.openPopup(); return; } onSpot(e) ? clearSpot() : readSpot(e.latlng); });
 map.on('mousemove', (e) => {
   if (failTimer) return;
   const { h, off } = depths.depthAt(e.latlng);
@@ -301,11 +300,37 @@ const drawControl = new L.Control.Draw({ position: 'topleft', draw: {
   circle: { shapeOptions: AREA, metric: true, feet: false },
   marker: false, circlemarker: false } });
 map.addControl(drawControl);
+// Measuring: occurd.'s tools (measure.js), behind one ruler button that offers a line or an area
+const measuring = () => !!(window.LMeasure && LMeasure.isMeasuring());
+const msr = L.control({ position: 'topleft' });
+msr.onAdd = () => {
+  const d = L.DomUtil.create('div', 'leaflet-bar msr');
+  d.innerHTML = '<a href="#" role="button" id="msrBtn" title="Measure a distance or an area. Click a measurement to remove it." aria-label="Measure" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg></a><div class="msr-opts" id="msrOpts" hidden></div>';
+  L.DomEvent.disableClickPropagation(d);
+  return d;
+};
+msr.addTo(map);
+function msrMenu(open) {
+  const on = measuring(); open = open || on;
+  $('msrOpts').hidden = !open; $('msrBtn').classList.toggle('on', open); $('msrBtn').setAttribute('aria-expanded', open);
+  $('msrOpts').innerHTML = (on ? ['Finish', 'Undo', 'Cancel'] : ['Line', 'Area']).map(t => '<button type="button">' + t + '</button>').join('');
+}
+$('msrBtn').onclick = (e) => { e.preventDefault(); if (measuring()) LMeasure.handler().disable(); else msrMenu($('msrOpts').hidden); };
+$('msrOpts').onclick = (e) => {
+  const t = e.target.textContent, h = measuring() && LMeasure.handler();
+  if (t === 'Line' || t === 'Area') { const b = document.querySelector('.lmeasure-bar a[aria-label="Measure ' + (t === 'Line' ? 'distance' : 'area') + '"]'); if (b) b.click(); }
+  else if (h) t === 'Finish' ? h.completeShape() : t === 'Undo' ? h.deleteLastVertex() : h.disable();
+};
+map.on('draw:drawstop', () => setTimeout(msrMenu)); // once measure.js has let go of it
+const MSR = { color: '#ff6a00', fillColor: '#ff6a00', opacity: 1, dashArray: '10 5' }; // seen on deep and shallow water; its own dark green isn't
 const tool = (k) => drawControl._toolbars.draw._modes[k].handler;
-map.on('draw:drawstart', (e) => { map.doubleClickZoom.disable(); drawing = e.layerType; $('map').classList.add('drawing'); sheet();
+map.on('draw:drawstart', (e) => { map.doubleClickZoom.disable();
+  if (measuring()) { const h = LMeasure.handler(); Object.assign(h.options.shapeOptions, MSR); h._poly.setStyle(MSR); msrMenu(); return; }
+  drawing = e.layerType; $('map').classList.add('drawing'); sheet();
   $('profBtn').textContent = e.layerType === 'polyline' ? 'Cancel line' : 'Draw a profile'; $('areaBtn').textContent = e.layerType === 'polygon' ? 'Cancel area' : 'Draw an area'; });
 map.on('draw:drawstop', () => { setTimeout(() => map.doubleClickZoom.enable(), 400); drawing = false; drawEndedAt = Date.now(); sheet(); $('map').classList.remove('drawing'); $('profBtn').textContent = 'Draw a profile'; $('areaBtn').textContent = 'Draw an area'; });
 map.on('draw:created', (e) => {
+  if (measuring()) return; // measure.js has it
   const t = e.layerType, l = e.layer;
   if (t === 'polyline') readProfile(l.getLatLngs());
   else if (t === 'circle') readArea({ kind: 'circle', c: l.getLatLng(), r: l.getRadius() });
@@ -499,5 +524,6 @@ $('offBtn').onclick = () => openOffline({
 $('aboutClose').onclick = () => $('about').close();
 $('about').onclick = (e) => { if (e.target === $('about')) $('about').close(); };
 </script>
+<script src="https://occurd.rutherfordecology.co.nz/measure.js"></script>
 </body>
 </html>

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0
+- HowDeep web: a ruler under the drawing tools measures a line or an area (occurd.'s measuring tools, as the main version has), with Finish, Undo and Cancel. Click a measurement to remove it.
+
+## 1.8.3
+- Phones, both versions: a spot's depth shows in a see-through bubble beside it and no longer takes up the bottom panel. Coordinates, the survey and (on the main version) saving the point are a tap away. Tap the spot again to clear it.
+- Main version on a computer: the bubble too.
+
 ## 1.8.2
 - HowDeep web: clicking a spot shows its depth in a see-through bubble beside it. The full reading is now above the species list, not under it.
 - 3D view, every reserve and area: the long note at the bottom is cut to what the paler areas are and the credits. The filled-in gaps are explained in About instead.

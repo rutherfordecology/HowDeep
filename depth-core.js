@@ -279,6 +279,13 @@ const ddm = (v, pos, neg) => { const a = Math.abs(v); let d = Math.floor(a), m =
 const west = (lon) => lon > 180 ? lon - 360 : lon;
 const depthText = (p) => !(p.h === p.h) ? 'no data' : (p.src === 'gebco' ? 'about ' + Math.abs(Math.round(p.h)) : (p.est ? 'about ' : '') + Math.abs(p.h).toFixed(1)) + ' m' + (p.h < 0 ? '' : ' above');
 const EST_NOTE = 'Filled in: the survey got no reading here (murky water, kelp or breaking waves can stop the laser), so this is worked out from the readings round it, within 50 m.';
+// The depth in a see-through bubble beside its mark: t is the text, or what depthOf gave
+function spotBubble(mark, t, direction = 'auto') {
+  if (typeof t !== 'string') t = !t.src ? 'No data' : (t.src === 'gebco' ? '≈ ' + Math.abs(Math.round(t.h)) : (t.est ? '≈ ' : '') + Math.abs(t.h).toFixed(1)) + ' m' + (t.h < 0 ? '' : ' above sea level');
+  mark.unbindTooltip().bindTooltip(t, { permanent: true, direction, offset: [direction === 'left' ? -12 : 12, 0], opacity: 1, className: 'spot-tip' });
+}
+// Whether a tap was on the spot already showing (on a phone, that clears it)
+const onSpot = (e) => !wide() && spot && map.latLngToContainerPoint(spot).distanceTo(e.containerPoint) < 22;
 const wide = () => matchMedia('(min-width: 761px)').matches;
 
 /* ---------- sharing the view: the phone's share sheet where there is one, else the link is copied ---------- */
