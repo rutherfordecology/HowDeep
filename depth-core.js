@@ -827,6 +827,24 @@ async function clearKept() { // everything not in a saved area
     tx.oncomplete = tx.onerror = ok;
   });
 }
+/* A short explanation over a button, for a mouse or the keyboard; a tap just opens what the button opens. */
+function hoverTip(el, text) {
+  const tip = document.createElement('div');
+  tip.className = 'tip'; tip.id = el.id + 'Tip'; tip.setAttribute('role', 'tooltip'); tip.textContent = text; tip.hidden = true;
+  document.body.append(tip); el.setAttribute('aria-describedby', tip.id);
+  const hide = () => { tip.hidden = true; };
+  const show = () => {
+    tip.hidden = false;
+    const b = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.left + b.width / 2 - w / 2)) + 'px';
+    tip.style.top = (b.bottom + 6 + h > innerHeight ? b.top - h - 6 : b.bottom + 6) + 'px';
+  };
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(); });
+  el.addEventListener('focus', () => { if (el.matches(':focus-visible')) show(); });
+  for (const t of ['pointerleave', 'blur', 'click']) el.addEventListener(t, hide);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+}
+const OFFLINE_TIP = 'Saves the depths for an area on this device, so HowDeep works there with no signal. The aerial photos and map aren’t saved.';
 /* The Offline box. target(): what can be saved, [{ label, name, box, inside }]; go(box): show a saved area. */
 function openOffline({ target, go }) {
   let dlg = $('offline');
