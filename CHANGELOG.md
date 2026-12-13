@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.2
+- Desktop: "by Rutherford ecology" under the HowDeep name is larger (14.5 px, was 12).
+
 ## 1.6.1
 - Offline: 1 m LiDAR saved for areas up to 15 km² (2, 4 and 8 m beyond, up to 1000 km²), since a test at Pouawa came to about 7 MB a km² at 1 m; the Save buttons give the size and an upper estimate of the download.
 
