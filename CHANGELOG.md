@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0
+- Swimming in 3D: a round map at the top right shows the aerial photo of where you are, turning so the way you face is up, with N on the rim. M, or a click or tap on it, changes how far it shows (200, 500 or 1200 m across).
+- Sea life to find while swimming: markers in the water where things have been recorded on iNaturalist and GBIF, coloured by group (fish, shellfish, other sea life, seaweeds, sea mammals) and on the round map too. What each one is stays a mystery until you swim up and open it (click, tap or E): then its card shows photos, when it was recorded and by whom. A tally counts the kinds you've found. Only records placed to within 150 m are used, and "Sea life" in the bar turns them off.
+
 ## 1.11.0
 - HowDeep web: click the sea and choose Dive here to swim at that spot in 3D, with the seabed for 750 m round it. With an area or reserve open, the button is beside View in 3D.
 - Swimming no longer takes you past the edge of the seabed that's loaded.

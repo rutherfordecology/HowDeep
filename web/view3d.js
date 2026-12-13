@@ -12,8 +12,10 @@
      refine (optional): async (x0, y0, x1, y1, cell) => d, the same kind of points for an NZTM box at a finer cell (a power of 2).
             With it (and extent) the view loads tiles round where you look, finer the nearer they are, down to 1 m.
    Swim puts the camera at the sea surface (W A S D or the arrows, mouse to look, Space or C held to dive); see startSwim.
+   A round map of the aerial photos shows where you are; see miniMap.
      dive (optional): { lat, lon }: start swimming there at once. swimIn (optional): (x, y) => bool, NZTM: where you may swim with no
             ground known (over a hole in the readings), so you don't swim off the edge into nothing
+   With sealife.js, there are markers in the water for what's been recorded there, to swim to and open; see LIFE.
    drop3d() frees the graphics memory when the data changes; close3d() shuts the view.
    Needs depth-core.js (RAMP, SCALES, tidy, ddm, toLonLat, $) and howdeep.css (.v3d). */
 (() => {
@@ -39,20 +41,24 @@
       '<label>Darkest at <input type="range" id="v3dDeep" min="0" max="23" step="1" value="0" title="Far left: the deepest water here"><span id="v3dDeepVal">Auto</span></label>' +
       '<label id="v3dContL">Contours <select id="v3dCont">' + [[0, 'Off'], [-1, 'Auto'], [1, '1 m'], [2, '2 m'], [5, '5 m'], [10, '10 m'], [20, '20 m'], [50, '50 m']].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label>' +
       '<label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>' +
-      '<label><input type="checkbox" id="v3dDark"> Dark</label><button class="btn ghost" type="button" id="v3dSwim" title="Swim at the surface and dive to the seabed">Swim</button><button class="btn" type="button" id="v3dClose">Close</button></div>' +
+      '<label class="v3d-lifeon" id="v3dLifeL" title="Markers where sea life has been recorded, to swim to and open"><input type="checkbox" id="v3dLifeOn"> Sea life</label><label><input type="checkbox" id="v3dDark"> Dark</label><button class="btn ghost" type="button" id="v3dSwim" title="Swim at the surface and dive to the seabed">Swim</button><button class="btn" type="button" id="v3dClose">Close</button></div>' +
       '<div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div id="v3dLod" hidden style="position:absolute;left:10px;top:10px;background:rgba(255,255,255,.85);color:#123;font-size:12px;padding:3px 7px;border-radius:3px;pointer-events:none"></div><div class="v3d-info" id="v3dInfo" hidden></div>' +
-      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-depth" id="v3dDepth"></div><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Shift</b> faster · <b>mouse</b> look, click to lock it · <b>Esc</b> frees the mouse, then stops</div>' +
-      '<div class="v3d-stick" id="v3dStick" aria-label="Swim"><i></i></div><button class="v3d-dive" type="button" id="v3dDive">Dive</button></div></div>' +
+      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-depth" id="v3dDepth"></div><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Shift</b> faster · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>M</b> map zoom · <b>Esc</b> frees the mouse, then stops</div>' +
+      '<button class="v3d-mini" type="button" id="v3dMini" aria-label="Map of where you are: change how far it shows" title="Change how far the map shows (M)"><canvas></canvas><span id="v3dMiniSay"></span></button>' +
+      '<div class="v3d-stick" id="v3dStick" aria-label="Swim"><i></i></div><button class="v3d-dive" type="button" id="v3dDive">Dive</button>' +
+      '<i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-card" id="v3dCard" hidden></div></div></div>' +
       '<div class="v3d-foot"><div class="v3d-key" id="v3dKey"></div><div id="v3dFoot"></div></div>';
     document.body.appendChild(el);
     $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
     $('v3dClose').onclick = close3d;
-    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('v3d').hidden) { if (swim) stopSwim(); else close3d(); } });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('v3d').hidden) { if (document.querySelector('dialog[open]')) return; if (caught) uncatch(); else if (swim) stopSwim(); else close3d(); } });
     swimControls(el);
     $('v3dExag').oninput = (e) => { v3.exag = +e.target.value; $('v3dExagVal').textContent = v3.exag.toFixed(1) + '×'; if (view) view.group.scale.y = v3.exag; };
     $('v3dSize').oninput = (e) => { v3.size = +e.target.value; $('v3dSizeVal').textContent = v3.size; try { localStorage.setItem('howdeep.web.size', v3.size); } catch (er) {} if (view && view.pts) view.pts.material.size = v3.size; };
     $('v3dDeep').oninput = (e) => { v3.scale = +e.target.value; cancelAnimationFrame(deepRaf); deepRaf = requestAnimationFrame(recolour); };
     $('v3dCont').onchange = (e) => { v3.cont = +e.target.value; try { localStorage.setItem('howdeep.web.cont3d', v3.cont); } catch (er) {} contours(); };
+    $('v3dLifeOn').checked = LIFE.on; $('v3dLifeL').hidden = !window.seaLife;
+    $('v3dLifeOn').onchange = (e) => { LIFE.on = e.target.checked; try { localStorage.setItem('howdeep.web.life', LIFE.on ? '1' : '0'); } catch (er) {} if (swim) { swim.look = undefined; if (!LIFE.on) dropLife(); } };
     $('v3dDark').onchange = (e) => { v3.dark = e.target.checked; try { localStorage.setItem('howdeep.web.dark', v3.dark ? '1' : '0'); } catch (er) {} background(); };
     el.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { v3.draw = b.dataset.draw; try { localStorage.setItem('howdeep.web.draw', v3.draw); } catch (e) {} show(); });
   }
@@ -400,6 +406,7 @@
   }
   function stopSwim() {
     if (!swim) return;
+    dropLife(); $('v3dSay').hidden = true;
     const v = view, c = v.camera, w = swim.was; swim = null; letGo();
     if (document.pointerLockElement === v.renderer.domElement) document.exitPointerLock();
     c.position.copy(w.pos); c.fov = w.fov; c.near = w.near; c.updateProjectionMatrix();
@@ -436,15 +443,172 @@
     const u = v.water.material.uniforms; v.water.position.set(s.x, -b.mid * v3.exag, s.z);
     u.uT.value = now / 1000 % 3600; u.uUnder.value = s.h < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color);
     if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
+    lifeStep(now); miniMap();
     if (now - s.hud > 100) {
       s.hud = now;
       $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : 'At the surface') + '</b>' + (g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here');
     }
   }
+  /* Sea life to find (sealife.js): each record is a marker by the seabed in its group's colour with a ? on it, and what it is only
+     shows once you swim within reach and open it (a click, a tap or E). Where the sea's too shallow to swim, or it was placed on the
+     shore, it moves up to 25 m to the nearest water that isn't. */
+  const LIFE = { see: 60, reach: 10, on: true };
+  try { LIFE.on = localStorage.getItem('howdeep.web.life') !== '0'; } catch (e) {}
+  let caught = null; // the marker whose card is open
+  const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = Object.assign(seaLife(), { found: new Set() })) : null;
+  const faces = new Map(); // the markers' pictures, by colour and mark
+  function face(col, mark) {
+    const k = col + mark; if (faces.has(k)) return faces.get(k);
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), glow = g.createRadialGradient(64, 64, 24, 64, 64, 64);
+    glow.addColorStop(0, col); glow.addColorStop(.35, col + '66'); glow.addColorStop(1, col + '00');
+    g.fillStyle = glow; g.fillRect(0, 0, 128, 128);
+    g.beginPath(); g.arc(64, 64, 33, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke();
+    g.fillStyle = '#0b2a3a'; g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mark, 64, 67);
+    const t = new THREE.CanvasTexture(c); faces.set(k, t); return t;
+  }
+  function settle(r) { // where its marker goes, once the ground there is known; r.x is null if there's nowhere
+    const x = r.E - model.d.ox, z = -(r.N - model.d.oy), g = ground(x, z); if (!g) return;
+    const wet = (a, b) => { const q = ground(a, b); return q && q[0] <= -SWIM.min - .2; };
+    r.x = null;
+    if (wet(x, z)) { r.x = x; r.z = z; return; }
+    for (const far of [5, 10, 15, 20, 25]) for (let i = 0; i < 8; i++) { const a = x + far * Math.cos(i * Math.PI / 4), b = z + far * Math.sin(i * Math.PI / 4); if (wet(a, b)) { r.x = a; r.z = b; return; } }
+  }
+  const dropSprite = (r) => { if (!r.sp) return; view.scene.remove(r.sp); r.sp.material.dispose(); r.sp = null; };
+  function dropLife() { uncatch(); if (model && model.life) model.life.list.forEach(dropSprite); $('v3dLife').hidden = $('v3dAsk').hidden = true; }
+  function lifeStep(now) {
+    const L = lifeOf(), s = swim, b = view.base; if (!L) return;
+    if (!(now - s.look < 2000)) { // what's round here, and places for the new ones
+      s.look = now;
+      const q = toLonLat(s.x + model.d.ox, -s.z + model.d.oy); L.near(q[1], q[0]);
+      for (const r of L.list) if (r.x === undefined) settle(r);
+      score(L);
+    }
+    let near = null, nd = Infinity;
+    for (const r of L.list) {
+      if (r.x == null) continue;
+      const d2 = Math.hypot(r.x - s.x, r.z - s.z);
+      if (d2 > LIFE.see) { dropSprite(r); continue; }
+      const g = ground(r.x, r.z); if (!g) { dropSprite(r); continue; }
+      if (!r.sp) { r.sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: face(L.groups[r.group][1], r.open ? '✓' : '?'), transparent: true, depthWrite: false })); r.sp.renderOrder = 6; /* over the water's surface, to be seen from above */ view.scene.add(r.sp); }
+      const free = r.up > .5; // fish swim: at the depth they were recorded, if that's known
+      r.h = Math.max(g[0] + .4, Math.min(-.4, free && r.depth && -r.depth > g[0] + .4 ? -r.depth : g[0] + r.up + (free ? Math.sin(now / 900 + r.E) * .15 : 0)));
+      r.far = Math.hypot(d2, r.h - s.h);
+      r.sp.position.set(r.x, (r.h - b.mid) * v3.exag, r.z);
+      const close = r.far < LIFE.reach; r.sp.scale.setScalar((r.open ? .9 : 1.25) * (close && !r.open ? 1.15 + Math.sin(now / 160) * .1 : 1));
+      r.sp.material.opacity = Math.min(1, (LIFE.see - r.far) / 20) * (r.open ? .6 : 1);
+      if (close && !r.open && r.far < nd && onScreen(r) && !hiddenBy(r)) { nd = r.far; near = r; }
+    }
+    const ask = $('v3dAsk'); ask.hidden = !near || !!caught;
+  }
+  function onScreen(r) { // px from the view's top left, or null behind you or off it
+    const p = r.sp && r.sp.position.clone().project(view.camera), c = view.renderer.domElement;
+    return p && p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 ? [(p.x + 1) / 2 * c.clientWidth, (1 - p.y) / 2 * c.clientHeight] : null;
+  }
+  function hiddenBy(r) { // is the seabed in the way?
+    for (let i = 1; i < 8; i++) { const f = i / 8, g = ground(swim.x + (r.x - swim.x) * f, swim.z + (r.z - swim.z) * f); if (g && g[0] > swim.h + (r.h - swim.h) * f) return true; } return false;
+  }
+  // The marker at a point on the view (or, with none, the nearest to its middle): opens it if it's in reach. True if there was one
+  function tryOpen(at) {
+    const L = lifeOf(), cv = view.renderer.domElement; if (!L) return false;
+    const pxPerM = cv.clientHeight / (2 * Math.tan(view.camera.fov * Math.PI / 360)); let best = null, bd = Infinity;
+    for (const r of L.list) {
+      const p = r.sp && onScreen(r); if (!p || (!at && r.open)) continue;
+      const d = Math.hypot(p[0] - (at ? at[0] : cv.clientWidth / 2), p[1] - (at ? at[1] : cv.clientHeight / 2));
+      if (at ? d > Math.max(26, pxPerM * .6 / r.far) : r.far > LIFE.reach) continue;
+      if (d < bd && !hiddenBy(r)) { bd = d; best = r; }
+    }
+    if (!best) return false;
+    if (best.far > LIFE.reach) { say('Swim closer to see what it is'); return true; }
+    open(best, L); return true;
+  }
+  let sayT = 0;
+  function say(t) { const e = $('v3dSay'); e.textContent = t; e.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { e.hidden = true; }, 1800); }
+  function open(r, L) {
+    const k = r.kind, fresh = !L.found.has(k.name), box = $('v3dCard'), relock = document.pointerLockElement === view.renderer.domElement;
+    L.found.add(k.name); r.open = true; dropSprite(r); caught = r; r.relock = relock; letGo();
+    if (relock) document.exitPointerLock(); // the mouse, for the card
+    const obs = r.ph ? [{ id: r.inat, ph: r.ph }, ...k.obs.filter(o => o.id !== r.inat)] : k.obs, col = L.groups[k.group][1];
+    const words = () => {
+      const deep = r.depth ? ', ' + r.depth + ' m down' : '';
+      box.querySelector('.say').innerHTML = '<span class="tag"><i style="background:' + col + '"></i>' + esc(L.groups[k.group][0]) + (fresh ? ' · new find' : ' · found before') + '</span><b>' + esc(k.common || k.name) + '</b>' + (k.common ? '<em>' + esc(k.name) + '</em>' : '') +
+        '<p>Recorded near here ' + (r.when ? esc(r.when) : '(no date)') + (r.who ? ', ' + esc(r.who) : '') + esc(deep) + '. ' + k.n + ' record' + (k.n > 1 ? 's' : '') + ' round here. <a href="' + esc(r.href) + '" target="_blank" rel="noopener">On ' + r.by + '</a></p>';
+    };
+    box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><div class="spv"></div><div class="say"></div>'; words(); box.hidden = false; $('v3dHud').classList.add('carded');
+    box.querySelector('.v3d-info-x').onclick = uncatch;
+    const look = { name: k.name, common: k.common, id: k.id, inat: k.inat, gbifKey: k.gbifKey, obs };
+    if (window.spViewer) spViewer(box.querySelector('.spv'), look);
+    if (!k.common && !k.inat && !k.asked) { // known only to GBIF: its everyday name from iNaturalist
+      k.asked = true;
+      fetch('https://api.inaturalist.org/v1/taxa?per_page=5&q=' + encodeURIComponent(k.name)).then(q => q.json()).then(j => { const t = (j.results || []).find(q => q.name === k.name); if (t && t.preferred_common_name) { k.common = t.preferred_common_name; if (caught === r) words(); } }).catch(() => {});
+    }
+    score(L);
+  }
+  function uncatch() { if (!caught) return; caught = null; $('v3dCard').hidden = true; $('v3dCard').innerHTML = ''; $('v3dHud').classList.remove('carded'); }
+  function score(L) { // how many kinds of each group you've found, of those with a marker
+    const kinds = new Map(); for (const r of L.list) if (r.x != null) kinds.set(r.kind.name, r.kind.group);
+    const all = [...kinds], got = (l) => l.filter(([n]) => L.found.has(n)).length, box = $('v3dLife');
+    const html = '<b>' + (all.length ? 'Found ' + got(all) + ' of ' + all.length + ' kinds' : L.state === 'loading' ? 'Looking for sea life…' : L.state === 'error' ? 'Sea life didn’t load; trying again soon' : 'No sea life recorded here yet') + '</b>' +
+      Object.entries(L.groups).map(([g, [name, col]]) => { const l = all.filter(q => q[1] === g); return l.length ? '<span><i style="background:' + col + '"></i><u>' + name + '</u> ' + got(l) + '/' + l.length + '</span>' : ''; }).join('');
+    if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; } box.hidden = false;
+  }
+  /* The round map while swimming: the aerial photos from above, turned so ahead is up, you in the middle, N on the rim.
+     M, or a click or tap on it, changes how far it shows. Where there's no photo that close in, a wider one is stretched. */
+  const MINI = { reach: [100, 250, 600], at: 1, z: 18, keep: 160, // metres from the middle to the rim
+    url: (z, x, y) => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x + '?blankTile=false' };
+  const photos = new Map(); // 'z/x/y' => { img, ok, bad: when it failed }, the last used at the end
+  function photo(z, x, y, ask) {
+    const k = z + '/' + x + '/' + y; let t = photos.get(k);
+    if (t && t.bad && ask && performance.now() - t.bad > 3e4) { photos.delete(k); t = null; } // try again: the connection may be back
+    if (!t) {
+      if (!ask) return null;
+      t = { img: new Image(), ok: false, bad: 0 }; t.img.onload = () => { t.ok = true; }; t.img.onerror = () => { t.bad = performance.now(); }; t.img.src = MINI.url(z, x, y);
+    } else photos.delete(k);
+    photos.set(k, t); if (photos.size > MINI.keep) photos.delete(photos.keys().next().value);
+    return t;
+  }
+  const mercator = (E, N) => { const q = toLonLat(E, N); return [(q[0] + 180) / 360, (1 - Math.asinh(Math.tan(q[1] * Math.PI / 180)) / Math.PI) / 2]; }; // 0 to 1 across the world
+  function miniZoom() { MINI.at = (MINI.at + 1) % MINI.reach.length; }
+  function miniMap() {
+    const cv = $('v3dMini').firstChild, D = cv.clientWidth, dpr = Math.min(2, devicePixelRatio || 1), s = swim; if (!D) return;
+    if (cv.width !== Math.round(D * dpr)) cv.width = cv.height = Math.round(D * dpr);
+    const g = cv.getContext('2d'), R = D / 2, reach = MINI.reach[MINI.at], k = R / reach, sin = Math.sin(s.yaw), cos = Math.cos(s.yaw);
+    // Where you are in the photos' frame, and 100 m ahead: that gives the turn and the scale (NZTM's north isn't quite the photos')
+    const E = s.x + model.d.ox, N = -s.z + model.d.oy, [u, w] = mercator(E, N), [u1, w1] = mercator(E - sin * 100, N + cos * 100);
+    const du = u1 - u - Math.round(u1 - u), dw = w1 - w, world = 100 * k / Math.hypot(du, dw), turn = Math.atan2(-du, -dw); // world: the whole world's width at this scale, px
+    const z = Math.min(MINI.z, Math.ceil(Math.log2(world * dpr / 256) - .3)), n = 2 ** z, T = world / n, cx = u * n, cy = w * n, far = R / T;
+    g.setTransform(dpr, 0, 0, dpr, R * dpr, R * dpr); g.fillStyle = '#1d4f66'; g.fillRect(-R, -R, D, D);
+    g.save(); g.rotate(turn);
+    for (let y = Math.max(0, Math.floor(cy - far)); y <= Math.min(n - 1, cy + far); y++) for (let x = Math.floor(cx - far); x <= cx + far; x++) {
+      if (Math.hypot(Math.max(x - cx, 0, cx - x - 1), Math.max(y - cy, 0, cy - y - 1)) > far) continue; // past the rim
+      const X = ((x % n) + n) % n;
+      for (let up = 0, ask = true; up <= 6 && z - up >= 0; up++) { // this photo, else the part of a wider one
+        const q = 2 ** up, t = photo(z - up, X >> up, y >> up, ask); if (t && !t.bad) ask = false;
+        if (!t || !t.ok) continue;
+        const a = 256 / q; g.drawImage(t.img, (X % q) * a, (y % q) * a, a, a, (x - cx) * T, (y - cy) * T, T + .6, T + .6); break;
+      }
+    }
+    g.restore();
+    const spot = (x, zz) => { const a = x - s.x, b = zz - s.z; return [(a * cos - b * sin) * k, (a * sin + b * cos) * k]; }; // the view's frame to the round map
+    for (const f of view.flags || []) { const [x, y] = spot(f.userData.x, f.userData.z); g.beginPath(); g.arc(x, y, 4, 0, 7); g.fillStyle = '#e2453c'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke(); }
+    const L = lifeOf(); if (L) for (const r of L.list) { // sea life: a dot in its group's colour, a ring once it's found
+      if (r.x == null) continue; const [x, y] = spot(r.x, r.z); if (Math.hypot(x, y) > R) continue;
+      g.beginPath(); g.arc(x, y, r.open ? 3 : 2.6, 0, 7); g.lineWidth = r.open ? 1.5 : 1; g.strokeStyle = r.open ? L.groups[r.group][1] : 'rgba(0,0,0,.55)'; if (!r.open) { g.fillStyle = L.groups[r.group][1]; g.fill(); } g.stroke();
+    }
+    const half = Math.atan(Math.tan(view.camera.fov * Math.PI / 360) * view.camera.aspect), beam = g.createRadialGradient(0, 0, 0, 0, 0, R * .6); // what you're looking at
+    beam.addColorStop(0, 'rgba(255,255,255,.5)'); beam.addColorStop(1, 'rgba(255,255,255,0)');
+    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R * .6, -Math.PI / 2 - half, -Math.PI / 2 + half); g.closePath(); g.fillStyle = beam; g.fill();
+    g.beginPath(); g.moveTo(0, -9); g.lineTo(6.5, 7); g.lineTo(0, 3.5); g.lineTo(-6.5, 7); g.closePath(); g.fillStyle = '#ffd23c'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#123'; g.lineJoin = 'round'; g.stroke();
+    const nx = Math.sin(turn) * (R - 11), ny = -Math.cos(turn) * (R - 11);
+    g.beginPath(); g.arc(nx, ny, 9, 0, 7); g.fillStyle = 'rgba(8,32,46,.85)'; g.fill(); g.fillStyle = '#fff'; g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny + .5);
+    const say = reach * 2 + ' m across · © Esri', b = $('v3dMiniSay'); if (b.textContent !== say) b.textContent = say;
+  }
   function lockMouse() { const el = view.renderer.domElement; if (!el.requestPointerLock) return; try { const p = el.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } // refused: dragging still looks round
   function swimControls(el) {
     $('v3dSwim').onclick = () => swim ? stopSwim() : startSwim(model.dive);
+    $('v3dMini').onclick = () => { miniZoom(); $('v3dMini').blur(); }; // blur: Space is for diving
     const key = (ev) => {
+      if (swim && ev.code === 'KeyM' && ev.type === 'keydown' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) { miniZoom(); return; }
+      if (swim && ev.code === 'KeyE' && ev.type === 'keydown' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) { if (caught) { const back = caught.relock; uncatch(); if (back) lockMouse(); } else tryOpen(); return; }
       const k = MOVES[ev.code]; if (!swim || !k) return;
       if (ev.type === 'keyup') { held.delete(k); ev.preventDefault(); return; }
       if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) return;
@@ -477,8 +641,11 @@
     });
     for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, ev => {
       if (!drag || ev.pointerId !== drag.id) return;
-      const click = t === 'pointerup' && drag.far < 5 && ev.pointerType === 'mouse'; drag = null;
-      if (click && swim && document.pointerLockElement !== cv) lockMouse();
+      const mouse = ev.pointerType === 'mouse', tap = t === 'pointerup' && drag.far < (mouse ? 5 : 12), locked = document.pointerLockElement === cv; drag = null;
+      if (!tap || !swim) return;
+      const q = cv.getBoundingClientRect();
+      if (caught) uncatch(); else if (tryOpen(locked ? [q.width / 2, q.height / 2] : [ev.clientX - q.left, ev.clientY - q.top])) return;
+      if (mouse && !locked) lockMouse();
     });
   }
   async function open3d(m) {
