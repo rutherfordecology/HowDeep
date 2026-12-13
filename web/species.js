@@ -101,7 +101,7 @@
     /* The list: a section for each group, which folds up, with its kinds in taxonomic order (by their place in iNaturalist's
        tree, so families and genera sit together; GBIF-only kinds by GBIF's class, order and family until iNaturalist knows them) */
     const tile = (s) => '<button type="button" class="hsp-sp' + (chosen === s.id ? ' on' : '') + '" data-id="' + esc(s.id) + '" title="' + esc((s.common ? s.common + ' · ' : '') + s.name) + '">' +
-        '<span class="ph"' + (s.photo ? ' style="background-image:url(\'' + esc(photoUrl(s.photo.url, 'small')) + '\')"' + (s.photo.ref ? ' title="Photo from its iNaturalist species page: not taken here"' : '') + '>' : '><span class="noph">no photo we can show</span>') + '<span>' + s.obs.length + '</span></span>' +
+        '<span class="ph"' + (s.photo ? ' style="background-image:url(\'' + esc(photoUrl(s.photo.url, 'small')) + '\')"' + (s.photo.ref ? ' title="Photo from its iNaturalist species page: not taken here"' : '') + '>' : '><span class="noph">' + (s.otherTried ? 'no photo found' : '') + '</span>') + '<span>' + s.obs.length + '</span></span>' +
         '<span class="nm"><b>' + esc(s.common || s.name) + '</b>' + (s.common ? '<em>' + esc(s.name) + '</em>' : '') + '</span></button>';
     const folded = new Set(), picked = () => { if (o.onChoose) o.onChoose(chosen); };
     const taxKey = (s) => s.anc || ('~' + (s.lineage || '') + '/' + s.name);
@@ -138,6 +138,7 @@
       c.hidden = false;
       c.querySelector('.x').onclick = () => { chosen = null; gallery(); picked(); marks(); };
       spViewer(c.querySelector('.spv'), s);
+      if (!s.photo) spPhotos(s).then(l => { if (alive && !s.photo && l.length && l[0].from !== 'GBIF') { s.photo = { url: l[0].thumb, by: l[0].by, ref: true }; gallery(); } }).catch(() => {}); // what the card finds, its tile shows too
     }
     function popup(s, x) {
       const ph = x.gbif ? (s.photo && s.photo.ref ? s.photo : null) : x.ph, taxon = s.inat || (/^\d+$/.test(s.id) ? s.id : null);
@@ -194,7 +195,9 @@
       const ph = (x.photos || []).find(p => p.license_code);
       if (o.core && o.core(g[1], g[0])) s.inCore++;
       s.obs.push({ id: x.id, ll: [g[1], east(g[0])], when: x.observed_on || '', who: (x.user && (x.user.name || x.user.login)) || '', ph: ph ? { url: ph.url, by: ph.attribution } : null });
-      if (!s.photo && ph) s.photo = { url: ph.url, by: ph.attribution };
+      if ((!s.photo || s.photo.ref) && ph) s.photo = { url: ph.url, by: ph.attribution };
+      const dp = t.default_photo; // no licensed photo from here: the species' own, which comes with the sighting
+      if (!s.photo && dp && dp.license_code && dp.square_url) s.photo = { url: dp.square_url, by: dp.attribution, ref: true };
       nI++;
     }
     const fresh = []; // GBIF-only kinds, waiting for a name and photo from iNaturalist
@@ -232,6 +235,8 @@
     }
     // Names and photos for the GBIF-only kinds, from iNaturalist; and a photo for any kind still without one
     let enriching = false;
+    const pause = (ms) => new Promise(ok => setTimeout(ok, ms)), taxonOf = (s) => s.inat || (/^\d+$/.test(s.id) ? s.id : null);
+    const wants = (s) => !s.photo && !s.photoTried && taxonOf(s);
     async function enrich() {
       if (enriching) return; enriching = true;
       try {
@@ -244,27 +249,28 @@
               const same = t && all.get(String(t.id));
               if (same && same !== s) { same.obs.push(...s.obs); same.inCore = (same.inCore || 0) + (s.inCore || 0); all.delete(s.id); byName.set(s.name, same); continue; }
               if (t) { s.common = t.preferred_common_name || ''; if (t.iconic_taxon_name) s.ic = t.iconic_taxon_name; s.inat = t.id; if (t.ancestor_ids) s.anc = t.ancestor_ids.map(n => String(n).padStart(8, '0')).join('/'); const ph = t.default_photo; if (ph && ph.license_code && ph.square_url) s.photo = { url: ph.square_url, by: ph.attribution, ref: true }; }
-            } catch (e) {}
+            } catch (e) { if ((s.tries = (s.tries || 0) + 1) < 4) { fresh.push(s); await pause(2000 * s.tries); } } // busy: again later
             if (Date.now() - last > 1500) { last = Date.now(); refresh(loading); }
           }
         };
         await Promise.all([one(), one(), one()]);
-        const bare = [...all.values()].filter(s => !s.photo && !s.photoTried && (s.inat || /^\d+$/.test(s.id)));
-        const two = async () => {
-          for (let s; alive && (s = bare.shift());) {
-            s.photoTried = true;
-            try {
-              const j = await getJson('https://api.inaturalist.org/v1/taxa/' + (s.inat || s.id)), t = (j.results || [])[0];
-              const tp = t && (t.taxon_photos || []).map(x => x.photo).find(x => x && x.license_code && x.square_url);
-              if (tp) { s.photo = { url: tp.square_url, by: tp.attribution, ref: true }; if (!s.inat) s.inat = t.id; }
-            } catch (e) {}
-          }
-        };
-        await Promise.all([two(), two()]);
+        // iNaturalist's other photos of each kind, 30 kinds at a time; tried again if it's busy
+        for (let fails = 0, some; alive && (some = [...all.values()].filter(wants).slice(0, 30)).length;) {
+          try {
+            const j = await getJson('https://api.inaturalist.org/v1/taxa/' + some.map(taxonOf).join(','));
+            const got = new Map((j.results || []).map(t => [String(t.id), t]));
+            for (const s of some) {
+              s.photoTried = true;
+              const t = got.get(String(taxonOf(s))), tp = t && (t.taxon_photos || []).map(x => x.photo).find(x => x && x.license_code && x.square_url);
+              if (tp && !s.photo) s.photo = { url: tp.square_url, by: tp.attribution, ref: true };
+            }
+            refresh(loading);
+          } catch (e) { if (++fails > 4) break; await pause(2000 * fails); }
+        }
         const none = [...all.values()].filter(s => !s.photo && !s.otherTried);
-        await Promise.all([0, 1].map(async () => { for (let s; alive && (s = none.shift());) { s.otherTried = true; const p = window.spFirst && await spFirst(s).catch(() => null); if (p) s.photo = { url: p.thumb, by: p.by, ref: true }; } }));
+        await Promise.all([0, 1].map(async () => { for (let s; alive && (s = none.shift());) { s.otherTried = true; const p = window.spFirst && await spFirst(s).catch(() => null); if (p && !s.photo) s.photo = { url: p.thumb, by: p.by, ref: true }; } }));
         if (alive) refresh(loading);
-      } finally { enriching = false; if (fresh.length && alive) enrich(); }
+      } finally { enriching = false; if (alive && (fresh.length || [...all.values()].some(s => !s.photo && !s.otherTried))) enrich(); } // kinds that came in meanwhile
     }
     async function run() {
       if (loading) return; loading = true;

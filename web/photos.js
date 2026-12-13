@@ -73,9 +73,12 @@
     return (s._photos = out);
   }
   // One photo for a kind that still has none: GBIF's records, then Commons
+  // Each is tried first, as GBIF's copies of museums' photos often don't load; then the museum's own file
+  const loads = (u) => new Promise(ok => { const im = new Image(), t = setTimeout(() => ok(false), 12000); im.onload = () => { clearTimeout(t); ok(true); }; im.onerror = () => { clearTimeout(t); ok(false); }; im.src = u; });
   async function spFirst(s) {
-    const g = await gbifMedia(s, 1); if (g.length) return g[0];
-    const c = await commons(s, 1); return c[0] || null;
+    for (const find of [() => gbifMedia(s, 4), () => commons(s, 3)]) for (const p of await find())
+      for (const u of [p.thumb, p.raw]) if (u && await loads(u)) return { ...p, thumb: u };
+    return null;
   }
   // Full size, with arrows
   let lb = null, lbList = [], lbI = 0;

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.1
+- Species: far fewer tiles with no photo. Kinds that arrived while photos were being looked up were skipped, and one busy answer from iNaturalist meant no photo for good. The species' own photo now comes with its sightings, the rest are looked up 30 at a time and tried again if it's busy.
+
 ## 1.9.0
 - HowDeep web: a ruler under the drawing tools measures a line or an area (occurd.'s measuring tools, as the main version has), with Finish, Undo and Cancel. Click a measurement to remove it.
 
