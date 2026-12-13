@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.7
+- HowDeep web: one marine reserves button, not two. The bar on the map stays; the panel's button now shows only on phones, where there's no bar.
+- Offline's hover explanation reworded.
+
 ## 1.6.6
 - HowDeep web: no label on the cursor over a marine reserve (its name and whether it has coastal LiDAR).
 

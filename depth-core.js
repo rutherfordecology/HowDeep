@@ -844,7 +844,7 @@ function hoverTip(el, text) {
   for (const t of ['pointerleave', 'blur', 'click']) el.addEventListener(t, hide);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
 }
-const OFFLINE_TIP = 'Saves the depths for an area on this device, so HowDeep works there with no signal. The aerial photos and map aren’t saved.';
+const OFFLINE_TIP = 'Save an area’s depths to this device, and HowDeep will work there without a signal. Aerial photos and the map are not saved.';
 /* The Offline box. target(): what can be saved, [{ label, name, box, inside }]; go(box): show a saved area. */
 function openOffline({ target, go }) {
   let dlg = $('offline');
