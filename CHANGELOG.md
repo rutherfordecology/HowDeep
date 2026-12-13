@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.2
+- HowDeep web: clicking a spot shows its depth in a see-through bubble beside it. The full reading is now above the species list, not under it.
+- 3D view, every reserve and area: the long note at the bottom is cut to what the paler areas are and the credits. The filled-in gaps are explained in About instead.
+- Species card: "Its dots are on the map" removed.
+
 ## 1.8.1
 - Te Tapuwae o Rongokako: the 3D view's title just says Pouawa, without "where people snorkel", and the note under it no longer says what it's round.
 

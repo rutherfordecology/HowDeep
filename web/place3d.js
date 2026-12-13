@@ -12,7 +12,7 @@
    Needs depth-core.js and view3d.js. */
 (() => {
   const LAND_STRIP = 500, LAND_LEVEL = 2, SMALL = 2500; // land read at 4 m at most; an area under 2.5 km across opens whole
-  const FOOT = (what) => 'Click for a depth; more loads as you go. ' + what + ' LiDAR seabed inshore; paler further out is the offshore grid (NIWA’s 250 m New Zealand bathymetry, or GEBCO), eased to meet the LiDAR; where the laser got no reading, holes up to about 100 m across are filled in from the readings round them, and bigger ones stay holes. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0.';
+  const FOOT = 'Paler areas are the coarser offshore grid. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0. Offshore: NIWA and GEBCO.';
   async function busyBtn(btn, job) {
     if (!btn) return job();
     const was = btn.textContent; btn.disabled = true; btn.textContent = 'Reading the LiDAR…'; busy(1);
@@ -95,12 +95,10 @@
     async function open(btn) {
       const m = await prep(btn);
       if (!m.d.n) throw new Error('nothing to show here: no LiDAR, land or offshore grid');
-      const named = o.where && (m.here === 'sea' || m.here === 'start'); // the title says where already
-      const what = named ? '' : m.here === 'all' ? 'All of it, and 100 m round' : m.here === 'sea' ? 'Round where most of its sea life has been recorded, and 200 m round that' : m.here === 'start' ? 'Round the start, and 200 m round' : 'The middle of it, and 200 m round';
       open3d({ d: m.d, cell: m.cell, w: m.w, h: m.h, marks: o.marks || [], extent: EXTENT, tileCell: Math.max(8, m.cell),
         refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(q => q.d),
-        title: (o.name || 'This area') + ' in 3D' + (m.here === 'sea' || m.here === 'start' ? ' · ' + (o.where || 'where most sea life has been recorded') : ''),
-        foot: FOOT((what ? what + ': a' : 'A') + ' point every ' + m.cell + ' m to start, sharper the nearer you are, down to every metre.') });
+        title: (o.name || 'This area') + ' in 3D' + (o.where && (m.here === 'sea' || m.here === 'start') ? ' · ' + o.where : ''),
+        foot: FOOT });
     }
     return { open, prep, inside, fromEdge, extent: EXTENT };
   }

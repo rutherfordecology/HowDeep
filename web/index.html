@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.8.1">
+<link rel="stylesheet" href="../howdeep.css?v=1.8.2">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -48,6 +48,10 @@
 .mrkey i.sq { border-radius: 2px; border-width: 2px; }
 #areaBox .btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .sheet-grab, .sheet-x, .hsp-strip { display: none; }
+#areaBox:not([hidden]) ~ #spot:not(.read) { display: none; }
+/* the depth beside the spot you clicked */
+.spot-tip { background: rgba(11,58,83,.5); color: #fff; border: 0; border-radius: 999px; box-shadow: none; padding: 4px 11px; font: 700 15px var(--font); text-shadow: 0 1px 3px rgba(0,0,0,.85); font-variant-numeric: tabular-nums; }
+.spot-tip::before { display: none; }
 /* Phones: the panel is a short sheet showing one thing at a time (data-view: home, area, sp, spot or prof), so the map keeps
    the screen; its handle opens it (.open) to everything. The species' own styles are in species.js, hence the ids here. */
 @media (max-width: 760px) {
@@ -119,8 +123,8 @@
   </div>
   <div class="scroll">
     <div id="areaBox" hidden></div>
-    <div id="areaSp" hidden></div>
     <div id="spot"><p class="hint"><span class="long">Click the sea for its depth. <strong>Draw an area</strong> (or use the square and circle on the map) for the seabed in 3D and the species recorded there. <strong>Draw a profile</strong> for the seabed side on.</span><span class="short">Tap the sea for its depth.</span></p></div>
+    <div id="areaSp" hidden></div>
     <div id="profHome">
       <div id="profile" hidden>
         <div class="big"><b id="pDeep"></b><span id="pWhat"></span></div>
@@ -158,7 +162,7 @@
     <h3>Offline</h3><p><strong>Offline</strong> saves the depths for the view, or for an area or reserve on the web version, on this device, so HowDeep works there with no connection. Places you look at are also kept (up to 300 MB), so they don’t download again. The aerial photos and map aren’t saved. On a phone your browser may offer to install HowDeep as an app.</p>
     <h3>An area</h3>
     <p><strong>Draw an area</strong>, or use the square or circle on the map, up to 100 ha. HowDeep reads LINZ's 1 m LiDAR under it and gives how much of it was surveyed, the shallowest and deepest water, the average depth and how much lies in each depth band. The deepest spot and the shallowest underwater spot are marked on the map. <strong>View in 3D</strong> shows the seabed there as one point a square metre; drag to turn, right-drag to move, scroll to zoom, click a point for its depth. Only the LiDAR is used: an area with no LiDAR has no numbers.</p>
-    <p>LiDAR gives one height a square metre: the seabed, with what grows on it taken off. Where the laser got no reading (murky water, kelp or surf) there's a gap, counted as not surveyed.</p>
+    <p>LiDAR gives one height a square metre: the seabed, with what grows on it taken off. Where the laser got no reading (murky water, kelp or surf) there's a gap, counted as not surveyed. In 3D, gaps up to about 100 m across are filled in from the readings round them.</p>
     <h3>The map</h3>
     <p>Move the mouse over the sea for a quick depth; <strong>click</strong> for the full reading. <strong>Draw a profile</strong> shows the seabed side on along a line, across the bottom of the screen. Right-drag turns the map; the compass puts north back up. <strong>Share</strong> copies a link to what's on screen.</p>
     <h3>How far to trust it</h3>
@@ -176,15 +180,15 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-data.js?v=1.8.1"></script>
-<script src="../depth-core.js?v=1.8.1"></script>
-<script src="photos.js?v=1.8.1"></script>
-<script src="reserves/reserves.js?v=1.8.1"></script>
-<script src="place3d.js?v=1.8.1"></script>
-<script src="species.js?v=1.8.1"></script>
-<script src="view3d.js?v=1.8.1"></script>
+<script src="../depth-data.js?v=1.8.2"></script>
+<script src="../depth-core.js?v=1.8.2"></script>
+<script src="photos.js?v=1.8.2"></script>
+<script src="reserves/reserves.js?v=1.8.2"></script>
+<script src="place3d.js?v=1.8.2"></script>
+<script src="species.js?v=1.8.2"></script>
+<script src="view3d.js?v=1.8.2"></script>
 <script>
-const VERSION = '1.8.1';
+const VERSION = '1.8.2';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
@@ -239,12 +243,14 @@ let spot = null, spotMark = null, drawing = false, drawEndedAt = 0, profile = nu
 async function readSpot(ll) {
   spot = ll; setHash(); $('spot').classList.add('read'); sheet('spot');
   if (!spotMark) spotMark = L.circleMarker(ll, { radius: 7, color: '#fff', weight: 3, fillColor: '#e0362b', fillOpacity: 1, interactive: false }) /* red, so it isn't mistaken for a reserve */.addTo(map);
-  spotMark.setLatLng(ll).addTo(map);
+  spotMark.unbindTooltip().setLatLng(ll).addTo(map);
+  const bubble = (t) => spotMark.bindTooltip(t, { permanent: true, direction: 'auto', offset: [12, 0], opacity: 1, className: 'spot-tip' });
   $('spot').innerHTML = '<p class="hint">Reading…</p>';
   try {
     const p = await depthOf(ll), sv = p.src === 'linz' && !p.survey ? await surveyAt(p.x, p.y).catch(() => []) : [];
     if (spot !== ll) return;
     const lon = west(ll.lng), sea = p.src === 'gebco';
+    bubble(!p.src ? 'No data' : (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m' + (p.h < 0 ? '' : ' above sea level'));
     $('spot').innerHTML = '<div class="sub">This spot</div>' + (p.src
       ? '<div class="big" style="margin-top:4px"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? (sea ? 'deep, below mean sea level<br>(the offshore grid)' : 'deep, below NZVD2016<br>(about mean sea level)') : 'above NZVD2016 (about mean<br>sea level): land, or shore that dries') + '</span></div>'
       + (p.est ? '<p class="hint more">' + EST_NOTE + '</p>' : '')

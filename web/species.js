@@ -132,7 +132,7 @@
         '<div class="spv"></div>' +
         '<div class="body"><b>' + esc(s.common || s.name) + '</b>' + (s.common ? ' <em>' + esc(s.name) + '</em>' : '') +
         '<br>' + [nI ? nI + ' iNaturalist sighting' + (nI > 1 ? 's' : '') : '', nG ? nG + ' other record' + (nG > 1 ? 's' : '') + ' (GBIF)' : ''].filter(Boolean).join(', ') +
-        (o.core ? (s.inCore ? '; ' + s.inCore + ' in the reserve' : '; all just outside the reserve') : ' here') + '. Its dots are on the map.' +
+        (o.core ? (s.inCore ? '; ' + s.inCore + ' in the reserve' : '; all just outside the reserve') : ' here') + '.' +
 
         '<div class="links"><a class="btn" href="' + (taxon ? 'https://www.inaturalist.org/taxa/' + taxon : 'https://www.inaturalist.org/search?q=' + encodeURIComponent(s.name)) + '" target="_blank" rel="noopener">Find out more</a></div></div>';
       c.hidden = false;
