@@ -635,12 +635,13 @@
     finds.catchUp();
     const mine = finds.list, pts = finds.total(), more = !mine.length ? '' : '<div class="mine"><b>' + pts.toLocaleString('en-NZ') + ' points</b><em>' + mine.length + ' kind' + (mine.length > 1 ? 's' : '') + ' found, newest first</em><ol>' +
       mine.map(f => '<li title="' + esc(f.name + (f.tier ? ': ' + f.tier.toLowerCase() : '') + (f.n != null ? ', ' + f.n.toLocaleString('en-NZ') + ' records in New Zealand' : '')) + '"><i style="background:' + (L.groups[f.group] || ['', '#fff'])[1] + '"></i><a href="' + esc(f.href) + '" target="_blank" rel="noopener">' + esc(f.common || f.name) + '</a><u>' + (f.pts == null ? '…' : f.pts) + '</u></li>').join('') +
-      '</ol><em>Rarer in New Zealand, more points. Nudibranchs count double.</em><button type="button">Start again</button></div>';
+      '</ol><em>Rarer in New Zealand, more points. Nudibranchs count double.</em><span class="btns"><button type="button" class="lb">Leaderboard</button><button type="button" class="again">Start again</button></span></div>';
     if (box.dataset.html !== html + more) {
       const ol = box.querySelector('ol'), at = ol && ol.children.length === mine.length ? ol.scrollTop : 0; box.innerHTML = html + more; box.dataset.html = html + more;
       if (more) {
         box.querySelector('ol').scrollTop = at;
-        box.querySelector('button').onclick = () => { letGo(); if (!confirm('Clear your list of finds and your points?')) return; finds.clear(); L.found.clear(); uncatch(); for (const r of L.list) if (r.open) { r.open = false; dropSprite(r); } score(L); };
+        box.querySelector('.lb').onclick = () => { letGo(); scoreBoard(); };
+        box.querySelector('.again').onclick = () => { letGo(); if (!confirm('Clear your list of finds and your points?')) return; finds.clear(); L.found.clear(); uncatch(); for (const r of L.list) if (r.open) { r.open = false; dropSprite(r); } score(L); };
       }
     }
     box.hidden = false;

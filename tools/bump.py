@@ -5,6 +5,6 @@ new = sys.argv[1]
 for f in ['index.html', 'web/index.html']:
     s = open(f, encoding='utf-8').read()
     s, a = re.subn(r"const VERSION = '[\d.]+';", "const VERSION = '%s';" % new, s)
-    s, b = re.subn(r'((?:howdeep\.css|depth-core\.js|depth-data\.js|view3d\.js|species\.js|sealife\.js|finds\.js|reserves\.js|photos\.js|place3d\.js)\?v=)[\d.]+', r'\g<1>' + new, s)
+    s, b = re.subn(r'((?:howdeep\.css|depth-core\.js|depth-data\.js|view3d\.js|species\.js|sealife\.js|finds\.js|scores\.js|reserves\.js|photos\.js|place3d\.js)\?v=)[\d.]+', r'\g<1>' + new, s)
     open(f, 'w', encoding='utf-8', newline='').write(s)
     print(f, a, b)

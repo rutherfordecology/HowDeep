@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.14.0">
+<link rel="stylesheet" href="../howdeep.css?v=1.15.0">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -137,7 +137,7 @@
   </div>
   <div class="navline">
   <p class="nav"><strong>Not for navigation.</strong> <span class="long">Depths are below NZVD2016, New Zealand’s height datum, about mean sea level (charts use about the lowest tide): add or take off the tide.</span><span class="short">Below NZVD2016, about mean sea level: allow for tide.</span></p>
-  <div class="foot"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog" aria-label="About"><span data-icon="info" data-icon-size="15"></span><span class="lbl">About</span></button><button class="bmc" id="offBtn" type="button" aria-haspopup="dialog" aria-label="Offline"><span data-icon="download" data-icon-size="15"></span><span class="lbl">Offline</span></button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener" aria-label="Buy me a coffee"><span data-icon="coffee" data-icon-size="15"></span><span class="lbl">Buy me a coffee</span></a></div>
+  <div class="foot"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog" aria-label="About"><span data-icon="info" data-icon-size="15"></span><span class="lbl">About</span></button><button class="bmc" id="lbBtn" type="button" aria-haspopup="dialog" aria-label="Leaderboard"><span data-icon="award" data-icon-size="15"></span><span class="lbl">Leaderboard</span></button><button class="bmc" id="offBtn" type="button" aria-haspopup="dialog" aria-label="Offline"><span data-icon="download" data-icon-size="15"></span><span class="lbl">Offline</span></button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener" aria-label="Buy me a coffee"><span data-icon="coffee" data-icon-size="15"></span><span class="lbl">Buy me a coffee</span></a></div>
   </div>
 </div>
 
@@ -181,17 +181,18 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-data.js?v=1.14.0"></script>
-<script src="../depth-core.js?v=1.14.0"></script>
-<script src="photos.js?v=1.14.0"></script>
-<script src="reserves/reserves.js?v=1.14.0"></script>
-<script src="place3d.js?v=1.14.0"></script>
-<script src="species.js?v=1.14.0"></script>
-<script src="sealife.js?v=1.14.0"></script>
-<script src="finds.js?v=1.14.0"></script>
-<script src="view3d.js?v=1.14.0"></script>
+<script src="../depth-data.js?v=1.15.0"></script>
+<script src="../depth-core.js?v=1.15.0"></script>
+<script src="photos.js?v=1.15.0"></script>
+<script src="reserves/reserves.js?v=1.15.0"></script>
+<script src="place3d.js?v=1.15.0"></script>
+<script src="species.js?v=1.15.0"></script>
+<script src="sealife.js?v=1.15.0"></script>
+<script src="finds.js?v=1.15.0"></script>
+<script src="scores.js?v=1.15.0"></script>
+<script src="view3d.js?v=1.15.0"></script>
 <script>
-const VERSION = '1.14.0';
+const VERSION = '1.15.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
@@ -633,6 +634,7 @@ addEventListener('hashchange', openHash);
 openHash();
 $('shareBtn').onclick = () => { setHash(); shareLink($('shareBtn'), 'HowDeep: the seabed here'); };
 $('aboutBtn').onclick = () => $('about').showModal();
+$('lbBtn').onclick = () => scoreBoard();
 hoverTip($('offBtn'), OFFLINE_TIP);
 $('offBtn').onclick = () => openOffline({
   target: () => {

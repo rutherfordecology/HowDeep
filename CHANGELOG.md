@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.15.0
+- A leaderboard for points from sea life found while swimming: the top 20, with your place. Put a name in to add your score, update it as you find more, or take yourself off. It's in the panel, and in your list of finds while swimming.
+
 ## 1.14.0
 - Nudibranchs are golden orbs while swimming, with their own line in the tally and bigger gold dots on the round map.
 - Points for what you find: 10 for a common species up to 100 for a very rare one, by how many times it's been recorded in New Zealand (GBIF). Nudibranchs are worth double. Only the first of each kind counts, and a find that isn't named to species gets 10.
