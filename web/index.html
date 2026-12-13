@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.12.0">
+<link rel="stylesheet" href="../howdeep.css?v=1.12.1">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -180,16 +180,16 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-data.js?v=1.12.0"></script>
-<script src="../depth-core.js?v=1.12.0"></script>
-<script src="photos.js?v=1.12.0"></script>
-<script src="reserves/reserves.js?v=1.12.0"></script>
-<script src="place3d.js?v=1.12.0"></script>
-<script src="species.js?v=1.12.0"></script>
-<script src="sealife.js?v=1.12.0"></script>
-<script src="view3d.js?v=1.12.0"></script>
+<script src="../depth-data.js?v=1.12.1"></script>
+<script src="../depth-core.js?v=1.12.1"></script>
+<script src="photos.js?v=1.12.1"></script>
+<script src="reserves/reserves.js?v=1.12.1"></script>
+<script src="place3d.js?v=1.12.1"></script>
+<script src="species.js?v=1.12.1"></script>
+<script src="sealife.js?v=1.12.1"></script>
+<script src="view3d.js?v=1.12.1"></script>
 <script>
-const VERSION = '1.12.0';
+const VERSION = '1.12.1';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
@@ -263,19 +263,37 @@ function spotText(r) {
   if (r) $('spotR').onclick = (e) => { e.preventDefault(); selectReserve(r); };
   placeDive();
 }
-// Dive here: the seabed round the clicked spot in 3D, swimming there. Beside View in 3D while an area's open, else with the spot
+// Dive here: the seabed round a spot in 3D, swimming there: the spot you clicked if it's in view, else the middle of what you're
+// looking at (the part of the map not under the panel). Beside View in 3D while an area's open, else with the spot
 let diveAt = null, dive3d = null;
 const DIVE_R = 750, diveB = document.createElement('button');
-diveB.type = 'button'; diveB.className = 'btn'; diveB.id = 'diveBtn'; diveB.textContent = 'Dive here'; diveB.title = 'Swim at the spot you clicked, and dive to the seabed, in 3D';
+diveB.type = 'button'; diveB.className = 'btn'; diveB.id = 'diveBtn'; diveB.textContent = 'Dive here'; diveB.title = 'Swim in 3D, and dive to the seabed, at the spot you clicked, or else in the middle of the map';
+const DIVE_ZOOM = 13; // with nothing picked, the middle of the map means somewhere from here in
+function inView() { const p = mapPad(), s = map.getSize(); return [p.paddingTopLeft[0], p.paddingTopLeft[1], s.x - p.paddingBottomRight[0], s.y - p.paddingBottomRight[1]]; }
+function spotInView() { // the clicked spot, if it's on the map and not under the panel
+  if (!diveAt) return null;
+  const p = map.latLngToContainerPoint(diveAt), s = map.getSize(), [x0, , , y1] = inView();
+  return p.x >= (wide() ? x0 - 40 : 0) && p.x <= s.x && p.y >= 0 && p.y <= (wide() ? s.y : y1 + 40) ? diveAt : null;
+}
+function middle() { // the sea nearest the middle of the view, from the depths on screen; the very middle if there are none
+  const [x0, y0, x1, y1] = inView(), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, at = (x, y) => map.containerPointToLatLng([x, y]);
+  for (let r = 0; r < Math.max(x1 - x0, y1 - y0) / 2; r += 8) for (let i = 0, n = r ? Math.ceil(r * .8) : 1; i < n; i++) {
+    const x = cx + r * Math.cos(i / n * 2 * Math.PI), y = cy + r * Math.sin(i / n * 2 * Math.PI); if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    const ll = at(x, y); if (depths.depthAt(ll).h < -1) return ll;
+  }
+  return at(cx, cy);
+}
 function placeDive() {
   const a3 = !$('areaBox').hidden && $('a3d');
-  $('spot').classList.toggle('dive', !!diveAt && !a3);
-  if (!diveAt) diveB.remove(); else if (a3) a3.after(diveB); else $('spot').prepend(diveB);
+  const can = a3 || spotInView() || map.getZoom() >= DIVE_ZOOM;
+  $('spot').classList.toggle('dive', !!can && !a3);
+  if (!can) diveB.remove(); else if (a3) { if (a3.nextSibling !== diveB) a3.after(diveB); } else if ($('spot').firstChild !== diveB) $('spot').prepend(diveB);
 }
+map.on('moveend', placeDive);
 diveB.onclick = async () => {
-  const ll = diveAt; if (!ll) return;
+  const ll = spotInView() || middle();
   document.querySelectorAll('.dive-err').forEach(e => e.remove());
-  if (!dive3d || dive3d.ll !== ll) {
+  if (!dive3d || map.distance(dive3d.ll, ll) > 1) {
     const at = { lat: ll.lat, lon: ll.lng > 180 ? ll.lng - 360 : ll.lng }, [x, y] = toNztm(at.lon, at.lat);
     dive3d = { ll, p: place3d({ rings: [Array.from({ length: 64 }, (_, i) => toLonLat(x + DIVE_R * Math.cos(i * Math.PI / 32), y + DIVE_R * Math.sin(i * Math.PI / 32)).slice(0, 2))], title: 'Dive at ' + ddm(at.lat, 'N', 'S') + ', ' + ddm(at.lon, 'E', 'W'), dive: at }) };
   }
@@ -458,6 +476,7 @@ async function selectReserve(r, opts = {}) {
   try {
     const full = mrFull.get(r.slug) || await mrOne(r.docName); mrFull.set(r.slug, full); full.group = r.group;
     await readArea({ kind: 'reserve', r: full });
+    if (spot) { const [x, y] = toNztm(spot.lng > 180 ? spot.lng - 360 : spot.lng, spot.lat); if (!insideG(area.g, x, y)) { clearSpot(); sheet('area'); } } // a spot somewhere else isn't about this one
     if (opts.fit !== false) { const b = L.latLngBounds(full.rings.flat().map(([x, y]) => [y, east(x)])); map.fitBounds(b, mapPad(200)); }
   } catch (e) { $('areaBox').innerHTML = '<p class="note err">Couldn’t get the reserve’s boundary from DOC (' + esc(e.message) + '). Try again.</p>'; }
 }

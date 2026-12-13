@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.1
+- Dive here goes to the spot you clicked if it's in view, otherwise to the middle of the map (the sea nearest it). It no longer takes you back to a spot in another reserve, and opening a reserve clears a spot outside it. Once you're zoomed in you don't have to click a spot first.
+- Swimming at the surface, the sea life markers show up to 250 m away (it was 60 m, and faint), big enough to see and not hidden by bumps in the seabed. Land still hides them.
+- The seabed is rock coloured while swimming, rather than blue by depth. The usual 3D view still colours it by depth.
+
 ## 1.12.0
 - Swimming in 3D: a round map at the top right shows the aerial photo of where you are, turning so the way you face is up, with N on the rim. M, or a click or tap on it, changes how far it shows (200, 500 or 1200 m across).
 - Sea life to find while swimming: markers in the water where things have been recorded on iNaturalist and GBIF, coloured by group (fish, shellfish, other sea life, seaweeds, sea mammals) and on the round map too. What each one is stays a mystery until you swim up and open it (click, tap or E): then its card shows photos, when it was recorded and by whom. A tally counts the kinds you've found. Only records placed to within 150 m are used, and "Sea life" in the bar turns them off.

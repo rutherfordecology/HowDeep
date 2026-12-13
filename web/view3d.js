@@ -38,7 +38,7 @@
       '<span class="v3d-help" style="font-size:12.5px;opacity:.8">Left-click and drag to rotate. Right-click and drag to move. Scroll to zoom.</span>' +
       '<span class="seg" role="group" aria-label="Draw as"><button type="button" data-draw="sheet" title="A solid surface, shaded as if lit from the north-west">Sheet</button><button type="button" data-draw="points" title="One point for each reading">Points</button></span>' +
       '<label>Height × <input type="range" id="v3dExag" min="1" max="10" step="0.1" value="1"><span id="v3dExagVal">1.0×</span></label>' +
-      '<label>Darkest at <input type="range" id="v3dDeep" min="0" max="23" step="1" value="0" title="Far left: the deepest water here"><span id="v3dDeepVal">Auto</span></label>' +
+      '<label class="v3d-bydepth">Darkest at <input type="range" id="v3dDeep" min="0" max="23" step="1" value="0" title="Far left: the deepest water here"><span id="v3dDeepVal">Auto</span></label>' +
       '<label id="v3dContL">Contours <select id="v3dCont">' + [[0, 'Off'], [-1, 'Auto'], [1, '1 m'], [2, '2 m'], [5, '5 m'], [10, '10 m'], [20, '20 m'], [50, '50 m']].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label>' +
       '<label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>' +
       '<label class="v3d-lifeon" id="v3dLifeL" title="Markers where sea life has been recorded, to swim to and open"><input type="checkbox" id="v3dLifeOn"> Sea life</label><label><input type="checkbox" id="v3dDark"> Dark</label><button class="btn ghost" type="button" id="v3dSwim" title="Swim at the surface and dive to the seabed">Swim</button><button class="btn" type="button" id="v3dClose">Close</button></div>' +
@@ -72,7 +72,22 @@
     contours(); key();
   }
   // Contours are drawn by the sheet's own shader, so they stay sharp at any zoom; where they'd crowd together they fade out
-  const CONT = { uStep: { value: 0 }, uMid: { value: 0 } };
+  const CONT = { uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 } };
+  /* While swimming the seabed is rock coloured, not coloured by depth: browns and greys in patches, darker where it's steep. It's
+     for looks: the LiDAR doesn't say what the bottom is made of. The grain is worked out in the shader, and goes once it's finer than the pixels */
+  const ROCK = `
+    uniform float uRock;
+    float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+    float patches(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(hash2(i), hash2(i + vec2(1., 0.)), f.x), mix(hash2(i + vec2(0., 1.)), hash2(i + vec2(1., 1.)), f.x), f.y); }
+    vec3 rock(vec2 p, float px, float steep) {
+      mat2 m = mat2(.8, .6, -.6, .8); float big = patches(p / 17.) * .6 + patches(m * p / 6.) * .4;
+      float small = mix(.5, patches(m * p / 1.7), 1. - smoothstep(.4, 1.2, px)) * .5 + mix(.5, patches(p / .55), 1. - smoothstep(.12, .4, px)) * .3 + mix(.5, patches(m * p / .16), 1. - smoothstep(.04, .12, px)) * .2;
+      vec3 c = mix(vec3(.40, .34, .27), vec3(.60, .54, .45), smoothstep(.25, .75, big));
+      c = mix(c, vec3(.46, .46, .42), smoothstep(.45, .8, patches(m * p / 11. + 40.)) * .6);
+      return c * (.72 + .56 * small) * mix(1., .72, smoothstep(.4, 1.6, steep));
+    }
+  `;
   function contours() { if (view && view.base) CONT.uStep.value = v3.cont < 0 ? tidy(view.base.deep / 10) : v3.cont; $('v3dCont').value = v3.cont; }
   function sheetMaterial() {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -80,7 +95,8 @@
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, CONT);
       s.vertexShader = 'uniform float uMid; varying float vH; varying vec2 vXZ, vTilt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = position.y + uMid; vXZ = position.xz; vTilt = -normal.xz / (abs(normal.y) < .1 ? .1 : normal.y);');
-      s.fragmentShader = 'uniform float uStep; varying float vH; varying vec2 vXZ, vTilt;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      s.fragmentShader = 'uniform float uStep; varying float vH; varying vec2 vXZ, vTilt;\n' + ROCK + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        if (uRock > 0. && vH < 0.) diffuseColor.rgb = rock(vXZ, max(length(dFdx(vXZ)), length(dFdy(vXZ))), length(vTilt));
         if (uStep > 0.) {
           // metres of height a pixel covers: this triangle's, or its neighbourhood's if that's more, so a far line doesn't break up
           float px = max(max(fwidth(vH), abs(dot(vTilt, dFdx(vXZ))) + abs(dot(vTilt, dFdy(vXZ)))), 1e-5), off = abs(vH - floor(vH / uStep + .5) * uStep) / px;
@@ -88,6 +104,15 @@
           float lum = dot(diffuseColor.rgb, vec3(.3, .59, .11));
           diffuseColor.rgb = mix(diffuseColor.rgb, lum < .4 ? vec3(1.) : vec3(.04, .1, .16), line * .6);
         }`);
+    };
+    return m;
+  }
+  function pointsMaterial() {
+    const m = new THREE.PointsMaterial({ size: v3.size, sizeAttenuation: false, vertexColors: true });
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, CONT);
+      s.vertexShader = 'uniform float uMid; varying float vH; varying vec2 vXZ;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = position.y + uMid; vXZ = position.xz;');
+      s.fragmentShader = 'varying float vH; varying vec2 vXZ;\n' + ROCK + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n if (uRock > 0. && vH < 0.) diffuseColor.rgb = rock(vXZ, .3, 0.);');
     };
     return m;
   }
@@ -128,7 +153,7 @@
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(colours(d, deep).out, 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: v3.size, sizeAttenuation: false, vertexColors: true }));
+    const pts = new THREE.Points(geo, pointsMaterial());
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', geo.getAttribute('position')); sg.setAttribute('color', geo.getAttribute('color'));
     sg.setIndex(new THREE.BufferAttribute(sheetIndex(d, cell).idx, 1));
@@ -398,7 +423,7 @@
     const c = v.camera, g0 = at && ground(t.x, t.z), here = g0 && g0[0] <= -SWIM.min; // the very spot, if it's deep enough
     swim = { x: here ? t.x : d.X[best], z: here ? t.z : -d.Y[best], h: SWIM.eye, yaw: Math.atan2(-dir.x, -dir.z), pitch: -.12, vx: 0, vz: 0, vh: 0, at: performance.now(), lod: 0, hud: 0,
       was: { pos: c.position.clone(), target: v.controls.target.clone(), fov: c.fov, near: c.near } };
-    v.controls.enabled = false; c.fov = 70; c.near = .1; c.updateProjectionMatrix();
+    CONT.uRock.value = 1; $('v3dFoot').textContent = (model.foot || '').replace(/^Paler[^.]*\. /, ''); v.controls.enabled = false; c.fov = 70; c.near = .1; c.updateProjectionMatrix();
     v.water = waterMesh(); v.water.scale.setScalar(Math.min(4e4, c.far)); v.scene.add(v.water); if (v.sea) v.sea.visible = false;
     letGo(); $('v3dInfo').hidden = true; $('v3dHud').hidden = false; $('v3d').classList.add('swimming');
     $('v3dSwim').textContent = 'Stop swimming'; $('v3dSwim').blur();
@@ -406,7 +431,7 @@
   }
   function stopSwim() {
     if (!swim) return;
-    dropLife(); $('v3dSay').hidden = true;
+    dropLife(); $('v3dSay').hidden = true; CONT.uRock.value = 0; $('v3dFoot').textContent = model && model.foot || '';
     const v = view, c = v.camera, w = swim.was; swim = null; letGo();
     if (document.pointerLockElement === v.renderer.domElement) document.exitPointerLock();
     c.position.copy(w.pos); c.fov = w.fov; c.near = w.near; c.updateProjectionMatrix();
@@ -451,8 +476,9 @@
   }
   /* Sea life to find (sealife.js): each record is a marker by the seabed in its group's colour with a ? on it, and what it is only
      shows once you swim within reach and open it (a click, a tap or E). Where the sea's too shallow to swim, or it was placed on the
-     shore, it moves up to 25 m to the nearest water that isn't. */
-  const LIFE = { see: 60, reach: 10, on: true };
+     shore, it moves up to 25 m to the nearest water that isn't. From the surface they show from further off, never too small to
+     see, and through the seabed's bumps (at that low angle they'd hide most of them), though not through land. */
+  const LIFE = { see: 60, seeAbove: 250, reach: 10, on: true };
   try { LIFE.on = localStorage.getItem('howdeep.web.life') !== '0'; } catch (e) {}
   let caught = null; // the marker whose card is open
   const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = Object.assign(seaLife(), { found: new Set() })) : null;
@@ -483,19 +509,24 @@
       for (const r of L.list) if (r.x === undefined) settle(r);
       score(L);
     }
+    const above = s.h > 0, see = above ? LIFE.seeAbove : LIFE.see, pxPerM = view.renderer.domElement.clientHeight / (2 * Math.tan(view.camera.fov * Math.PI / 360));
     let near = null, nd = Infinity;
     for (const r of L.list) {
       if (r.x == null) continue;
       const d2 = Math.hypot(r.x - s.x, r.z - s.z);
-      if (d2 > LIFE.see) { dropSprite(r); continue; }
-      const g = ground(r.x, r.z); if (!g) { dropSprite(r); continue; }
+      if (d2 > see) { dropSprite(r); continue; }
+      if (!r.g || !(now < r.again)) { r.g = ground(r.x, r.z); r.again = now + 400 + Math.random() * 200; r.land = undefined; } // the ground sharpens as you near it
+      const g = r.g; if (!g) { dropSprite(r); continue; }
       if (!r.sp) { r.sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: face(L.groups[r.group][1], r.open ? '✓' : '?'), transparent: true, depthWrite: false })); r.sp.renderOrder = 6; /* over the water's surface, to be seen from above */ view.scene.add(r.sp); }
       const free = r.up > .5; // fish swim: at the depth they were recorded, if that's known
       r.h = Math.max(g[0] + .4, Math.min(-.4, free && r.depth && -r.depth > g[0] + .4 ? -r.depth : g[0] + r.up + (free ? Math.sin(now / 900 + r.E) * .15 : 0)));
       r.far = Math.hypot(d2, r.h - s.h);
       r.sp.position.set(r.x, (r.h - b.mid) * v3.exag, r.z);
-      const close = r.far < LIFE.reach; r.sp.scale.setScalar((r.open ? .9 : 1.25) * (close && !r.open ? 1.15 + Math.sin(now / 160) * .1 : 1));
-      r.sp.material.opacity = Math.min(1, (LIFE.see - r.far) / 20) * (r.open ? .6 : 1);
+      if (above && r.land === undefined) r.land = hiddenBy(r);
+      r.sp.visible = !(above && r.land); r.sp.material.depthTest = !above;
+      const close = r.far < LIFE.reach, least = above ? (r.open ? 22 : 36 - 12 * r.far / see) * r.far / pxPerM : 0; // m across, to be that many px
+      r.sp.scale.setScalar(Math.max(least, r.open ? .9 : 1.25) * (close && !r.open ? 1.15 + Math.sin(now / 160) * .1 : 1));
+      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / (above ? 60 : 20))) * (r.open ? .6 : 1);
       if (close && !r.open && r.far < nd && onScreen(r) && !hiddenBy(r)) { nd = r.far; near = r; }
     }
     const ask = $('v3dAsk'); ask.hidden = !near || !!caught;
@@ -504,8 +535,9 @@
     const p = r.sp && r.sp.position.clone().project(view.camera), c = view.renderer.domElement;
     return p && p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 ? [(p.x + 1) / 2 * c.clientWidth, (1 - p.y) / 2 * c.clientHeight] : null;
   }
-  function hiddenBy(r) { // is the seabed in the way?
-    for (let i = 1; i < 8; i++) { const f = i / 8, g = ground(swim.x + (r.x - swim.x) * f, swim.z + (r.z - swim.z) * f); if (g && g[0] > swim.h + (r.h - swim.h) * f) return true; } return false;
+  function hiddenBy(r) { // is the seabed in the way? From the surface, only land is
+    const n = Math.max(8, Math.min(30, Math.round(r.far / 8))), above = swim.h > 0;
+    for (let i = 1; i < n; i++) { const f = i / n, g = ground(swim.x + (r.x - swim.x) * f, swim.z + (r.z - swim.z) * f); if (g && g[0] > (above ? swim.h : swim.h + (r.h - swim.h) * f)) return true; } return false;
   }
   // The marker at a point on the view (or, with none, the nearest to its middle): opens it if it's in reach. True if there was one
   function tryOpen(at) {
