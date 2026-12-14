@@ -5,7 +5,8 @@
 const q = new URLSearchParams(location.search);
 importScripts(...q.getAll('lib'), 'depth-data.js?v=' + q.get('v'));
 const wanted = new Set();
-onmessage = async ({ data: { id, co, offshore, drop } }) => {
+onmessage = async ({ data: { id, co, offshore, drop, keep } }) => {
+  if (keep !== undefined) { keeping = keep; return; }
   if (drop) { wanted.delete(drop); return; }
   wanted.add(id);
   const alive = () => wanted.has(id), key = tileKey(co, offshore), send = (m) => { if (alive()) postMessage({ id, ...m }, m.t && m.t.g && !m.part ? [m.t.g.buffer, m.t.off.buffer] : []); };

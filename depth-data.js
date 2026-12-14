@@ -21,10 +21,18 @@ const sheetName = (row, col) => LET[Math.floor(row / 24)] + LET[row % 24] + Stri
 const sheetLeft = (col) => 2020000 + (col - 43) * SHEET_W, sheetTop = (row) => 5730000 - (row - ROW0) * SHEET_H;
 
 /* ---------- kept on this device (IndexedDB) ----------
-   Everything HowDeep downloads (LiDAR in 64 KB pieces, offshore grids, file lists) is kept here, so looking at a place again
-   doesn't download it again. What isn't in a saved area is dropped oldest first once it passes KEEP_MB.
+   Nothing is, unless it's asked for: by saving an area in the Offline box, or by ticking its box to keep the places you look at
+   (keeping), which holds up to KEEP_MB, the oldest dropped first. Otherwise downloads (LiDAR in 64 KB pieces, offshore grids, file
+   lists) are only held in memory, the last MEM_MB, until the page is closed.
    An area saved for offline use pins what it needs (pins: the saved areas that hold it), and pinned data is never dropped. */
-const KEEP_MB = 300, PIECE = 65536;
+const KEEP_MB = 100, AREAS_MB = 500, MEM_MB = 24, PIECE = 65536; // AREAS_MB: for all the saved areas together
+let keeping = false; try { keeping = IN_WORKER ? new URLSearchParams(location.search).get('keep') === '1' : localStorage.getItem('howdeep.keep') === '1'; } catch (e) {}
+const mem = new Map(); let memN = 0;
+function remember(key, rec) {
+  const was = mem.get(key); if (was) { memN -= was.n; mem.delete(key); }
+  mem.set(key, rec); memN += rec.n;
+  for (const [k, r] of mem) { if (memN <= MEM_MB * 1e6) break; mem.delete(k); memN -= r.n; }
+}
 let dbp = null, pinTo = null, pinBytes = 0;
 const db = () => dbp || (dbp = new Promise((ok, no) => {
   const q = indexedDB.open('howdeep', 1);
@@ -34,6 +42,7 @@ const db = () => dbp || (dbp = new Promise((ok, no) => {
 const idb = async (store, mode, fn) => { const d = await db(); if (!d) return null;
   return new Promise((ok, no) => { const tx = d.transaction(store, mode), r = fn(tx.objectStore(store)); tx.oncomplete = () => ok(r && 'result' in r ? r.result : r); tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error); }).catch(() => null); };
 async function kept(key) { // the record, pinned to the area being saved if there is one
+  const m = !pinTo && mem.get(key); if (m) return m;
   const r = await idb('blk', 'readonly', o => o.get(key));
   if (!r) return null;
   const now = Date.now();
@@ -47,18 +56,18 @@ const trimSoon = () => { if (IN_WORKER) return; clearTimeout(trimT); trimT = set
 const alone = (name, job) => navigator.locks && !pinTo ? navigator.locks.request('howdeep:' + name, job) : job();
 function keep_(key, b) {
   const n = b.byteLength || 0, rec = { b, n, t: Date.now(), f: Date.now(), pins: pinTo ? [pinTo] : [] };
+  if (!pinTo && !keeping) { remember(key, rec); return Promise.resolve(); }
   if (pinTo) pinBytes += n;
   trimSoon();
   return idb('blk', 'readwrite', o => o.put(rec, key));
 }
-async function trim() { // drop the oldest unpinned data past KEEP_MB
-  if (!navigator.storage || !navigator.storage.estimate) return;
-  const [{ usage }, areas] = await Promise.all([navigator.storage.estimate(), idb('areas', 'readonly', o => o.getAll())]);
-  let over = usage - (areas || []).reduce((a, r) => a + r.bytes, 0) - KEEP_MB * 1e6;
-  if (over <= 0) return;
-  const d = await db(); if (!d) return;
-  const tx = d.transaction('blk', 'readwrite'), c = tx.objectStore('blk').index('t').openCursor();
-  c.onsuccess = () => { const k = c.result; if (!k || over <= 0) return; if (!(k.value.pins || []).length) { over -= k.value.n; k.delete(); } k.continue(); };
+async function trim() { // drop the oldest data that isn't in a saved area, past KEEP_MB; all of it if places aren't being kept
+  const d = await db(); if (!d || pinTo) return;
+  const each = (mode, fn) => new Promise(ok => { const tx = d.transaction('blk', mode), c = tx.objectStore('blk').index('t').openCursor(); c.onsuccess = () => { const k = c.result; if (k) { fn(k); k.continue(); } }; tx.oncomplete = tx.onerror = tx.onabort = ok; });
+  if (!keeping && !((await idb('areas', 'readonly', o => o.count())) || 0)) { await idb('blk', 'readwrite', o => o.clear()); return; }
+  const loose = (k) => !(k.value.pins || []).length; let over = -(keeping ? KEEP_MB * 1e6 : 0);
+  await each('readonly', k => { if (loose(k)) over += k.value.n; });
+  if (over > 0 || !keeping) await each('readwrite', k => { if (loose(k) && (over > 0 || !keeping)) { over -= k.value.n; k.delete(); } });
 }
 // A download kept on the device: fresh, tries the network first (falling back to the kept copy); otherwise the kept copy first
 async function keptFetch(url, { fresh = false, signal } = {}) {

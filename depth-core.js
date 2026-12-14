@@ -48,7 +48,7 @@ function hold(key, t) { tilesHeld.delete(key); tilesHeld.set(key, t); while (til
 function workers() {
   if (crew) return crew;
   try {
-    const v = /[?&]v=([\d.]+)/.exec(document.querySelector('script[src*="depth-data.js"]').src), u = new URLSearchParams({ v: v ? v[1] : '' });
+    const v = /[?&]v=([\d.]+)/.exec(document.querySelector('script[src*="depth-data.js"]').src), u = new URLSearchParams({ v: v ? v[1] : '', keep: keeping ? '1' : '0' });
     for (const s of document.querySelectorAll('script[src*="geotiff"], script[src*="proj4"]')) u.append('lib', s.src);
     crew = [...Array(Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)))].map(() => {
       const w = new Worker(HD_ROOT + 'depth-worker.js?' + u);
@@ -430,6 +430,7 @@ async function saveArea({ name, box, km2, inside, verts, onStep, signal }) {
   }
   const ll = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => toLonLat(x, y)), lon = ll.map(p => east(p[0])), lat = ll.map(p => p[1]);
   const [W, E, S, N] = [Math.min(...lon) - SEA_PAD, Math.max(...lon) + SEA_PAD, Math.min(...lat) - SEA_PAD, Math.max(...lat) + SEA_PAD];
+  const held = (await savedAreas()).reduce((a, r) => a + r.bytes, 0);
   pinTo = id; pinBytes = 0;
   try {
     let done = 0;
@@ -439,11 +440,13 @@ async function saveArea({ name, box, km2, inside, verts, onStep, signal }) {
     await seaEdge(x0, y0, x1, y1).catch(() => null); step();
     for (const [k, b] of jobs) {
       if (signal && signal.aborted) throw new Error('Stopped');
+      if (held + pinBytes > AREAS_MB * 1e6) throw new Error('saved areas can take up to ' + AREAS_MB + ' MB altogether. Delete one, or save a smaller area.');
       await reader(k, ...b).catch(() => null); step();
     }
     const rec = { id, name, box, when: Date.now(), bytes: pinBytes, k0 };
     await idb('areas', 'readwrite', o => o.put(rec));
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    appOffline();
     return rec;
   } catch (e) { pinTo = null; await forgetArea(id); throw e; } finally { pinTo = null; }
 }
@@ -458,7 +461,7 @@ async function forgetArea(id) { // unpin what the area held (kept, and dropped i
     c.onsuccess = () => { const k = c.result; if (!k) return; const p = k.value.pins || []; if (p.includes(id)) { k.value.pins = p.filter(v => v !== id); k.update(k.value); } k.continue(); };
     tx.objectStore('areas').delete(id); tx.oncomplete = tx.onerror = ok;
   });
-  trim();
+  await trim(); appOffline();
 }
 async function clearKept() { // everything not in a saved area
   const d = await db(); if (!d) return;
@@ -491,7 +494,7 @@ function openOffline({ target, go }) {
   let dlg = $('offline');
   if (!dlg) {
     dlg = document.createElement('dialog'); dlg.id = 'offline';
-    dlg.innerHTML = '<div class="about"><h2>Offline</h2><p>Save an area to use HowDeep there with no connection, out on the water say. Depths and the LiDAR are kept on this device; the aerial photos and map aren’t, so offline the depths show on a plain background.</p>' +
+    dlg.innerHTML = '<div class="about"><h2>Offline</h2><p>Save an area to use HowDeep there with no connection, out on the water say. Depths and the LiDAR are kept on this device; the aerial photos and map aren’t, so offline the depths show on a plain background. Nothing is saved unless you choose it here.</p>' +
       '<div class="btns" id="offSave"></div><div id="offRun" hidden><progress id="offBar" max="1" value="0"></progress><p class="hint" id="offTxt"></p><div class="btns"><button class="btn ghost" type="button" id="offStop">Stop</button></div></div>' +
       '<h3>Saved on this device</h3><div id="offList"></div><p class="hint" id="offUse"></p></div><div class="about-foot"><button class="btn" type="button" id="offClose">Close</button></div>';
     document.body.append(dlg);
@@ -503,9 +506,8 @@ function openOffline({ target, go }) {
     $('offList').innerHTML = areas.length ? areas.map(a => '<div class="off-row"><span><b>' + esc(a.name) + '</b><br><small>' + new Date(a.when).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + mb(a.bytes) + ' · LiDAR to ' + 2 ** a.k0 + ' m</small></span><button class="btn ghost" type="button" data-go="' + a.id + '">Show</button><button class="btn ghost" type="button" data-del="' + a.id + '">Delete</button></div>').join('') : '<p class="hint">Nothing saved yet.</p>';
     $('offList').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const a = areas.find(v => v.id === b.dataset.go); dlg.close(); go(a.box); });
     $('offList').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { b.disabled = true; await forgetArea(b.dataset.del); list(); });
-    const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
-    $('offUse').innerHTML = est ? 'HowDeep is using ' + mb(est.usage) + ' on this device: the saved areas, plus up to ' + KEEP_MB + ' MB kept from places you’ve looked at, so they don’t download again. <a href="#" id="offClear">Clear what’s kept</a>' : '';
-    const c = $('offClear'); if (c) c.onclick = async (e) => { e.preventDefault(); await clearKept(); list(); };
+    $('offUse').innerHTML = '<label><input type="checkbox" id="offKeep"' + (keeping ? ' checked' : '') + '> Also keep places I look at (up to ' + KEEP_MB + ' MB), so they don’t download again</label>';
+    $('offKeep').onchange = async (e) => { keeping = e.target.checked; store.set('keep', keeping ? '1' : '0'); for (const w of crew || []) w.postMessage({ keep: keeping }); if (!keeping) await clearKept(); };
   };
   $('offSave').innerHTML = target().map((t, i) => '<button class="btn" type="button" data-i="' + i + '">' + esc(t.label) + '</button>').join('');
   $('offSave').querySelectorAll('button').forEach(b => b.onclick = async () => {
@@ -525,4 +527,13 @@ function openOffline({ target, go }) {
 const viewBox = () => { const b = map.getBounds(), p = [b.getSouthWest(), b.getNorthEast(), b.getNorthWest(), b.getSouthEast()].map(q => toNztm(q.lng, q.lat)), xs = p.map(q => q[0]), ys = p.map(q => q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
 const boxKm2 = (b) => (b[2] - b[0]) * (b[3] - b[1]) / 1e6;
 const fitBox = (b) => { const p = [toLonLat(b[0], b[1]), toLonLat(b[2], b[3])]; map.fitBounds([[p[0][1], p[0][0]], [p[1][1], p[1][0]]]); };
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register(HD_ROOT + 'sw.js').catch(() => {}));
+// The app itself is only kept on the device (sw.js) while there's a saved area to open with no connection; otherwise it's taken off
+async function appOffline() {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    if ((await savedAreas()).length) { await navigator.serviceWorker.register(HD_ROOT + 'sw.js'); return; }
+    for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope === HD_ROOT) await r.unregister();
+    for (const k of await caches.keys()) if (k.startsWith('howdeep-app-')) await caches.delete(k);
+  } catch (e) { console.warn('offline', e); }
+}
+addEventListener('load', () => { appOffline(); trim(); }); // clears what earlier versions kept without asking

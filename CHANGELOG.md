@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.0
+- Nothing is saved to your device unless you choose it. HowDeep used to keep everything you looked at, up to 300 MB; that's now off, and what it had kept is cleared the next time you open it. Saved areas stay.
+- The Offline box has a tick box to keep places you look at, up to 100 MB. Saved areas can take up to 500 MB altogether.
+- The Dive Challenge has 20 seconds of breath, a snorkel to clear after each dive, and rest to take between dives. Too many dives without it make you dizzy.
+- Weights: [ and ] for less and more. Heavier sinks you faster and makes it harder to come up. Hold Q to swim up.
+- A yellow triangle at the bottom right opens dive safety advice.
+
 ## 1.17.0
 - An area's species list is sea life only. Land mammals, land birds, insects, spiders, reptiles, garden snails, fungi and land plants are left out automatically. Shore life stays in: periwinkles, limpets, shore crabs, seaweeds, seagrass, and birds of the sea and shore.
 - Dives use the same filter, which now also leaves out sandhoppers, springtails, pond snails, freshwater fish and the like, and lets in sea turtles and sea snakes.
