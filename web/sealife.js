@@ -4,6 +4,7 @@
      life.list            the markers, [{ id, E, N (NZTM), kind, group, up, depth, when, who, by, href, ph }], one for a kind every 40 m or so
      life.kinds           Map of name => { id, name, common, inat, gbifKey, group, n (records), obs }, as photos.js wants them
      life.state           'loading', 'ok' or 'error'
+   seaGroup.inat(taxon), seaGroup.gbif(record)  which group it's in, or '' when it isn't sea life
    From iNaturalist (sightings with photos) and GBIF (surveys, museums, herbaria; not its copies of iNaturalist's, nor eBird).
    Sea life only: nudibranchs, fish, shellfish, other animals, seaweeds and seagrass, whales, dolphins and seals, and birds of the sea and shore. Only records placed to within
    150 m, and not those iNaturalist hides the true place of.
@@ -15,13 +16,18 @@
   const INAT = '50c9509d-22c7-4a22-a47d-8c48425ef4a7', EBIRD = '4fa7b334-ce0d-4e88-aaae-2e0c138d049e';
   const PHYLA = [44, 52, 54, 50, 43, 105, 42, 53, 110, 106, 98, 36].map(k => '&phylumKey=' + k).join('');
   const json = async (u) => { for (let t = 0; ; t++) { try { const r = await fetch(u, { headers: { Accept: 'application/json' } }); if (!r.ok) throw new Error(new URL(u).host + ' returned ' + r.status); return await r.json(); } catch (e) { if (t === 2) throw e; await new Promise(ok => setTimeout(ok, 1500 * (t + 1))); } } };
-  // By iNaturalist's tree; '' isn't sea life. Out: land snails, centipedes, earthworms and leeches, slaters, velvet worms, land flatworms
-  const LAND = [47485, 144128, 63089, 84718, 51836, 84642];
+  /* What's sea life, for the dive and for an area's list (species.js): life below the high tide mark, and birds of the sea and shore. '' isn't.
+     By iNaturalist's tree. Out: land snails, centipedes, earthworms and leeches, slaters, velvet worms, land flatworms, springtails, sandhoppers;
+     the snails, mussels, crayfish, sponges and fish of fresh water; water moulds, and the green algae that grow on trees */
+  const LAND = [47485, 144128, 63089, 84718, 51836, 84642, 49470, 63288, 63142, 489617, 85989, 61772, 85990, 85836, 86074, 85966, 171254, 49609, 59116, 52595, 68609,
+    86036, 475828, 1128399, 85614, 58655, 54960, 961550];
+  const SHORE = [55358]; // sea slaters, which are in with the land ones
   // Birds of the sea and shore: petrels, penguins, shags and gannets, gulls and waders, ducks, herons, grebes, tropicbirds
   const WATER = [67565, 67564, 71268, 67561, 6888, 67566, 67563, 67567], WATERS = /^(Procellariiformes|Sphenisciformes|Suliformes|Charadriiformes|Anseriformes|Pelecaniformes|Podicipediformes|Phaethontiformes)$/;
   function inatGroup(t) {
     const a = t.ancestor_ids || [], has = (...ids) => ids.some(i => a.includes(i)), ic = t.iconic_taxon_name;
-    if (has(...LAND)) return '';
+    if (has(...LAND) && !has(...SHORE) || t.id === 494273) return ''; // that last is just 'terrestrial amphipods'
+    if (has(372234, 492346)) return 'other'; // sea turtles and sea snakes
     if (ic === 'Actinopterygii' || has(196614)) return 'fish'; // and sharks and rays
     if (ic === 'Mollusca') return has(47113) ? 'nudi' : 'shell'; // sea slugs of the order Nudibranchia
     if (ic === 'Aves') return has(...WATER) ? 'bird' : '';
@@ -30,15 +36,20 @@
     if (ic === 'Plantae') return has(57774, 50863, 52615) ? 'weed' : '';
     return ic === 'Animalia' && a.length > 2 ? 'other' : '';
   }
+  const NOT = /^(Talitridae|Arcitalitridae|Armadillidiidae|Armadillidae|Porcellionidae|Oniscidae|Philosciidae|Styloniscidae|Trichoniscidae|Scyphacidae|Actaeciidae|Platyarthridae|Parastacidae|Atyidae|Tateidae|Hydrobiidae|Physidae|Lymnaeidae|Planorbidae|Hyriidae|Sphaeriidae|Pupinidae|Hydrocenidae|Cyprinidae|Poeciliidae|Ictaluridae|Percidae|Spongillidae|Geoplanidae|Trentepohliaceae)$/;
+  const OTHER = /^(Porifera|Cnidaria|Ctenophora|Echinodermata|Bryozoa|Brachiopoda|Phoronida|Hemichordata|Nemertea|Platyhelminthes|Sipuncula|Chaetognatha|Entoprocta)$/;
   function gbifGroup(x) {
-    const p = x.phylum, c = x.class;
+    const p = x.phylum, c = x.class, f = x.family;
+    if (NOT.test(f) || x.basisOfRecord === 'FOSSIL_SPECIMEN') return '';
     if (c === 'Aves') return WATERS.test(x.order) ? 'bird' : '';
-    if (p === 'Chordata') return !c || c === 'Elasmobranchii' || c === 'Holocephali' || /^(Actinopter|Teleost|Myxini|Petromyzont)/.test(c) ? 'fish' : /^(Ascidiacea|Thaliacea|Appendicularia)$/.test(c) ? 'other' :
-      c === 'Mammalia' && (x.order === 'Cetacea' || /^(Otariidae|Phocidae|Delphinidae|Balaenopteridae|Ziphiidae|Phocoenidae|Physeteridae|Balaenidae)$/.test(x.family)) ? 'mammal' : '';
+    if (p === 'Chordata') return !c || c === 'Elasmobranchii' || c === 'Holocephali' || /^(Actinopter|Teleost|Myxini|Petromyzont)/.test(c) ? 'fish' :
+      /^(Ascidiacea|Thaliacea|Appendicularia|Leptocardii)$/.test(c) || /^(Cheloniidae|Dermochelyidae|Elapidae)$/.test(f) ? 'other' : // in New Zealand, that last is sea snakes
+      c === 'Mammalia' && (x.order === 'Cetacea' || /^(Otariidae|Phocidae|Delphinidae|Balaenopteridae|Ziphiidae|Phocoenidae|Physeteridae|Balaenidae)$/.test(f)) ? 'mammal' : '';
     if (p === 'Mollusca') return x.order === 'Stylommatophora' ? '' : x.order === 'Nudibranchia' ? 'nudi' : 'shell';
     if (p === 'Arthropoda') return /^(Malacostraca|Maxillopoda|Thecostraca|Pycnogonida)$/.test(c) ? 'other' : '';
     if (p === 'Annelida') return c === 'Clitellata' ? '' : 'other';
-    return ['Rhodophyta', 'Ochrophyta', 'Chlorophyta'].includes(p) ? 'weed' : 'other';
+    if (f === 'Zosteraceae' || /^(Rhodophyta|Ochrophyta|Chlorophyta)$/.test(p)) return 'weed';
+    return OTHER.test(p) && !/^(Cestoda|Trematoda|Monogenea)$/.test(c) ? 'other' : ''; // not worms that live in other animals
   }
   function seaLife() {
     const done = [], seen = new Set(), piles = new Map(), kinds = new Map(), list = [];
@@ -92,7 +103,7 @@
       const [E, N] = toNztm(lon, lat);
       if (busy || performance.now() < waitTo || done.some(([a, b]) => Math.hypot(a - E, b - N) < AGAIN)) return;
       busy = true; life.state = 'loading';
-      const got = await Promise.allSettled([inat(lat, lon, 'Actinopterygii,Mollusca,Animalia,Chromista,Plantae,Mammalia', 4).then(() => inat(lat, lon, 'Aves', 2)), gbif(lat, lon)]), bad = got.filter(g => g.status === 'rejected');
+      const got = await Promise.allSettled([inat(lat, lon, 'Actinopterygii,Mollusca,Animalia,Chromista,Plantae,Mammalia,Reptilia', 4).then(() => inat(lat, lon, 'Aves', 2)), gbif(lat, lon)]), bad = got.filter(g => g.status === 'rejected');
       for (const b of bad) console.warn(b.reason);
       if (bad.length) waitTo = performance.now() + 3e4; else done.push([E, N]); // one didn't answer: again in a while
       life.state = bad.length === 2 ? 'error' : 'ok'; busy = false;
@@ -100,4 +111,5 @@
     return life;
   }
   window.seaLife = seaLife;
+  window.seaGroup = { inat: inatGroup, gbif: gbifGroup };
 })();

@@ -1,4 +1,4 @@
-/* HowDeep: what's been recorded in an area. iNaturalist's sightings, and GBIF's other records (eBird, museums, herbaria,
+/* HowDeep: the sea life that's been recorded in an area. iNaturalist's sightings, and GBIF's other records (eBird, museums, herbaria,
    surveys; GBIF's copies of iNaturalist's left out), as a gallery by group, a large card for the one you pick, and dots on the map.
    Kinds with no licensed photo of their own get one from their iNaturalist species page.
 
@@ -14,7 +14,7 @@
      fitPad: () => fitBounds padding, the part of the map a panel covers (optional)
    sp.stop() ends it (clears the dots); sp.nearest(containerPoint) is the dot within reach of a click, if any;
    sp.seaPoints() is NZTM [x, y] of its sea-life sightings on iNaturalist, for where to open the 3D.
-   Needs Leaflet and depth-core.js ($, esc). */
+   Needs Leaflet, depth-core.js ($, esc) and sealife.js (seaGroup). */
 (() => {
   const css = `
 .hsp-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
@@ -47,15 +47,12 @@
 #hspLb::backdrop { background: rgba(0,0,0,.85); }
 #hspLb img { display: block; max-width: 96vw; max-height: calc(96vh - 52px); margin: 0 auto; cursor: zoom-out; background: #222; }
 #hspLb p { margin: 6px 0 0; color: #eee; font: 12.5px/1.4 var(--font); text-align: center; } #hspLb p a { color: #9fd3ff; }`;
+  // Sea life only (seaGroup, in sealife.js): land animals and plants are left out
   const GROUPS = [
-    ['Fish', ['Actinopterygii'], '#2b87b0'], ['Shellfish & snails', ['Mollusca'], '#b07cc6'], ['Other sea life', ['Animalia'], '#e07a3f'],
-    ['Seaweeds', ['Chromista', 'Protozoa'], '#7a6230'], ['Plants', ['Plantae'], '#4e9a3a'], ['Birds', ['Aves'], '#d64550'], ['Mammals', ['Mammalia'], '#444'],
-    ['Insects & spiders', ['Insecta', 'Arachnida'], '#c9a227'], ['Other', [], '#999']];
+    ['Fish', ['fish'], '#2b87b0'], ['Shellfish & snails', ['shell', 'nudi'], '#b07cc6'], ['Other sea life', ['other'], '#e07a3f'],
+    ['Seaweeds', ['weed'], '#7a6230'], ['Sea & shore birds', ['bird'], '#d64550'], ['Sea mammals', ['mammal'], '#444']];
   const groupOf = (ic) => GROUPS.find(g => g[1].includes(ic)) || GROUPS[GROUPS.length - 1];
   const INAT_DATASET = '50c9509d-22c7-4a22-a47d-8c48425ef4a7', NEAR = 18;
-  const GBIF_IC = (o) => o.class === 'Aves' ? 'Aves' : o.class === 'Mammalia' ? 'Mammalia' : o.class === 'Insecta' ? 'Insecta' : o.class === 'Arachnida' ? 'Arachnida' :
-    ['Actinopterygii', 'Actinopteri', 'Teleostei'].includes(o.class) ? 'Actinopterygii' : o.phylum === 'Mollusca' ? 'Mollusca' :
-    o.kingdom === 'Plantae' ? 'Plantae' : o.kingdom === 'Chromista' ? 'Chromista' : o.kingdom === 'Animalia' ? 'Animalia' : '';
   const photoUrl = (u, size) => u.replace('/square.', '/' + size + '.');
   const getJson = (u) => fetch(u, { headers: { Accept: 'application/json' } }).then(r => { if (!r.ok) throw new Error(new URL(u).host + ' returned ' + r.status); return r.json(); });
   let lb = null;
@@ -187,10 +184,11 @@
     function addInat(x) {
       const t = x.taxon, g = x.geojson && x.geojson.coordinates;
       if (!t || !g || !o.inside(g[1], g[0])) return;
+      const ic = seaGroup.inat(t); if (!ic) return;
       const key = String(t.id);
       let s = all.get(key);
       if (!s) { s = byName.get(t.name); if (s && s.gbifOnly) { all.delete(s.id); s.id = key; s.gbifOnly = false; s.inat = t.id; all.set(key, s); } }
-      if (!s) { s = { id: key, name: t.name, common: t.preferred_common_name || '', ic: t.iconic_taxon_name || '', obs: [], photo: null, inCore: 0 }; all.set(key, s); byName.set(t.name, s); }
+      if (!s) { s = { id: key, name: t.name, common: t.preferred_common_name || '', ic, obs: [], photo: null, inCore: 0 }; all.set(key, s); byName.set(t.name, s); }
       if (!s.anc && t.ancestor_ids) s.anc = t.ancestor_ids.map(n => String(n).padStart(8, '0')).join('/');
       const ph = (x.photos || []).find(p => p.license_code);
       if (o.core && o.core(g[1], g[0])) s.inCore++;
@@ -204,9 +202,10 @@
     function addGbif(x) {
       if (x.datasetKey === INAT_DATASET || !x.species || x.decimalLatitude == null || x.coordinateUncertaintyInMeters > 2000) return;
       if (!o.inside(x.decimalLatitude, x.decimalLongitude)) return;
+      const ic = seaGroup.gbif(x); if (!ic) return;
       let s = byName.get(x.species);
       if (s && !s.gbifKey) s.gbifKey = x.speciesKey;
-      if (!s) { s = { id: 'g' + x.speciesKey, gbifKey: x.speciesKey, name: x.species, common: '', ic: GBIF_IC(x), obs: [], photo: null, gbifOnly: true, inCore: 0,
+      if (!s) { s = { id: 'g' + x.speciesKey, gbifKey: x.speciesKey, name: x.species, common: '', ic, obs: [], photo: null, gbifOnly: true, inCore: 0,
         lineage: [x.kingdom, x.phylum, x.class, x.order, x.family, x.genus].map(v => v || '').join('/') }; byName.set(x.species, s); all.set(s.id, s); fresh.push(s); }
       if (o.core && o.core(x.decimalLatitude, x.decimalLongitude)) s.inCore++;
       s.obs.push({ id: x.key, gbif: true, ll: [x.decimalLatitude, east(x.decimalLongitude)], when: (x.eventDate || '').slice(0, 10) || (x.year ? String(x.year) : ''), who: x.datasetName || '' });
@@ -248,7 +247,7 @@
               const t = (j.results || []).find(r => r.name === s.name) || (j.results || []).find(r => r.matched_term === s.name);
               const same = t && all.get(String(t.id));
               if (same && same !== s) { same.obs.push(...s.obs); same.inCore = (same.inCore || 0) + (s.inCore || 0); all.delete(s.id); byName.set(s.name, same); continue; }
-              if (t) { s.common = t.preferred_common_name || ''; if (t.iconic_taxon_name) s.ic = t.iconic_taxon_name; s.inat = t.id; if (t.ancestor_ids) s.anc = t.ancestor_ids.map(n => String(n).padStart(8, '0')).join('/'); const ph = t.default_photo; if (ph && ph.license_code && ph.square_url) s.photo = { url: ph.square_url, by: ph.attribution, ref: true }; }
+              if (t) { s.common = t.preferred_common_name || ''; s.inat = t.id; if (t.ancestor_ids) s.anc = t.ancestor_ids.map(n => String(n).padStart(8, '0')).join('/'); const ph = t.default_photo; if (ph && ph.license_code && ph.square_url) s.photo = { url: ph.square_url, by: ph.attribution, ref: true }; }
             } catch (e) { if ((s.tries = (s.tries || 0) + 1) < 4) { fresh.push(s); await pause(2000 * s.tries); } } // busy: again later
             if (Date.now() - last > 1500) { last = Date.now(); refresh(loading); }
           }
@@ -289,7 +288,7 @@
       if (!alive) return;
       refresh(false);
       const older = period < PERIODS.length, from = older ? PERIODS[period - 1][0] : 0;
-      const head = !species.length ? 'Nothing recorded ' + where + ' on iNaturalist or GBIF' + (older ? ' since ' + from : '') + ' yet.'
+      const head = !species.length ? 'No sea life recorded ' + where + ' on iNaturalist or GBIF' + (older ? ' since ' + from : '') + ' yet.'
         : 'From iNaturalist' + (nG ? ', and GBIF (' + nG + ': eBird, museums, herbaria and surveys)' : '') + ', ' + where + (older ? ', since ' + from : '') + '. Click one for where it was seen.' + (nG ? ' Hollow dots are GBIF records.' : '');
       if (!alive) return;
       q('.hsp-note').innerHTML = esc(head) + (older ? ' <a href="#" class="hsp-older">Load older records</a> (few new kinds were turning up).' : '');

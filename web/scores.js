@@ -39,7 +39,7 @@
   function mine() { // your line: the form if you've found anything
     const pts = finds.total(at), got = finds.in(at).filter(f => f.pts != null), n = got.length, on = me.on[at], board = at;
     box.querySelector('.mine').innerHTML = n ? '<form><input maxlength="24" placeholder="Your name" aria-label="Your name" autocomplete="off" value="' + esc(me.name || '') + '"><button class="btn">' + (on ? 'Update my score' : 'Add my score') + '</button></form><p>You have ' + num(pts) + ' point' + (pts === 1 ? '' : 's') + ' from ' + num(n) + ' kind' + (n === 1 ? '' : 's') + ' here. Everyone can see your name and score, so a nickname is fine.' + (on ? ' <button type="button" class="off">Take me off</button>' : '') + '</p>'
-      : '<p>Take this reserve’s challenge first: dive in it, swim up to a marker and open it.' + (on ? ' <button type="button" class="off">Take me off</button>' : '') + '</p>';
+      : '<p>Take this reserve’s Dive Challenge first: dive in it, swim up to a marker and open it.' + (on ? ' <button type="button" class="off">Take me off</button>' : '') + '</p>';
     const form = box.querySelector('form'), off = box.querySelector('.off');
     if (form) form.onsubmit = async (e) => {
       e.preventDefault(); const name = form.querySelector('input').value.trim(), b = form.querySelector('button'); if (!name) { say('Enter a name first.'); return; }
@@ -62,7 +62,7 @@
     if (document.pointerLockElement) document.exitPointerLock();
     if (!box) {
       const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-      document.body.insertAdjacentHTML('beforeend', '<dialog id="scores" aria-labelledby="scoresH"><div class="in"><h2 id="scoresH">Leaderboards</h2><p>Each marine reserve is its own challenge: dive inside it and find its sea life. The rarer it is in New Zealand, the more points.</p><select aria-label="Marine reserve"></select><button type="button" class="x" aria-label="Close">✕</button><div class="mine"></div><p class="said" role="status"></p><ol></ol><p class="none" hidden>No scores here yet. Be the first.</p></div></dialog>');
+      document.body.insertAdjacentHTML('beforeend', '<dialog id="scores" aria-labelledby="scoresH"><div class="in"><h2 id="scoresH">Leaderboards</h2><p>Each marine reserve has its own Dive Challenge: dive inside it and find its sea life. The rarer it is in New Zealand, the more points.</p><select aria-label="Marine reserve"></select><button type="button" class="x" aria-label="Close">✕</button><div class="mine"></div><p class="said" role="status"></p><ol></ol><p class="none" hidden>No scores here yet. Be the first.</p></div></dialog>');
       box = $('scores'); box.querySelector('.x').onclick = () => box.close(); box.querySelector('select').onchange = (e) => show(e.target.value); box.onclick = (e) => { if (e.target === box) box.close(); };
       for (const t of ['keydown', 'keyup']) box.addEventListener(t, e => e.stopPropagation()); // not for swimming
     }

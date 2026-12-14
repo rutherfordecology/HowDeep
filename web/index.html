@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.16.1">
+<link rel="stylesheet" href="../howdeep.css?v=1.17.0">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -182,18 +182,18 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-data.js?v=1.16.1"></script>
-<script src="../depth-core.js?v=1.16.1"></script>
-<script src="photos.js?v=1.16.1"></script>
-<script src="reserves/reserves.js?v=1.16.1"></script>
-<script src="place3d.js?v=1.16.1"></script>
-<script src="species.js?v=1.16.1"></script>
-<script src="sealife.js?v=1.16.1"></script>
-<script src="finds.js?v=1.16.1"></script>
-<script src="scores.js?v=1.16.1"></script>
-<script src="view3d.js?v=1.16.1"></script>
+<script src="../depth-data.js?v=1.17.0"></script>
+<script src="../depth-core.js?v=1.17.0"></script>
+<script src="photos.js?v=1.17.0"></script>
+<script src="reserves/reserves.js?v=1.17.0"></script>
+<script src="place3d.js?v=1.17.0"></script>
+<script src="species.js?v=1.17.0"></script>
+<script src="sealife.js?v=1.17.0"></script>
+<script src="finds.js?v=1.17.0"></script>
+<script src="scores.js?v=1.17.0"></script>
+<script src="view3d.js?v=1.17.0"></script>
 <script>
-const VERSION = '1.16.1';
+const VERSION = '1.17.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
@@ -353,7 +353,7 @@ async function diveInReserve(R) { // true if it found somewhere
   const b = map.getBounds(), here = seen.filter(s => b.contains(s.ll)), from = here.length >= 5 ? here : seen, m = middle(), [mx, my] = toNztm(west(m.lng), m.lat);
   let best = null;
   for (let t = 0; t < (from.length ? 6 : 1) && !(best && best.n); t++) {
-    const c = from.length ? from[Math.floor(Math.random() * from.length)] : { x: mx, y: my }, p = divePlace(c.x, c.y, 'Marine reserve challenge: ' + R.name), q = await p.prep(diveB), s = q.d.n ? shallowSpot(q.d, q.cell, g, seen) : null;
+    const c = from.length ? from[Math.floor(Math.random() * from.length)] : { x: mx, y: my }, p = divePlace(c.x, c.y, 'Dive Challenge: ' + R.name), q = await p.prep(diveB), s = q.d.n ? shallowSpot(q.d, q.cell, g, seen) : null;
     if (s && (!best || s.n > best.n)) best = { ...s, p };
   }
   if (!best) return false;
@@ -533,7 +533,7 @@ async function readArea(sh) {
   const touch = !R && MR.length ? mrTouching(MR, rings) : [];
   const box = $('areaBox'); box.hidden = false;
   box.innerHTML = (R ? '<div class="mrtag">Marine reserve</div><h2 class="aname">' + esc(R.name) + '</h2><p class="facts">' + esc(X.facts || 'About ' + fmtHa(g.m2) + ', ' + R.group + '.') +
-      ' <a href="' + esc(mrDoc(R.slug)) + '" target="_blank" rel="noopener">DOC’s page</a></p>' + (noLidar(R) ? '' : '<p class="facts"><strong>Marine reserve challenge:</strong> dive inside the boundary, find what lives here and score points for its leaderboard.</p>')
+      ' <a href="' + esc(mrDoc(R.slug)) + '" target="_blank" rel="noopener">DOC’s page</a></p>' + (noLidar(R) ? '' : '<p class="facts"><strong>Dive Challenge:</strong> dive inside the boundary, find what lives here and score points for its leaderboard.</p>')
     : '<div class="sub">This area · ' + fmtHa(g.m2) + '</div><div id="aTouch">' + touchHtml(touch) + '</div>') +
     '<div class="btns"><button class="btn" type="button" id="a3d">View in 3D</button>' + (R ? '<button class="btn ghost" type="button" id="aOther">Choose another reserve</button>' : '') + '<button class="btn ghost" type="button" id="aClear">Clear</button></div>' +
     '';

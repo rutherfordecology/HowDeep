@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.0
+- An area's species list is sea life only. Land mammals, land birds, insects, spiders, reptiles, garden snails, fungi and land plants are left out automatically. Shore life stays in: periwinkles, limpets, shore crabs, seaweeds, seagrass, and birds of the sea and shore.
+- Dives use the same filter, which now also leaves out sandhoppers, springtails, pond snails, freshwater fish and the like, and lets in sea turtles and sea snakes.
+- Red and green seaweeds are listed with the other seaweeds, rather than as plants.
+- It's called the Dive Challenge everywhere now, with the reserve's name under it.
+
 ## 1.16.1
 - The button that starts a marine reserve's dive now says Dive Challenge.
 

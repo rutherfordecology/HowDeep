@@ -429,7 +429,7 @@
     v.water = waterMesh(); v.water.scale.setScalar(Math.min(4e4, c.far)); v.scene.add(v.water); if (v.sea) v.sea.visible = false;
     letGo(); $('v3dInfo').hidden = true; $('v3dHud').hidden = false; $('v3d').classList.add('swimming');
     $('v3dAsk').querySelector('.k').innerHTML = '<b>E</b> or click: ' + (swim.res ? 'what is it?' : 'see more'); $('v3dAsk').querySelector('.t').textContent = swim.res ? 'Tap it: what is it?' : 'Tap it to see more';
-    flash(swim.res ? '<small>Marine reserve challenge</small>' + esc(swim.res.short) + '<small>Find its sea life for points, inside the yellow boundary</small>'
+    flash(swim.res ? '<small>Dive Challenge</small>' + esc(swim.res.short) + ' Marine Reserve' + '<small>Find its sea life for points, inside the yellow boundary</small>'
       : 'Exploring<small>Swim as far as you like and see what lives here</small>', 'intro', 5500);
     $('v3dSwim').textContent = 'Stop swimming'; $('v3dSwim').blur();
     if (matchMedia('(hover: hover) and (pointer: fine)').matches) lockMouse();
@@ -593,7 +593,7 @@
     if (!(now - s.look < 2000)) { // what's round here, and places for the new ones
       s.look = now;
       const go = Math.hypot(s.vx, s.vz), far = go > 1 ? 250 / go : 0, q = toLonLat(s.x + s.vx * far + model.d.ox, -(s.z + s.vz * far) + model.d.oy); L.near(q[1], q[0]); // looked up ahead of you, so it's there when you are
-      const at = s.res || fenceAt(s.x, s.z); if (!s.res && at && at !== L.place) say('You’re in ' + at.short + ' Marine Reserve. Start a dive in it for its challenge', 5000);
+      const at = s.res || fenceAt(s.x, s.z); if (!s.res && at && at !== L.place) say('You’re in ' + at.short + ' Marine Reserve. Start a dive in it for its Dive Challenge', 5000);
       L.place = at;
       for (const r of L.list) if (r.x === undefined) settle(r);
       score(L);
@@ -694,7 +694,7 @@
   function score(L) { // how many kinds of each group you've found, of those with a marker
     const kinds = new Map(); for (const r of L.list) if (r.x != null && !outOf(r)) kinds.set(r.kind.name, r.kind.group);
     const all = [...kinds], res = swim.res, mine = finds.in(res && res.slug), has = new Set(mine.map(f => f.name)), got = (l) => l.filter(([n]) => has.has(n)).length, box = $('v3dLife');
-    const html = '<strong class="mode' + (res ? ' res' : '') + '">' + (res ? 'Marine reserve challenge<small>' + esc(res.short) + '</small>' : 'Exploring<small>' + (L.place ? 'Passing through ' + esc(L.place.short) : 'Outside the marine reserves') + '</small>') + '</strong>' +
+    const html = '<strong class="mode' + (res ? ' res' : '') + '">' + (res ? 'Dive Challenge<small>' + esc(res.short) + ' Marine Reserve' + '</small>' : 'Exploring<small>' + (L.place ? 'Passing through ' + esc(L.place.short) : 'Outside the marine reserves') + '</small>') + '</strong>' +
       '<b>' + (all.length ? (res ? 'Found ' + got(all) + ' of ' + all.length + ' kinds here' : all.length + ' kinds recorded round here') : L.state === 'loading' ? 'Looking for sea life…' : L.state === 'error' ? 'Sea life didn’t load; trying again soon' : 'No sea life recorded here yet') + '</b>' +
       Object.entries(L.groups).map(([g, [name, col]]) => { const l = all.filter(q => q[1] === g); return l.length ? '<span><i style="background:' + col + '"></i><u>' + name + '</u> ' + (res ? got(l) + '/' : '') + l.length + '</span>' : ''; }).join('');
     if (res) finds.catchUp();
@@ -706,7 +706,7 @@
       if (more) box.querySelector('ol').scrollTop = down;
       if (res) {
         box.querySelector('.lb').onclick = () => { letGo(); scoreBoard(res.slug); };
-        box.querySelector('.again').onclick = () => { letGo(); if (!confirm('Start this reserve’s challenge again? Your finds and points here are cleared.')) return; finds.clear(res.slug); uncatch(); for (const r of L.list) if (r.open) { r.open = false; dropSprite(r); } score(L); };
+        box.querySelector('.again').onclick = () => { letGo(); if (!confirm('Start this Dive Challenge again? Your finds and points here are cleared.')) return; finds.clear(res.slug); uncatch(); for (const r of L.list) if (r.open) { r.open = false; dropSprite(r); } score(L); };
       }
     }
     box.hidden = false;
