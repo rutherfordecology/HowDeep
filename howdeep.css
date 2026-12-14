@@ -198,6 +198,21 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .v3d-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 320px; max-width: calc(100% - 20px); max-height: calc(100% - 20px); overflow: auto; background: var(--bg); color: var(--text); border-radius: 8px; box-shadow: 0 6px 30px rgba(0,0,0,.5); pointer-events: auto; animation: v3dcard .28s ease-out; z-index: 3; }
 @keyframes v3dcard { from { transform: translate(-50%, -50%) scale(.6) rotateY(80deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .v3d-card { animation: none; } }
+/* A nudibranch's medal */
+.v3d-medal { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; overflow: hidden; background: radial-gradient(circle at center, rgba(8,32,46,.97) 35%, rgba(8,32,46,.55)); color: #fff; text-align: center; pointer-events: auto; cursor: pointer; animation: mdout 4.6s both; }
+.v3d-medal[hidden] { display: none; }
+.v3d-medal > * { grid-area: 1 / 1; } .v3d-medal .txt { grid-area: 2 / 1; position: relative; margin-top: 12px; padding: 0 12px; animation: mdtxt .5s .55s ease-out both; }
+.v3d-medal .disc { position: relative; width: min(220px, 34vh); animation: mddrop 1s cubic-bezier(.2,.9,.3,1.2) both; } .v3d-medal svg { display: block; width: 100%; filter: drop-shadow(0 6px 18px rgba(255,200,0,.55)); }
+.v3d-medal .rays { align-self: center; width: 0; height: 0; } .v3d-medal .rays::before { content: ''; position: absolute; left: 50%; top: 50%; width: 1400px; height: 1400px; margin: -700px; border-radius: 50%; background: repeating-conic-gradient(rgba(255,212,0,.34) 0 9deg, transparent 9deg 20deg); -webkit-mask: radial-gradient(circle, #000, transparent 55%); mask: radial-gradient(circle, #000, transparent 55%); animation: mdspin 18s linear infinite; }
+.v3d-medal > i { align-self: center; position: relative; width: 9px; height: 14px; border-radius: 2px; opacity: 0; animation: mdbit 2.2s calc(.45s + var(--w)) cubic-bezier(.1,.8,.4,1) both; }
+.v3d-medal .txt b { display: block; font-size: 30px; line-height: 1.15; color: #ffd400; } .v3d-medal .txt span { display: block; font-size: 19px; font-weight: 600; } .v3d-medal .txt small { display: block; font-size: 14px; opacity: .9; } .v3d-medal .txt em { display: block; min-height: 24px; margin-top: 4px; font-style: normal; font-size: 18px; font-weight: 700; color: #ffd400; }
+.v3d-life .medals { display: flex; align-items: center; gap: 5px; color: #ffd400; } .v3d-life .medals svg { width: 20px; height: 25px; flex: none; } .v3d-life .medals b { font-size: 14px; }
+@keyframes mdspin { to { transform: rotate(360deg); } }
+@keyframes mddrop { 0% { transform: translateY(-70vh) rotateY(0); } 60% { transform: translateY(0) rotateY(540deg); } 100% { transform: rotateY(720deg); } }
+@keyframes mdtxt { from { opacity: 0; transform: scale(.5); } }
+@keyframes mdbit { 0% { opacity: 0; transform: none; } 10% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 90px)) rotate(var(--t)); } }
+@keyframes mdout { 0% { opacity: 0; } 5%, 92% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .v3d-medal, .v3d-medal *, .v3d-medal .rays::before { animation: none; } .v3d-medal > i { display: none; } }
 .v3d-card .spv img, .v3d-card .spv .msg { height: 210px; }
 .v3d-card .spv .count { top: 8px; bottom: auto; }
 .v3d-card .v3d-info-x { position: absolute; right: 8px; top: 8px; z-index: 2; width: 30px; height: 30px; padding: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; }

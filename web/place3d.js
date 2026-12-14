@@ -10,6 +10,7 @@
      at, reach: [x, y] NZTM and metres: open with just that much round that point; the rest loads as you go (a dive's outline is far wider)
      tide:      metres to raise the sea by; every height is then from that level
      reserves:  () => the marine reserves, [{ slug, name, short, rings }]: their boundaries are drawn, and a dive that starts in one is its challenge
+     outlines:  async (m) => waited for before the view opens, to get the outlines in detail for the reserves round the model m
      noSwim:    () => true to leave out the Swim button
    p.open(btn, dive) opens it (where the sea life is in a big area; all of a small one), swimming at dive if given; p.prep() builds that in the background.
    Inside the outline: coastal LiDAR, then land LiDAR (1 m or more above the sea), then out past the laser the offshore grid,
@@ -103,6 +104,7 @@
     async function open(btn, dive = o.dive) {
       const m = await prep(btn);
       if (!m.d.n) throw new Error('nothing to show here: no LiDAR, land or offshore grid');
+      if (o.outlines) await o.outlines(m);
       open3d({ d: m.d, cell: m.cell, w: m.w, h: m.h, marks: o.marks || [], dive, tide: o.tide || 0, reserves: o.reserves, noSwim: !!(o.noSwim && o.noSwim()), swimIn: inside, extent: EXTENT, tileCell: Math.max(8, m.cell),
         refine: (x0, y0, x1, y1, c) => buildModel(x0, y0, x1, y1, Math.log2(c)).then(q => q.d),
         title: (o.title || (o.name || 'This area') + ' in 3D') + (o.where && (m.here === 'sea' || m.here === 'start') ? ' · ' + o.where : ''),

@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.18.2">
+<link rel="stylesheet" href="../howdeep.css?v=1.19.0">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -182,18 +182,18 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-data.js?v=1.18.2"></script>
-<script src="../depth-core.js?v=1.18.2"></script>
-<script src="photos.js?v=1.18.2"></script>
-<script src="reserves/reserves.js?v=1.18.2"></script>
-<script src="place3d.js?v=1.18.2"></script>
-<script src="species.js?v=1.18.2"></script>
-<script src="sealife.js?v=1.18.2"></script>
-<script src="finds.js?v=1.18.2"></script>
-<script src="scores.js?v=1.18.2"></script>
-<script src="view3d.js?v=1.18.2"></script>
+<script src="../depth-data.js?v=1.19.0"></script>
+<script src="../depth-core.js?v=1.19.0"></script>
+<script src="photos.js?v=1.19.0"></script>
+<script src="reserves/reserves.js?v=1.19.0"></script>
+<script src="place3d.js?v=1.19.0"></script>
+<script src="species.js?v=1.19.0"></script>
+<script src="sealife.js?v=1.19.0"></script>
+<script src="finds.js?v=1.19.0"></script>
+<script src="scores.js?v=1.19.0"></script>
+<script src="view3d.js?v=1.19.0"></script>
 <script>
-const VERSION = '1.18.2';
+const VERSION = '1.19.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
@@ -346,8 +346,9 @@ function shallowSpot(d, cell, g, seen, any) { // any: at any depth, LiDAR or not
   return best;
 }
 // The seabed DIVE_R round a point to start with, and more as you swim, as far as ROAM
-const divePlace = (x, y, title, dive, tide = 0) => place3d({ tide, reserves: () => MR, rings: [Array.from({ length: 64 }, (_, i) => toLonLat(x + ROAM * Math.cos(i * Math.PI / 32), y + ROAM * Math.sin(i * Math.PI / 32)).slice(0, 2))], at: [x, y], reach: DIVE_R, title, dive });
+const divePlace = (x, y, title, dive, tide = 0) => place3d({ tide, reserves: () => MR, outlines, rings: [Array.from({ length: 64 }, (_, i) => toLonLat(x + ROAM * Math.cos(i * Math.PI / 32), y + ROAM * Math.sin(i * Math.PI / 32)).slice(0, 2))], at: [x, y], reach: DIVE_R, title, dive });
 async function diveInReserve(R) { // true if it found somewhere
+  await sharpen([R]); R = MR.find(q => q.slug === R.slug) || R;
   const g = shapeNztm({ kind: 'reserve', r: R }); let seen = [];
   try { seen = await seenIn(R.slug, R.rings, g); } catch (e) { console.warn('sightings', e); }
   const b = map.getBounds(), here = seen.filter(s => b.contains(s.ll)), from = here.length >= 5 ? here : seen, m = middle(), [mx, my] = toNztm(west(m.lng), m.lat);
@@ -528,7 +529,7 @@ async function readArea(sh) {
   areaLayer.clearLayers(); drop3d(); if (areaSp) { areaSp.stop(); areaSp = null; }
   (g.circle ? L.circle(sh.c, { ...AREA, radius: sh.r }) : L.polygon(ringsLL(sh, g).map(r => r.map(([x, y]) => [y, east(x)])), R ? AREA_RES : AREA)).addTo(areaLayer);
   const rings = ringsLL(sh, g);
-  area3d = place3d({ reserves: () => MR, rings, name: R ? R.name : 'This area', marks: X.marks, start: X.start, where: X.where, noSwim: () => R ? noLidar(R) : touch.some(noLidar), seaPoints: () => areaSp ? areaSp.seaPoints() : [] });
+  area3d = place3d({ reserves: () => MR, outlines, rings, name: R ? R.name : 'This area', marks: X.marks, start: X.start, where: X.where, noSwim: () => R ? noLidar(R) : touch.some(noLidar), seaPoints: () => areaSp ? areaSp.seaPoints() : [] });
   // The panel: the reserve's name and introduction, or the area's size and any reserves it's in; then depths; then species
   const touch = !R && MR.length ? mrTouching(MR, rings) : [];
   const box = $('areaBox'); box.hidden = false;
@@ -571,6 +572,20 @@ function wireArea() {
 /* ---------- marine reserves: a layer of them all, and one picked as the area ---------- */
 let MR = [], mrDrawn = null, mrShown = store.get('web.reserves', '1') === '1';
 const mrFull = new Map();
+// The list's outlines are to about 30 m; diving, you get DOC's to about 2 m, in the list itself so the map and the dive agree. If DOC's slow or down, the rough one does
+async function sharpen(rs) {
+  const get = async (r) => {
+    const own = MR.find(q => q.slug === r.slug); if (!own || own.fine) return;
+    const full = mrFull.get(r.slug) || await mrOne(own.docName); mrFull.set(r.slug, full); full.group = own.group;
+    own.rings = full.rings; own.fine = true; if (own.poly) own.poly.setLatLngs(own.rings.map(g => g.map(([x, y]) => [y, mrEast(x)])));
+  };
+  await Promise.race([Promise.all(rs.map(r => get(r).catch(e => console.warn('outline', r.slug, e)))), new Promise(ok => setTimeout(ok, 6000))]);
+}
+const outlines = (m) => { // the reserves within 2 km of a model's edges
+  const X = m.w / 2 + 2000, Y = m.h / 2 + 2000;
+  return sharpen(MR.filter(r => { const p = r.rings.flat().map(([x, y]) => toNztm(x > 180 ? x - 360 : x, y)), xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+    return Math.min(...xs) < m.d.ox + X && Math.max(...xs) > m.d.ox - X && Math.min(...ys) < m.d.oy + Y && Math.max(...ys) > m.d.oy - Y; }));
+};
 map.createPane('mr', map._rotatePane || undefined).style.zIndex = 390;
 async function selectReserve(r, opts = {}) {
   $('areaBox').hidden = false; $('areaBox').innerHTML = '<div class="mrtag">Marine reserve</div><h2 class="aname">' + esc(r.name) + '</h2><p class="note">Reading DOC’s boundary…</p>'; sheet('area');

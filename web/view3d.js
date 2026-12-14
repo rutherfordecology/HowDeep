@@ -50,7 +50,7 @@
       '<div class="v3d-dim" id="v3dDim"></div><div class="v3d-air" id="v3dAir" hidden><b></b><span></span></div>' +
       '<div class="v3d-kg" role="group" aria-label="Weights"><button type="button" id="v3dLess" aria-label="1 kg less weight" title="1 kg less ( [ )">−</button><span><b id="v3dKg"></b> weights</span><button type="button" id="v3dMore" aria-label="1 kg more weight" title="1 kg more ( ] )">+</button></div>' +
       '<button class="v3d-safe" type="button" id="v3dSafe" aria-label="Dive safety" aria-haspopup="dialog" title="Dive safety"><svg viewBox="0 0 48 43" aria-hidden="true"><path d="M24 3 45 40H3Z" fill="#ffd23f" stroke="#17242c" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 15v12" stroke="#17242c" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="33.5" r="2.6" fill="#17242c"/></svg></button>' +
-      '<i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-pop" id="v3dPop" role="status" hidden></div><div class="v3d-card" id="v3dCard" hidden></div></div></div>' +
+      '<i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-pop" id="v3dPop" role="status" hidden></div><div class="v3d-card" id="v3dCard" hidden></div><div class="v3d-medal" id="v3dMedal" role="status" hidden></div></div></div>' +
       '<div class="v3d-foot"><div class="v3d-key" id="v3dKey"></div><div id="v3dFoot"></div></div>';
     document.body.appendChild(el);
     $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
@@ -493,7 +493,7 @@
   }
   function stopSwim() {
     if (!swim) return;
-    dropLife(); $('v3dSay').hidden = $('v3dPop').hidden = true; CONT.uRock.value = 0; $('v3dFoot').textContent = model && model.foot || '';
+    dropLife(); noMedal(); $('v3dSay').hidden = $('v3dPop').hidden = true; CONT.uRock.value = 0; $('v3dFoot').textContent = model && model.foot || '';
     const v = view, c = v.camera, w = swim.was; swim = null; letGo();
     if (document.pointerLockElement === v.renderer.domElement) document.exitPointerLock();
     c.position.copy(w.pos); c.fov = w.fov; c.near = w.near; c.updateProjectionMatrix();
@@ -741,6 +741,25 @@
     p.hidden = false; p.style.animation = 'none'; p.offsetWidth; p.style.animation = ''; clearTimeout(popT); popT = setTimeout(() => { p.hidden = true; }, ms);
   }
   const pop = (e) => flash('<b>+' + e.pts + '</b> point' + (e.pts === 1 ? '' : 's') + '<small>' + esc(e.tier) + '</small>', e.group === 'nudi' ? 'gold' : '', 2800); // the points for a new find
+  /* A new nudibranch: its gold medal drops in over the card, with rays and confetti, and goes by itself (or with a click) */
+  const SLUG = '<path d="M27 73c-5-4-2-9 3-9 3-9 16-14 30-13 14 0 23 5 27 12 6 0 9 6 4 10-4 4-9 1-13 3-5 3-9 0-14 1-5 2-9-1-14 0-5 1-8-2-12-1-4 1-8 0-11-3Z" fill="#e23f8f" stroke="#7a3d00" stroke-width="2" stroke-linejoin="round"/>' + // the frilly mantle
+    '<path d="M35 66c5-8 15-11 25-10 11 0 19 4 22 10-13 5-34 5-47 0Z" fill="#ff8ac0"/>' +
+    '<g fill="none" stroke-linecap="round"><path d="M36 58c-5-5-9-7-8-15M36 56c-2-7-3-10 1-17M38 55c2-6 4-9 10-13" stroke="#7a3d00" stroke-width="6.5"/><path d="M36 58c-5-5-9-7-8-15M36 56c-2-7-3-10 1-17M38 55c2-6 4-9 10-13" stroke="#ffb52e" stroke-width="3.5"/>' + // its gills
+    '<path d="M75 56c0-6 1-10 4-14M83 60c2-5 4-8 8-11" stroke="#7a3d00" stroke-width="7.5"/><path d="M75 56c0-6 1-10 4-14M83 60c2-5 4-8 8-11" stroke="#8b5cf6" stroke-width="4.5"/></g>' + // its rhinophores, to smell with
+    '<g fill="#fff6c8"><circle cx="46" cy="62" r="2.6"/><circle cx="56" cy="59.5" r="2.2"/><circle cx="64" cy="63.5" r="2.8"/><circle cx="73" cy="62" r="2"/></g><circle cx="86" cy="67" r="1.7" fill="#3a1d00"/><path d="M83 71.5q3 2.2 5.5-.5" fill="none" stroke="#3a1d00" stroke-width="1.5" stroke-linecap="round"/>';
+  const medalArt = '<svg viewBox="0 0 120 150" aria-hidden="true"><defs><linearGradient id="mdG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset=".45" stop-color="#ffcf24"/><stop offset="1" stop-color="#c98500"/></linearGradient></defs>' +
+    '<path d="M30 0h24l14 44-20 8Z" fill="#1683b8"/><path d="M90 0H66L52 44l20 8Z" fill="#23a6d9"/><path d="M38 0h8l14 46-7 3ZM82 0h-8L60 46l7 3Z" fill="#fff" opacity=".85"/>' +
+    '<g transform="translate(0 32)"><circle cx="60" cy="60" r="54" fill="url(#mdG)" stroke="#9a6300" stroke-width="3"/><circle cx="60" cy="60" r="45" fill="#ffe27a" stroke="#b87a00" stroke-width="2"/>' + SLUG + '</g></svg>';
+  let medalT = 0;
+  const noMedal = () => { clearTimeout(medalT); const m = $('v3dMedal'); if (m) { m.hidden = true; m.innerHTML = ''; } };
+  function medal(e, nth) {
+    const m = $('v3dMedal'), cols = ['#ffd400', '#e23f8f', '#8b5cf6', '#23a6d9', '#fff', '#ff8a2b'];
+    const bits = Array.from({ length: 44 }, (_, i) => { const a = i * 2.4, far = 130 + (i * 61 % 170); return '<i style="--x:' + Math.round(Math.cos(a) * far) + 'px;--y:' + Math.round(Math.sin(a) * far * .8) + 'px;--t:' + (i * 137 % 720 - 360) + 'deg;--w:' + (i % 5 * .05).toFixed(2) + 's;background:' + cols[i % 6] + '"></i>'; }).join('');
+    m.innerHTML = '<div class="rays"></div>' + bits + '<div class="disc">' + medalArt + '</div><div class="txt"><b>Nudibranch medal!</b><span>' + esc(e.common || e.name) + '</span><small>' + (nth > 1 ? 'Your ' + ordinal(nth) + ' nudibranch' : 'Your first nudibranch') + '</small><em></em></div>';
+    m.hidden = false; m.onclick = noMedal; clearTimeout(medalT); medalT = setTimeout(noMedal, 4600);
+  }
+  const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  const medalPts = (e) => { const t = $('v3dMedal').querySelector('em'); if (t) t.textContent = '+' + e.pts + ' points · ' + e.tier; return !!t; };
   function open(r, L) {
     const k = r.kind, res = swim.res, f = finds.add(k, r.href, res && res.slug), gain = f.here, // a kind you have already still counts once in each reserve
        e = f.entry, box = $('v3dCard'), relock = document.pointerLockElement === view.renderer.domElement;
@@ -762,7 +781,8 @@
       fetch('https://api.inaturalist.org/v1/taxa?per_page=5&q=' + encodeURIComponent(k.name)).then(q => q.json()).then(j => { const t = (j.results || []).find(q => q.name === k.name); if (t && t.preferred_common_name) { k.common = t.preferred_common_name; finds.named(k.name, k.common); if (caught === r) words(); } }).catch(() => {});
     }
     score(L);
-    if (res) finds.rate(e).catch(er => console.warn('points', er)).then(() => { if (caught === r) words(); if (gain && e.pts != null && swim) pop(e); if (swim && model && model.life === L) score(L); });
+    const won = k.group === 'nudi' && (res ? gain : f.fresh); if (won) medal(e, finds.in(res && res.slug).filter(q => q.group === 'nudi').length);
+    if (res) finds.rate(e).catch(er => console.warn('points', er)).then(() => { if (caught === r) words(); if (gain && e.pts != null && swim && !(won && medalPts(e))) pop(e); if (swim && model && model.life === L) score(L); });
   }
   function uncatch() { if (!caught) return; caught = null; $('v3dCard').hidden = true; $('v3dCard').innerHTML = ''; $('v3dHud').classList.remove('carded'); }
   function score(L) { // how many kinds of each group you've found, of those with a marker
@@ -772,7 +792,8 @@
       '<b>' + (all.length ? (res ? 'Found ' + got(all) + ' of ' + all.length + ' kinds here' : all.length + ' kinds recorded round here') : L.state === 'loading' ? 'Looking for sea life…' : L.state === 'error' ? 'Sea life didn’t load; trying again soon' : 'No sea life recorded here yet') + '</b>' +
       Object.entries(L.groups).map(([g, [name, col]]) => { const l = all.filter(q => q[1] === g); return l.length ? '<span><i style="background:' + col + '"></i><u>' + name + '</u> ' + (res ? got(l) + '/' : '') + l.length + '</span>' : ''; }).join('');
     if (res) finds.catchUp();
-    const pts = res ? finds.total(res.slug) : 0, more = !res && !mine.length ? '' : '<div class="mine"><b>' + (res ? pts.toLocaleString('en-NZ') + ' point' + (pts === 1 ? '' : 's') : 'You’ve seen ' + mine.length + ' kind' + (mine.length > 1 ? 's' : '')) + '</b><ol>' +
+    const nud = mine.filter(f => f.group === 'nudi').length, medals = nud ? '<span class="medals" title="Nudibranch medals">' + medalArt.replace(/mdG/g, 'mdS') + '<b>' + nud + '</b> nudibranch medal' + (nud > 1 ? 's' : '') + '</span>' : '';
+    const pts = res ? finds.total(res.slug) : 0, more = !res && !mine.length ? '' : '<div class="mine"><b>' + (res ? pts.toLocaleString('en-NZ') + ' point' + (pts === 1 ? '' : 's') : 'You’ve seen ' + mine.length + ' kind' + (mine.length > 1 ? 's' : '')) + '</b>' + medals + '<ol>' +
       mine.map(f => '<li title="' + esc(f.name + (f.tier ? ': ' + f.tier.toLowerCase() : '') + (f.n != null ? ', ' + f.n.toLocaleString('en-NZ') + ' records in New Zealand' : '')) + '"><i style="background:' + (L.groups[f.group] || ['', '#fff'])[1] + '"></i><a href="' + esc(f.href) + '" target="_blank" rel="noopener">' + esc(f.common || f.name) + '</a>' + (res ? '<u>' + (f.pts == null ? '…' : f.pts) + '</u>' : '') + '</li>').join('') +
       '</ol>' + (res ? '<em>The rarer in New Zealand, the more points.</em><span class="btns"><button type="button" class="lb">Leaderboard</button><button type="button" class="again">Start again</button></span>' : '') + '</div>';
     if (box.dataset.html !== html + more) {

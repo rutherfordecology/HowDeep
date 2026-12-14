@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.0
+- Find a new nudibranch and you win a gold nudibranch medal, with rays and confetti. Your medals are counted above your list of finds.
+- Diving in a marine reserve uses DOC's detailed boundary, to about 2 m, where it was up to about 30 m out along the shore.
+
 ## 1.18.2
 - The 3D view frees the graphics memory it has finished with as you swim about.
 - If the 3D view does run out of graphics memory, it says so and comes back where you were, rather than leaving a blank page with a sad face.
