@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.1
+- Where it's too shallow to swim you stand up and wade, and you can walk ashore. Shift runs. Only steep banks, the reserve's edge and the edge of the map stop you.
+- Sea life recorded in the shallows or on the shore stays where it was recorded, to walk to, rather than moving out to deeper water.
+- The Dive Challenge no longer asks you to clear your snorkel. Rest starts as soon as you're back at the surface.
+
 ## 1.18.0
 - Nothing is saved to your device unless you choose it. HowDeep used to keep everything you looked at, up to 300 MB; that's now off, and what it had kept is cleared the next time you open it. Saved areas stay.
 - The Offline box has a tick box to keep places you look at, up to 100 MB. Saved areas can take up to 500 MB altogether.
