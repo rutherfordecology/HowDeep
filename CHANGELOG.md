@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.18.2
+- The 3D view frees the graphics memory it has finished with as you swim about.
+- If the 3D view does run out of graphics memory, it says so and comes back where you were, rather than leaving a blank page with a sad face.
+
 ## 1.18.1
 - Where it's too shallow to swim you stand up and wade, and you can walk ashore. Shift runs. Only steep banks, the reserve's edge and the edge of the map stop you.
 - Sea life recorded in the shallows or on the shore stays where it was recorded, to walk to, rather than moving out to deeper water.

@@ -234,7 +234,11 @@
     for (const t of v.tiles.values()) { t.on = on.has(t); if (t.sheet) { t.sheet.visible = t.on && v3.draw === 'sheet'; t.pts.visible = t.on && v3.draw === 'points'; } }
     // the opening model leaves out its squares under finer tiles, so the two don't flicker through each other
     const fine = [...on].filter(t => t.c < b.cell).map(t => [t.bx[0] - ox, t.bx[1] - oy, t.bx[2] - ox, t.bx[3] - oy]), sig = fine.map(f => f.join()).sort().join(';');
-    if (sig !== v.baseSig) { v.baseSig = sig; v.sheet.geometry.setIndex(new THREE.BufferAttribute(sheetIndex(m.d, m.cell || 1, fine).idx, 1)); }
+    if (sig !== v.baseSig) { v.baseSig = sig; 
+      // into the same buffer: a new one each time would leave the old in the graphics memory
+      const g = v.sheet.geometry, idx = sheetIndex(m.d, m.cell || 1, fine).idx; g.setDrawRange(0, idx.length);
+      if (idx.length) { g.index.array.set(idx); g.index.updateRange = { offset: 0, count: idx.length }; g.index.needsUpdate = true; }
+    }
     v.tileQ = need.sort((a, q) => a.far / a.c - q.far / q.c); // near and coarse first
     $('v3dLod').textContent = 'Loading detail… ' + need.length; $('v3dLod').hidden = !need.length;
     while (need.length && (v.workers || 0) < 3) loadTiles(); // three at a time: mostly waiting on the network
@@ -242,11 +246,11 @@
   async function loadTiles() {
     const v = view, m = model; v.workers = (v.workers || 0) + 1; v.tileBusy = true;
     try {
-      while (v.tileQ.length && m === model) {
+      while (v.tileQ.length && m === model && v === view) {
         const q = v.tileQ.shift(); if (v.tiles.has(q.k)) continue;
         const t = { k: q.k, c: q.c, bx: q.bx, done: false, used: v.lodAt, on: false }; v.tiles.set(q.k, t);
         let d; try { d = await m.refine(q.bx[0] - q.c, q.bx[1] - q.c, q.bx[2] + q.c, q.bx[3] + q.c, q.c); } catch (er) { console.warn(er); v.tiles.delete(q.k); break; }
-        if (m !== model || !view.base) return;
+        if (m !== model || v !== view || !v.base) return;
         t.done = true;
         if (d && d.n) {
           const b = v.base, dx = d.ox - m.d.ox, dy = d.oy - m.d.oy, sh = shapes(d, q.c, b.mid, b.deep, dx, dy), cov = covered();
@@ -254,9 +258,9 @@
           sh.pts.visible = sh.sheet.visible = false; v.group.add(sh.pts); v.group.add(sh.sheet);
           Object.assign(t, { pts: sh.pts, sheet: sh.sheet, d });
         }
-        if (v.tiles.size > KEEP) { // let the least lately used go
+        const keep = lite ? 25 : KEEP; if (v.tiles.size > keep) { // let the least lately used go
           const old = [...v.tiles.values()].filter(o => o.done && !o.on && o.used < v.lodAt).sort((a, c) => a.used - c.used); // never one this view still wants
-          for (const o of old.slice(0, v.tiles.size - KEEP)) { freeTile(o); v.tiles.delete(o.k); }
+          for (const o of old.slice(0, v.tiles.size - keep)) { freeTile(o); v.tiles.delete(o.k); }
         }
         lod();
         if (v.workers > Math.max(1, v.tileQ.length)) break;
@@ -893,10 +897,28 @@
       if (mouse && !locked) lockMouse();
     });
   }
+  /* The browser takes the 3D away when the graphics memory runs out (or the graphics card restarts). What's left of the view is put
+     away, then built again where you were, lighter: no smoothing of edges, fewer tiles kept. The first time that happens by itself;
+     again within a minute, it waits for you to ask. */
+  let lite = false, lostAt = -1e6, resume = null; // resume: { swim } to go back to, or swim null if you weren't swimming
+  function lost() {
+    const v = view, s = swim, el = v.renderer.domElement, now = performance.now(), again = now - lostAt < 60000, m = model;
+    const keep = s && { x: s.x, z: s.z, h: s.h, yaw: s.yaw, pitch: s.pitch, air: s.air, owe: s.owe, faint: s.faint };
+    lite = true; lostAt = now; cancelAnimationFrame(v.raf); clearTimeout(lodWait); stopSwim(); clearTimeout(lodWait); viewRun++; $('v3dInfo').hidden = $('v3dLod').hidden = true;
+    dropTiles(); dropFlags(); dropFence(); v.sized.disconnect(); v.controls.dispose(); v.renderer.dispose(); el.remove(); view = null; built = false;
+    if ($('v3d').hidden || !m) return;
+    const my = viewRun, back = () => { if (my !== viewRun || $('v3d').hidden) return; resume = { swim: keep }; open3d(m); };
+    if (!again) { msg('The 3D view ran out of graphics memory. Bringing it back…'); setTimeout(back, 1500); } else askBack('The 3D view ran out of graphics memory again. Closing other tabs and programs will help.', back);
+  }
+  const backTo = (s) => { const q = toLonLat(s.x + model.d.ox, -s.z + model.d.oy); return { lat: q[1], lon: q[0] }; };
+  function askBack(t, back) {
+    msg(t); const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'Bring it back'; b.onclick = back; b.style.cssText = 'display:block;margin:10px auto 0'; $('v3dMsg').append(b);
+  }
   async function open3d(m) {
     if (!m || !m.d || !m.d.n) return;
     dialog();
     if (m !== model) { model = m; built = false; }
+    const from = resume; resume = null;
     const el = $('v3d'), box = $('v3dView');
     el.hidden = false; $('v3dDark').checked = v3.dark; $('v3dExag').value = v3.exag; $('v3dExagVal').textContent = v3.exag.toFixed(1) + '×'; $('v3dSize').value = v3.size; $('v3dSizeVal').textContent = v3.size; show();
     const my = ++viewRun;
@@ -904,8 +926,9 @@
     try { await threeLibs(); } catch (e) { msg('Couldn’t load the 3D viewer: ' + e.message); return; }
     if (el.hidden || my !== viewRun) return;
     if (!view) {
-      const renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+      let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: !lite }); } catch (e) { askBack('This browser couldn’t start the 3D view. Closing other tabs and programs may help.', () => { resume = from; open3d(m); }); return; }
+      renderer.setPixelRatio(Math.min(lite ? 1 : 2, devicePixelRatio || 1));
+      renderer.domElement.addEventListener('webglcontextlost', () => setTimeout(() => { if (view && view.renderer === renderer) lost(); }));
       const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
       // Light for the sheet: from the north-west and above, like the map's relief, with a soft fill from the sky
       scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, .75));
@@ -914,7 +937,7 @@
       controls.enableDamping = true;
       controls.addEventListener('change', () => lodSoon());
       view = { renderer, scene, group, camera, controls, pts: null, sheet: null, sea: null, base: null, tiles: new Map(), tileQ: [], baseSig: '', d: null, raf: 0 };
-      new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }).observe(box);
+      view.sized = new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }); view.sized.observe(box);
       box.insertBefore(renderer.domElement, $('v3dMsg'));
       let down = null;
       renderer.domElement.addEventListener('pointerdown', ev => { down = [ev.clientX, ev.clientY]; });
@@ -924,7 +947,8 @@
     background();
     if (!built) { msg('Building the seabed…'); await new Promise(ok => setTimeout(ok, 30)); if (my !== viewRun) return; build(); }
     msg('');
-    if (model.dive) startSwim(model.dive);
+    if (from ? from.swim : model.dive) startSwim(from ? backTo(from.swim) : model.dive);
+    if (from && from.swim && swim) Object.assign(swim, from.swim); // just where you were
     cancelAnimationFrame(view.raf);
     const tick = () => { view.raf = requestAnimationFrame(tick); if (swim) swimStep(); else view.controls.update(); placeFlags(); placeFence(); view.renderer.render(view.scene, view.camera); };
     tick();
