@@ -362,8 +362,8 @@
   /* Weights, in kg: more sinks you faster and is harder to come up with. Near the surface you float; deeper, less so (level: the depth
      where what you usually wear neither floats nor sinks), and then you sink.
      A Dive Challenge has breath too: air, seconds of it (quicker when you're swimming fast), and at none you're taken up. Each second under asks for rest seconds at the surface; owing more than giddy
-     sways the view, and at faint there's no diving till it's down to giddy again. */
-  const DIVE = { kg: 4, kgMax: 10, heavy: 7, perKg: .35, level: 9, air: 20, hard: 1.6, fill: 5, fast: 7, rest: 2, giddy: 40, faint: 100 };
+     sways the view, and at faint there's no diving till it's down to giddy again. It never owes more than faint, so that's the longest rest. */
+  const DIVE = { kg: 4, kgMax: 10, heavy: 7, perKg: .35, level: 9, air: 20, hard: 1.6, fill: 5, fast: 7, rest: .4, giddy: 8, faint: 20 };
   let kg = DIVE.kg; try { const k = localStorage.getItem('howdeep.web.kg'); if (k !== null && +k >= 0 && +k <= DIVE.kgMax) kg = Math.round(+k); } catch (e) {}
   const floats = (h) => (DIVE.kg - kg) * DIVE.perKg + Math.max(-.9, Math.min(1, 1 + h / DIVE.level)); // m/s up, left to yourself
   function weigh(by) {
@@ -373,13 +373,13 @@
   }
   function breathe(s, dt, fast) { // the Dive Challenge's breath and rest
     if (s.h < 0) {
-      if (!caught) { s.air = Math.max(0, s.air - dt * (fast ? DIVE.hard : 1)); s.owe = Math.min(DIVE.faint, s.owe + dt * DIVE.rest); } // reading a card takes no breath
+      if (!caught) { s.air = Math.max(0, s.air - dt * (fast ? DIVE.hard : 1)); s.owe = Math.min(DIVE.faint, s.owe + dt * DIVE.rest); if (s.owe >= DIVE.faint) s.faint = true; } // reading a card takes no breath
       if (s.air < 7 && !s.warned) { s.warned = true; say('Head up now', 2500); }
       if (!s.air && !s.spent) { s.spent = true; say('Out of breath: going up', 4000); }
     } else {
       s.spent = s.warned = false;
       s.air = Math.min(DIVE.air, s.air + dt * DIVE.air / DIVE.fill); s.owe = Math.max(0, s.owe - dt);
-      if (s.owe >= DIVE.faint) s.faint = true; else if (s.owe <= DIVE.giddy) s.faint = false;
+      if (s.owe <= DIVE.giddy) s.faint = false;
     }
     s.dizzy = Math.max(0, Math.min(1, (s.owe - DIVE.giddy) / (DIVE.faint - DIVE.giddy)));
   }

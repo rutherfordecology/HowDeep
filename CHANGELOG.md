@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.1
+- Resting between dives takes 20 seconds at most. A full 20 second dive needs 8 seconds, where it needed 40.
+- Too many dives without resting now does stop you diving for a moment, about 12 seconds, as it was meant to.
+
 ## 1.19.0
 - Find a new nudibranch and you win a gold nudibranch medal, with rays and confetti. Your medals are counted above your list of finds.
 - Diving in a marine reserve uses DOC's detailed boundary, to about 2 m, where it was up to about 30 m out along the shore.
