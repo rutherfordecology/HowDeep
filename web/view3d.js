@@ -84,7 +84,7 @@
     contours(); key();
   }
   // Contours are drawn by the sheet's own shader, so they stay sharp at any zoom; where they'd crowd together they fade out
-  const CONT = { uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 }, uT: { value: 0 }, uEye: { value: -1 }, uWetSee: { value: 20 }, uWet: { value: null }, uAer: { value: null }, uAerC: { value: [0, 0] }, uAerS: { value: 3000 }, uAerOn: { value: 0 } }; // uAer: the aerial photo round you while swimming (see aerial) // uWet's colour is made with the first sheet, once THREE is loaded // uEye: m above the sea, looking down into it while swimming; -1 otherwise
+  const CONT = { uSun: { value: 1 }, uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 }, uT: { value: 0 }, uEye: { value: -1 }, uWetSee: { value: 20 }, uWet: { value: null }, uAer: { value: null }, uAerC: { value: [0, 0] }, uAerS: { value: 3000 }, uAerOn: { value: 0 } }; // uAer: the aerial photo round you while swimming (see aerial) // uWet's colour is made with the first sheet, once THREE is loaded // uEye: m above the sea, looking down into it while swimming; -1 otherwise
   /* While swimming the seabed is rock coloured, not coloured by depth: grey to black, mottled with olive, rust and paler patches, darker where it's steep. It's
      for looks: the LiDAR doesn't say what the bottom is made of. The grain is worked out in the shader, and goes once it's finer than the pixels */
   const ROCK = `
@@ -125,11 +125,11 @@
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, CONT);
       s.vertexShader = 'uniform float uMid; varying float vH, vD; varying vec2 vXZ, vTilt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = position.y + uMid; vXZ = position.xz; vTilt = -normal.xz / (abs(normal.y) < .1 ? .1 : normal.y); vD = length((modelViewMatrix * vec4(transformed, 1.)).xyz);');
-      s.fragmentShader = 'uniform float uStep, uEye, uWetSee, uAerS, uAerOn; uniform vec3 uWet; uniform vec2 uAerC; uniform sampler2D uAer; varying float vH, vD; varying vec2 vXZ, vTilt;\n' + ROCK + s.fragmentShader.replace('#include <fog_fragment>', `if (uAerOn > 0.) { float dry = smoothstep(-.3, .5, vH); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(gl_FragColor.rgb, diffuseColor.rgb, .45) * .85, dry); } // dry land while swimming: the two lights together wash the photo out and shade slopes hard, so half the shading and a little dimmer
+      s.fragmentShader = 'uniform float uSun, uStep, uEye, uWetSee, uAerS, uAerOn; uniform vec3 uWet; uniform vec2 uAerC; uniform sampler2D uAer; varying float vH, vD; varying vec2 vXZ, vTilt;\n' + ROCK + s.fragmentShader.replace('#include <fog_fragment>', `if (uAerOn > 0.) { float dry = smoothstep(-.3, .5, vH); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(gl_FragColor.rgb, diffuseColor.rgb, .45) * .85, dry); } // dry land while swimming: the two lights together wash the photo out and shade slopes hard, so half the shading and a little dimmer
         #include <fog_fragment>
         if (uEye > 0. && vH < 0.) { float under = vD * -vH / (uEye - vH); gl_FragColor.rgb = mix(gl_FragColor.rgb, uWet, clamp(under / uWetSee, 0., 1.)); } // from above, the seabed fades with the water it's seen through, as it does underwater`).replace('#include <color_fragment>', `#include <color_fragment>
         if (uRock > 0. && vH < 0.) { float px = max(length(dFdx(vXZ)), length(dFdy(vXZ))); diffuseColor.rgb = rock(vXZ, px, length(vTilt));
-          diffuseColor.rgb *= 1. + caustic(vXZ, px, vH) * mix(.6, .3, smoothstep(.4, 1.6, length(vTilt))) * vec3(.95, 1., 1.05); } // light, less on steep sides
+          diffuseColor.rgb *= 1. + caustic(vXZ, px, vH) * uSun * mix(.6, .3, smoothstep(.4, 1.6, length(vTilt))) * vec3(.95, 1., 1.05); } // light, less on steep sides
         if (uAerOn > 0. && vH > -.3) { // dry land coloured from the aerial photo, low-res; not on steep faces, which the photo, taken from above, only smears down
           vec2 t = (vXZ - uAerC) / uAerS + .5; vec4 a = texture2D(uAer, vec2(t.x, 1. - t.y));
           float lev = 1. - smoothstep(.8, 1.8, length(vTilt)), w = a.a * smoothstep(-.3, .5, vH) * lev * smoothstep(0., .06, min(min(t.x, t.y), min(1. - t.x, 1. - t.y)));
@@ -574,7 +574,7 @@
      with Go to 3D model, and their controls show only then */
   function game(on) {
     if (on) { v3.was = { draw: v3.draw, exag: v3.exag, cont: v3.cont, dark: v3.dark }; Object.assign(v3, { draw: 'sheet', exag: 1, cont: 0, dark: false }); }
-    else if (v3.was) { Object.assign(v3, v3.was); v3.was = null; }
+    else if (v3.was) { Object.assign(v3, v3.was); v3.was = null; const L = view && view.scene.userData; CONT.uSun.value = 1; if (L && L.hemi) { L.hemi.intensity = .75; L.sun.intensity = .7; } }
     else return;
     if (view) view.group.scale.y = v3.exag; $('v3dExag').value = v3.exag; $('v3dExagVal').textContent = v3.exag.toFixed(1) + '×'; $('v3dDark').checked = v3.dark;
     contours(); show(); background();
@@ -650,7 +650,9 @@
     const bk = s.bend ? (now - s.bend) / 1200 : 1, dip = bk < 1 && !calm.matches ? Math.sin(Math.PI * bk) : 0; // bending down and up again
     const c = v.camera, y = standY(s.h, g) - dip * .9, cp = Math.cos(s.pitch - dip * .7);
     c.position.set(s.x, y, s.z);
-    const ch = DiveFX.chop(s.x, s.z), mk = DiveFX.murk(s.x, s.z); s.clear = 1 - .55 * mk; // patches of choppy and murky sea
+    const ch = DiveFX.chop(s.x, s.z), pm = DiveFX.murk(s.x, s.z), wx = s.wx = DiveFX.weather(), mk = Math.max(pm, 1 - wx.viz), sun = .15 + .85 * wx.sun; // patches of choppy and murky sea, and the day's viz and sun
+    s.clear = Math.max(.18, (.2 + 1.05 * wx.viz) * (1 - .45 * pm)); // how far you see, times SWIM.see: about 4 to 25 m
+    CONT.uSun.value = sun; const L = v.scene.userData; if (L.hemi) { L.hemi.intensity = .4 + .4 * sun; L.sun.intensity = .2 + .6 * sun; } // bright sun: light dancing on the seabed; overcast: flat and dim
     const rock = s.h >= -.3 && top <= SWIM.eye && !calm.matches ? ch : 0; s.camY = y; // bobbing and rolling in the chop, on two uneven swells: floating, not on your feet
     if (rock) c.position.y += (Math.sin(now / 520) * .3 + Math.sin(now / 310 + 1.3) * .12) * rock;
     v.controls.target.set(s.x - sin * cp * 10, y + Math.sin(s.pitch - dip * .7) * 10, s.z - cos * cp * 10); c.lookAt(v.controls.target);
@@ -661,8 +663,9 @@
     CONT.uWet.value.setHex(0x3f9dba).lerp(new THREE.Color(0x4f7d68), .45 * mk).multiplyScalar(.8);
     if (s.h < 0) {
       if (!v.scene.fog) v.scene.fog = new THREE.Fog(0, 1, SWIM.see);
-      v.scene.fog.color.setHex(0x3f9dba).lerp(new THREE.Color(0x0c3348), Math.min(1, -s.h / 30)).lerp(new THREE.Color(0x4f7d68), .45 * mk); v.scene.fog.far = SWIM.see * s.clear;
-    } else v.scene.fog = null;
+      v.scene.fog.color.setHex(0x3f9dba).lerp(new THREE.Color(0x0c3348), Math.min(1, -s.h / 30)).lerp(new THREE.Color(0x4f7d68), .45 * mk).multiplyScalar(.6 + .4 * sun); v.scene.fog.far = SWIM.see * s.clear;
+      v.renderer.setClearColor(v.scene.fog.color);
+    } else { v.scene.fog = null; v.renderer.setClearColor(new THREE.Color(0xa9b3b9).lerp(new THREE.Color(0xc4dfec), wx.sun)); } // the sky: grey when it's overcast
     flecks(v, s, now, mk);
     const wet = s.h < -.15 ? true : s.h > 0 ? false : s.wet;
      if (wet !== s.wet) DiveFX.under(!!wet); if (wet) DiveFX.depth(Math.max(0, -s.h)); if (s.wet != null && wet !== s.wet && !calm.matches) DiveFX.splash($('v3dHud'), wet); s.wet = wet; // a splash, going in and coming out
@@ -674,7 +677,8 @@
     if (now - s.hud > 100) {
       s.hud = now; breathHud(s); $('v3dHud').classList.toggle('ashore', !!g && g[0] >= 0); // no mask on dry land
       $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : !g || g[0] <= -SWIM.wade ? 'At the surface' : g[0] < 0 ? 'Wading' : 'On the shore') + '</b>' + (g && g[0] >= 0 ? ' · ground ' + g[0].toFixed(1) + ' m above the sea' : g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here') + (model.tide ? ' · high tide, +' + model.tide + ' m' : '');
-      const sea = s.h < 0 ? (mk > .5 ? 'murky water' : '') : ch > .5 ? 'choppy here' : ''; if (sea) $('v3dDepth').insertAdjacentText('beforeend', ' · ' + sea);
+      const sky = wx.sun > .7 ? 'sunny' : wx.sun > .35 ? 'cloudy' : 'overcast', sea = s.h < 0 ? 'viz ' + Math.round(SWIM.see * s.clear) + ' m' + (pm > .5 ? ', murky here' : '') : ch > .5 ? 'choppy here' : '';
+      $('v3dDepth').insertAdjacentText('beforeend', ' · ' + sky + (sea ? ' · ' + sea : ''));
     }
   }
   /* The marine reserves' boundaries: a yellow band standing on the water and, while you swim, a curtain under it. A dive that starts in
@@ -1154,8 +1158,8 @@
       renderer.domElement.addEventListener('webglcontextlost', () => setTimeout(() => { if (view && view.renderer === renderer) lost(); }));
       const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
       // Light for the sheet: from the north-west and above, like the map's relief, with a soft fill from the sky
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, .75));
-      const sun = new THREE.DirectionalLight(0xffffff, .7); sun.position.set(-1, 1.4, -1); scene.add(sun);
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x8899aa, .75); scene.add(hemi);
+      const sun = new THREE.DirectionalLight(0xffffff, .7); sun.position.set(-1, 1.4, -1); scene.add(sun); scene.userData.hemi = hemi; scene.userData.sun = sun; // swimming, the weather dims them
       const camera = new THREE.PerspectiveCamera(40, 1, 1, 1e5), controls = new THREE.OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.addEventListener('change', () => lodSoon());

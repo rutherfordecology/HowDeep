@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.23.7
+- The conditions change as you dive, and differently each dive. Visibility drifts between about 4 m and 25 m over several minutes; the sky between bright sun and overcast as clouds come and go. In sun the light dances on the seabed and the water is bright; overcast it's flat, dimmer and the sky is grey. The bar at the top says which, with the viz in metres under water. The murky and choppy patches are still there on top.
+
 ## 1.23.6
 - The web version's About is rewritten in plainer words, with diving in a marine reserve near the top.
 - The music note opens two sliders, Music and Sea, so you can have just the waves, just the music, or both, each as loud as you like. The first click also starts the sound; both at zero turns it off. The chime for a find goes with the music. Nothing is saved.

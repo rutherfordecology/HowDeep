@@ -3,9 +3,15 @@
 window.DiveFX = (() => {
   const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   // Patches, 0 calm and clear to 1 choppy or murky: slow waves over the view's metres, a few hundred metres across. CHOP is the same sum in the water shader
-  // The water's clearness comes and goes too: every few minutes it goes murky everywhere for a while, then slowly clears, unevenly
-  const spell = () => { const t = performance.now() / 1000; return sm(.55, .95, .45 + .35 * Math.sin(t / 75 + 4) + .15 * Math.sin(t / 29 + 1.7) + .08 * Math.sin(t / 11)); };
-  const murk = (x, z) => Math.max(sm(.25, .8, .5 + .3 * Math.sin(x * .0071 + 1.3) * Math.sin(z * .0083 - .4) + .2 * Math.sin((x + z) * .0043 + 2.1)), .85 * spell());
+  const murk = (x, z) => sm(.25, .8, .5 + .3 * Math.sin(x * .0071 + 1.3) * Math.sin(z * .0083 - .4) + .2 * Math.sin((x + z) * .0043 + 2.1));
+  /* The conditions, drifting as you dive, different each time: viz from 0 (bad, a few metres) to 1 (clear, 25 m or so), changing over
+     several minutes; sun from 0 (overcast) to 1 (bright sun), as clouds come and go, a little quicker. Uneven, from sums of slow waves */
+  const W0 = Math.random() * 1000;
+  function weather() {
+    const t = performance.now() / 1000 + W0;
+    return { viz: sm(.15, .85, .5 + .3 * Math.sin(t / 60) + .15 * Math.sin(t / 23 + 1.7) + .05 * Math.sin(t / 9)),
+      sun: sm(.2, .8, .5 + .3 * Math.sin(t / 37 + 2.4) + .18 * Math.sin(t / 14 + .6) + .05 * Math.sin(t / 5)) };
+  }
   const chop = (x, z) => sm(.25, .8, .5 + .3 * Math.sin(x * .0062 - .7) * Math.sin(z * .0057 + 2.2) + .2 * Math.sin((x - z) * .0039 + .5));
   const CHOP = 'float chop(vec2 p) { return smoothstep(.25, .8, .5 + .3 * sin(p.x * .0062 - .7) * sin(p.y * .0057 + 2.2) + .2 * sin((p.x - p.y) * .0039 + .5)); }';
   /* Group icons in Occurd's line style (Rutherford Ecology's shared icons.js): a 24 grid, a 2 px round stroke, paths only so a canvas can draw them too.
@@ -251,5 +257,5 @@ window.DiveFX = (() => {
     for (const n of [out, low]) { n.gain.cancelScheduledValues(ac.currentTime); n.gain.setTargetAtTime(.8, ac.currentTime, .5); }
     bars(); timer = setInterval(bars, 4800); under(wet); wave();
   }
-  return { murk, chop, CHOP, weed, splash, music, volumes, under, depth, chime, svg, drawIcon, playing: () => !!timer };
+  return { murk, weather, chop, CHOP, weed, splash, music, volumes, under, depth, chime, svg, drawIcon, playing: () => !!timer };
 })();
