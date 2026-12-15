@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.23.5">
+<link rel="stylesheet" href="../howdeep.css?v=1.23.6">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -160,19 +160,26 @@
 <dialog id="about">
   <div class="about">
     <h2>HowDeep web</h2>
-    <p>HowDeep for a computer. The seabed round New Zealand: LINZ's coastal LiDAR close to shore, where it's been flown, with a depth every metre; the GEBCO 2026 world grid, one depth every 400 m or so, everywhere else. The phone version, with your saved points, is <a href="../">here</a>.</p>
-    <h3>Offline</h3><p><strong>Offline</strong> saves the depths for the view, or for an area or reserve on the web version, on this device, so HowDeep works there with no connection. Nothing is saved unless you choose it. There’s a box to tick if you also want places you look at kept (up to 100 MB). The aerial photos and map aren’t saved. On a phone your browser may offer to install HowDeep as an app.</p>
+    <p>HowDeep shows how deep the sea is around New Zealand. Close to shore it uses LINZ's coastal LiDAR, which has a depth for every square metre where it's been flown. Further out it uses coarser grids, down to about one depth every 400 m. You can also dive into marine reserves and find the sea life that's been recorded there. On a phone, use the <a href="../">phone version</a>, which keeps your saved points.</p>
+    <h3>Diving in a marine reserve</h3>
+    <p>Click the sea and choose <strong>Dive here</strong>. Use W A S D to swim, the mouse to look around, and hold Space to dive.</p>
+    <p>Every species you find has been recorded in that reserve, on iNaturalist or GBIF. Most of the GBIF records come from dive surveys, museums and herbaria. They won't always be exactly where they were recorded, though. Underwater cameras lose their GPS, so a diver's whole list for a dive often gets logged at a single point. Those have been spread out, up to 150 m from that point, or 300 m for shallow-water species. Offshore, where hardly anything has been recorded, species from the reserve's own list have been added.</p>
+    <p>Either way, each one only goes where the seabed is about as deep as that species is usually found, based on all its records in <a href="https://obis.org" target="_blank" rel="noopener">OBIS</a> (the Ocean Biodiversity Information System). So you're seeing what lives in the reserve, at believable depths, but not at the exact spots. Each card tells you whether it's where it was recorded or has been moved.</p>
+    <h3>Offline</h3>
+    <p><strong>Offline</strong> saves depths to this device so HowDeep works without a connection. You can save what's on screen, or an area or reserve you've picked. Nothing is saved unless you ask. If you like, tick the box to also keep places you've looked at, up to 100 MB. The aerial photos and the map itself aren't saved. On a phone, your browser may offer to install HowDeep as an app.</p>
     <h3>An area</h3>
-    <p><strong>Draw an area</strong>, or use the square or circle on the map, up to 100 ha. HowDeep reads LINZ's 1 m LiDAR under it and gives how much of it was surveyed, the shallowest and deepest water, the average depth and how much lies in each depth band. The deepest spot and the shallowest underwater spot are marked on the map. <strong>View in 3D</strong> shows the seabed there as one point a square metre; drag to turn, right-drag to move, scroll to zoom, click a point for its depth. <strong>Swim</strong> puts you at the sea surface there (or click the sea on the map and choose <strong>Dive here</strong>): W A S D to swim, the mouse to look round, and Space held down to dive. Only the LiDAR is used: an area with no LiDAR has no numbers.</p>
-    <p>LiDAR gives one height a square metre: the seabed, with what grows on it taken off. Where the laser got no reading (murky water, kelp or surf) there's a gap, counted as not surveyed. In 3D, gaps up to about 100 m across are filled in from the readings round them.</p>
+    <p><strong>Draw an area</strong> on the map, or use the square or circle, up to 100 ha. HowDeep reads the 1 m LiDAR underneath and tells you how much of it was surveyed, the shallowest and deepest water, the average depth, and how much of the area falls in each depth band. It marks the deepest spot and the shallowest underwater spot on the map. If there's no LiDAR there, you won't get any numbers.</p>
+    <p><strong>View in 3D</strong> shows the seabed there, one point per square metre. Drag to turn it, right-drag to move it, scroll to zoom, and click a point to see its depth.</p>
+    <p>LiDAR records one height per square metre. That's the seabed itself, without the weed growing on it. Where the laser didn't get a reading, because of murky water, kelp or surf, there's a gap, and it counts as not surveyed. In 3D, gaps up to about 100 m across are filled in from the readings around them.</p>
     <h3>The map</h3>
-    <p>Move the mouse over the sea for a quick depth; <strong>click</strong> to keep one on the map, and click it again to clear it. The ruler measures a distance or an area. <strong>Draw a profile</strong> shows the seabed side on along a line, across the bottom of the screen. Right-drag turns the map; the compass puts north back up. <strong>Share</strong> copies a link to what's on screen.</p>
-    <h3>Diving and sea life</h3>
-    <p>The sea life you find while diving is real: each kind has been recorded in that marine reserve, on iNaturalist or GBIF (surveys, museums and herbaria). Where it's found in the dive isn't always where it was recorded. Divers' cameras lose their GPS under water, so a whole dive's list is often logged at one spot; those lists are spread out, up to 150 m, or 300 m for kinds that live in the shallows. And offshore, where few records have been made, kinds recorded in the reserve are placed here and there. Either way each goes only where the seabed is as deep as it's usually found: the middle 80% of the depths of all its records in <a href="https://obis.org" target="_blank" rel="noopener">OBIS</a>, the Ocean Biodiversity Information System. So what you see is what's in the reserve, at realistic depths, though not at the exact spots. Each card says which it is.</p>
+    <p>Move the mouse over the sea to see the depth. <strong>Click</strong> to pin a depth to the map, and click it again to remove it. The ruler measures distances and areas. <strong>Draw a profile</strong> lets you draw a line and see a side view of the seabed along it at the bottom of the screen. Right-drag to rotate the map, and click the compass to put north back at the top. <strong>Share</strong> copies a link to what's on your screen.</p>
     <h3>How far to trust it</h3>
-    <p><strong>Not for navigation.</strong> Rocks, wrecks and structures can be missing, and sand moves. Use the official charts. LiDAR depths are from New Zealand Vertical Datum 2016 (NZVD2016), New Zealand’s height datum: a gravity-based surface close to mean sea level, though not the same as the actual mean sea level at any one beach; charts measure from about the lowest tide, so they give smaller numbers.</p>
+    <p><strong>Not for navigation.</strong> Rocks, wrecks and structures may be missing, and sand moves. Use the official charts for boating. LiDAR depths are measured from New Zealand Vertical Datum 2016 (NZVD2016). That's close to mean sea level, but it won't match the mean sea level at any one beach exactly. Charts measure from about the lowest tide, so their depths are smaller than the ones here.</p>
     <h3>Sources</h3>
-    <p><a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">New Zealand Coastal Elevation</a>, Toitū Te Whenua Land Information New Zealand, CC BY 4.0. GEBCO Bathymetric Compilation Group 2026, <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">The GEBCO_2026 Grid</a>; GEBCO does not endorse this app. Off Gisborne, LINZ’s Tairāwhiti / Gisborne 2 m Depth Model (2022, multibeam sonar; CC BY 4.0) fills in where the LiDAR has no reading, moved from chart datum to NZVD2016 by 1.39 m. Round New Zealand, offshore depths are NIWA’s New Zealand Region Bathymetry (2016, 250 m; Mitchell et al.), read from GNS Science’s image service, and in the Bay of Plenty NIWA’s Bay of Plenty bathymetry (2018, 25 m; Lamarche et al.), read from NIWA’s image service, both under the <a href="https://niwa.co.nz/environmental-information/licences/niwa-open-data-licence-by-nn-nc-sa-version-1" target="_blank" rel="noopener">NIWA Open Data Licence BY-NN-NC-SA</a>: not for navigation, not for commercial use. Imagery © Esri and its data providers; © OpenStreetMap contributors. Species in an area: iNaturalist and its observers, and GBIF.org and its publishers (chiefly eBird, museums and herbaria); each photo and record under its own licence. The 3D view uses three.js.</p>
+    <p>Depths: <a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">New Zealand Coastal Elevation</a>, Toitū Te Whenua Land Information New Zealand, CC BY 4.0. GEBCO Bathymetric Compilation Group 2026, <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">The GEBCO_2026 Grid</a>. GEBCO does not endorse this app. Off Gisborne, gaps in the LiDAR are filled from LINZ’s Tairāwhiti / Gisborne 2 m Depth Model (2022, multibeam sonar, CC BY 4.0), shifted 1.39 m from chart datum to NZVD2016. Offshore depths come from NIWA’s New Zealand Region Bathymetry (2016, 250 m; Mitchell et al.), via GNS Science’s image service, and in the Bay of Plenty from NIWA’s Bay of Plenty bathymetry (2018, 25 m; Lamarche et al.), via NIWA’s image service. Both are under the <a href="https://niwa.co.nz/environmental-information/licences/niwa-open-data-licence-by-nn-nc-sa-version-1" target="_blank" rel="noopener">NIWA Open Data Licence BY-NN-NC-SA</a>, so they're not for navigation or commercial use.</p>
+    <p>Maps and photos: Imagery © Esri and its data providers. © OpenStreetMap contributors.</p>
+    <p>Sea life: iNaturalist and its observers, and GBIF.org and its publishers (mainly eBird, museums and herbaria). Depth ranges from OBIS. Each photo and record is under its own licence.</p>
+    <p>The 3D view is built with three.js.</p>
     <p id="aboutVer" style="color:var(--grey);font-size:12px"></p>
   </div>
   <div class="about-foot"><button class="btn" type="button" id="aboutClose">Close</button></div>
@@ -184,19 +191,19 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-data.js?v=1.23.5"></script>
-<script src="../depth-core.js?v=1.23.5"></script>
-<script src="photos.js?v=1.23.5"></script>
-<script src="reserves/reserves.js?v=1.23.5"></script>
-<script src="place3d.js?v=1.23.5"></script>
-<script src="species.js?v=1.23.5"></script>
-<script src="sealife.js?v=1.23.5"></script>
-<script src="finds.js?v=1.23.5"></script>
-<script src="scores.js?v=1.23.5"></script>
-<script src="divefx.js?v=1.23.5"></script>
-<script src="view3d.js?v=1.23.5"></script>
+<script src="../depth-data.js?v=1.23.6"></script>
+<script src="../depth-core.js?v=1.23.6"></script>
+<script src="photos.js?v=1.23.6"></script>
+<script src="reserves/reserves.js?v=1.23.6"></script>
+<script src="place3d.js?v=1.23.6"></script>
+<script src="species.js?v=1.23.6"></script>
+<script src="sealife.js?v=1.23.6"></script>
+<script src="finds.js?v=1.23.6"></script>
+<script src="scores.js?v=1.23.6"></script>
+<script src="divefx.js?v=1.23.6"></script>
+<script src="view3d.js?v=1.23.6"></script>
 <script>
-const VERSION = '1.23.5';
+const VERSION = '1.23.6';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 

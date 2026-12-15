@@ -173,7 +173,8 @@ window.DiveFX = (() => {
   }
 
   /* Music: a slow, calm loop made as it plays (Web Audio): soft chords and a few bell notes, with an echo */
-  let ac = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0, turn = 1, surf = null, surfF = null, surfMix = null, deep = null, waveT = 0;
+  let ac = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0, turn = 1, surf = null, surfF = null, surfMix = null, deep = null, waveT = 0, musicG = null, fxG = null;
+  const vol = { m: 70, f: 70 }, gainOf = (v) => (v / 70) ** 2; // 0 to 100 on the sliders, 70 as it was
   const TOP = (w) => w ? 1400 : 9000; // the treble gone the moment you're under; depth() takes it lower as you go down
   const AIR = (w) => w ? -6 : 7, HISS = (w) => timer && !w ? 1 : 0; // out of the water: brighter, and a little hiss of spray over the waves
   function under(w) { wet = w; if (!lp) return; const t = ac.currentTime; lp.frequency.setTargetAtTime(TOP(w), t, w ? .02 : .12); lastF = 0; shelf.gain.setTargetAtTime(AIR(w), t, .12); hiss.gain.setTargetAtTime(HISS(w), t, .25); surfMix.gain.setTargetAtTime(timer && !w ? 1 : 0, t, .15); deep.gain.setTargetAtTime(timer && w ? .55 : 0, t, .2); } // waves above, a muffled roar below
@@ -219,6 +220,12 @@ window.DiveFX = (() => {
     f.cancelScheduledValues(t); f.setValueAtTime(f.value, t); f.exponentialRampToValueAtTime(900 + 900 * big, t + rise); f.setTargetAtTime(450, t + rise, wash / 2.5);
     waveT = setTimeout(wave, (rise + wash + Math.random() * 2.5) * 1000);
   }
+  function volumes(m, f) { // the sliders, 0 to 100: either above 0 and it plays, both at 0 and it stops
+    if (m != null) vol.m = m; if (f != null) vol.f = f;
+    const on = vol.m > 0 || vol.f > 0; if (on && !timer) music(true); else if (!on && timer) music(false);
+    if (musicG) { const t = ac.currentTime; musicG.gain.setTargetAtTime(gainOf(vol.m), t, .1); fxG.gain.setTargetAtTime(gainOf(vol.f), t, .1); }
+    return { ...vol };
+  }
   function music(on) {
     if (!on) { clearInterval(timer); clearTimeout(waveT); timer = 0; if (out) { surfMix.gain.setTargetAtTime(0, ac.currentTime, .3); deep.gain.setTargetAtTime(0, ac.currentTime, .3); out.gain.setTargetAtTime(0, ac.currentTime, .3); low.gain.setTargetAtTime(0, ac.currentTime, .3); hiss.gain.setTargetAtTime(0, ac.currentTime, .3); } return; }
     if (timer) return;
@@ -228,21 +235,21 @@ window.DiveFX = (() => {
       // notes and their echoes all go through the water filter last, so everything still sounding changes as you go in or out
       out = ac.createGain(); low = ac.createGain(); lp = ac.createBiquadFilter(); shelf = ac.createBiquadFilter(); const mix = ac.createGain(), dl = ac.createDelay(), fb = ac.createGain();
       lp.type = 'lowpass'; lp.frequency.value = TOP(wet); shelf.type = 'highshelf'; shelf.frequency.value = 3000; shelf.gain.value = AIR(wet); dl.delayTime.value = .45; fb.gain.value = .35;
-      out.connect(mix); out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(mix); low.connect(mix); mix.connect(lp); lp.connect(shelf); shelf.connect(ac.destination);
+      out.connect(mix); out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(mix); low.connect(mix); mix.connect(lp); lp.connect(shelf); musicG = ac.createGain(); fxG = ac.createGain(); musicG.gain.value = gainOf(vol.m); fxG.gain.value = gainOf(vol.f); shelf.connect(musicG); musicG.connect(ac.destination); fxG.connect(ac.destination); // music and the sea, each with its own slider
       const n = ac.createBuffer(1, ac.sampleRate * 6, ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const src = ac.createBufferSource(), hp = ac.createBiquadFilter(), sway = ac.createOscillator(), sg = ac.createGain(); src.buffer = n; src.loop = true; hp.type = 'highpass'; hp.frequency.value = 4500;
       const hw = ac.createGain(); hw.gain.value = .008; hiss = ac.createGain(); hiss.gain.value = 0; sway.frequency.value = .15; sg.gain.value = .006; sway.connect(sg); sg.connect(hw.gain); // rising and falling, like waves; hiss switches it on and off, so none gets through under the water
-      src.connect(hp); hp.connect(hw); hw.connect(hiss); hiss.connect(ac.destination); src.start(); sway.start();
+      src.connect(hp); hp.connect(hw); hw.connect(hiss); hiss.connect(fxG); src.start(); sway.start();
       // The waves: the same noise, low, swelling as each one breaks and dying away as it washes back
       surfF = ac.createBiquadFilter(); surfF.type = 'lowpass'; surfF.frequency.value = 450; surfF.Q.value = .3; surf = ac.createGain(); surf.gain.value = .08; surfMix = ac.createGain(); surfMix.gain.value = 0;
-      src.connect(surfF); surfF.connect(surf); surf.connect(surfMix); surfMix.connect(ac.destination);
+      src.connect(surfF); surfF.connect(surf); surf.connect(surfMix); surfMix.connect(fxG);
       // Under the water: a low roar, rising and falling slowly
       const ul = ac.createBiquadFilter(), rollG = ac.createGain(), roll = ac.createOscillator(), rd = ac.createGain(); ul.type = 'lowpass'; ul.frequency.value = 180; ul.Q.value = .4;
       deep = ac.createGain(); deep.gain.value = 0; roll.frequency.value = .09; rd.gain.value = .3; roll.connect(rd); rd.connect(rollG.gain);
-      src.connect(ul); ul.connect(rollG); rollG.connect(deep); deep.connect(ac.destination); roll.start();
+      src.connect(ul); ul.connect(rollG); rollG.connect(deep); deep.connect(fxG); roll.start();
     }
     for (const n of [out, low]) { n.gain.cancelScheduledValues(ac.currentTime); n.gain.setTargetAtTime(.8, ac.currentTime, .5); }
     bars(); timer = setInterval(bars, 4800); under(wet); wave();
   }
-  return { murk, chop, CHOP, weed, splash, music, under, depth, chime, svg, drawIcon, playing: () => !!timer };
+  return { murk, chop, CHOP, weed, splash, music, volumes, under, depth, chime, svg, drawIcon, playing: () => !!timer };
 })();

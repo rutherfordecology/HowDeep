@@ -50,10 +50,16 @@
       '<div class="v3d-dim" id="v3dDim"></div><div class="v3d-air" id="v3dAir" hidden><b></b><span></span></div>' +
       '<div class="v3d-kg" role="group" aria-label="Weights"><button type="button" id="v3dLess" aria-label="1 kg less weight" title="1 kg less ( [ )">−</button><span><b id="v3dKg"></b> weights</span><button type="button" id="v3dMore" aria-label="1 kg more weight" title="1 kg more ( ] )">+</button></div>' +
       '<button class="v3d-safe" type="button" id="v3dSafe" aria-label="Dive safety" aria-haspopup="dialog" title="Dive safety"><svg viewBox="0 0 48 43" aria-hidden="true"><path d="M24 3 45 40H3Z" fill="#ffd23f" stroke="#17242c" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 15v12" stroke="#17242c" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="33.5" r="2.6" fill="#17242c"/></svg></button>' +
-      '<button class="v3d-music" type="button" id="v3dMusic" aria-pressed="false" aria-label="Music" title="Music">♪</button><i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-pop" id="v3dPop" role="status" hidden></div><div class="v3d-card" id="v3dCard" hidden></div><div class="v3d-medal" id="v3dMedal" role="status" hidden></div></div></div>' +
+      '<button class="v3d-music" type="button" id="v3dMusic" aria-expanded="false" aria-controls="v3dSound" aria-label="Sound" title="Sound">♪</button><div class="v3d-sound" id="v3dSound" hidden><label>Music <input type="range" min="0" max="100" value="70" data-s="m"></label><label>Sea <input type="range" min="0" max="100" value="70" data-s="f"></label></div><i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-pop" id="v3dPop" role="status" hidden></div><div class="v3d-card" id="v3dCard" hidden></div><div class="v3d-medal" id="v3dMedal" role="status" hidden></div></div></div>' +
       '<div class="v3d-foot"><div class="v3d-key" id="v3dKey"></div><div id="v3dFoot"></div></div>';
     document.body.appendChild(el);
-    $('v3dMusic').onclick = () => { const on = !DiveFX.playing(), b = $('v3dMusic'); DiveFX.music(on); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.blur(); };
+    const soundOn = () => $('v3dMusic').classList.toggle('on', DiveFX.playing()), sl = (k) => $('v3dSound').querySelector('[data-s=' + k + ']');
+    $('v3dMusic').onclick = () => { // opens the sliders; the first time, the sound starts too
+      const p = $('v3dSound'), b = $('v3dMusic'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); b.blur();
+      if (!p.hidden && !DiveFX.playing()) { if (+sl('m').value === 0 && +sl('f').value === 0) sl('m').value = sl('f').value = 70; DiveFX.volumes(+sl('m').value, +sl('f').value); }
+      soundOn();
+    };
+    $('v3dSound').querySelectorAll('input').forEach(i => { i.oninput = () => { DiveFX.volumes(+sl('m').value, +sl('f').value); soundOn(); }; i.onchange = () => i.blur(); }); // the keys go back to swimming
     $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
     $('v3dClose').onclick = close3d;
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('v3d').hidden) { if (document.querySelector('dialog[open]')) return; if (caught) uncatch(); else if (!swim) close3d(); } }); // swimming, Esc only frees the mouse (the browser does that); leaving is Go to 3D model
@@ -606,7 +612,7 @@
     v.controls.target.copy(w.target); v.controls.enabled = true; v.controls.update();
     v.scene.fog = null; if (v.sea) v.sea.visible = true; background();
     v.scene.remove(v.water); v.water.geometry.dispose(); v.water.material.dispose(); v.water = null;
-    v.scene.remove(v.weed); v.weed.userData.done(); v.weed = null; DiveFX.music(false); $('v3dMusic').classList.remove('on'); $('v3dMusic').setAttribute('aria-pressed', false);
+    v.scene.remove(v.weed); v.weed.userData.done(); v.weed = null; DiveFX.music(false); $('v3dMusic').classList.remove('on'); $('v3dMusic').setAttribute('aria-expanded', false); $('v3dSound').hidden = true;
     $('v3dHud').hidden = true; $('v3d').classList.remove('swimming'); $('v3dSwim').textContent = 'Swim'; $('v3dSwim').title = 'Swim at the surface and dive to the seabed';
     lodSoon();
   }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.23.6
+- The web version's About is rewritten in plainer words, with diving in a marine reserve near the top.
+- The music note opens two sliders, Music and Sea, so you can have just the waves, just the music, or both, each as loud as you like. The first click also starts the sound; both at zero turns it off. The chime for a find goes with the music. Nothing is saved.
+
 ## 1.23.5
 - Esc while swimming only frees the mouse; it no longer drops you out into the 3D model. Leaving is the button, now called Go to 3D model.
 - The 3D model's options (Sheet or Points, Height, Darkest at, Contours, Dark) are back, in the 3D model only. Swimming always uses the solid seabed at true height, no contours, not dark, and the model's own settings come back when you go to it. Sea life is always on, with no toggle.
