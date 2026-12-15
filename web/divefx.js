@@ -4,12 +4,12 @@ window.DiveFX = (() => {
   const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   // Patches, 0 calm and clear to 1 choppy or murky: slow waves over the view's metres, a few hundred metres across. CHOP is the same sum in the water shader
   const murk = (x, z) => sm(.25, .8, .5 + .3 * Math.sin(x * .0071 + 1.3) * Math.sin(z * .0083 - .4) + .2 * Math.sin((x + z) * .0043 + 2.1));
-  /* The conditions, drifting as you dive, different each time: viz from 0 (bad, a few metres) to 1 (clear, 25 m or so), changing over
+  /* The conditions, drifting as you dive, different each time: viz from 0 (bad, about 5 m) to 1 (clear, about 40 m), changing over
      several minutes; sun from 0 (overcast) to 1 (bright sun), as clouds come and go, a little quicker. Uneven, from sums of slow waves */
   const W0 = Math.random() * 1000;
   function weather() {
     const t = performance.now() / 1000 + W0;
-    return { viz: sm(.15, .85, .5 + .3 * Math.sin(t / 60) + .15 * Math.sin(t / 23 + 1.7) + .05 * Math.sin(t / 9)),
+    return { viz: sm(.05, .75, .5 + .3 * Math.sin(t / 60) + .15 * Math.sin(t / 23 + 1.7) + .05 * Math.sin(t / 9)),
       sun: sm(.2, .8, .5 + .3 * Math.sin(t / 37 + 2.4) + .18 * Math.sin(t / 14 + .6) + .05 * Math.sin(t / 5)) };
   }
   const chop = (x, z) => sm(.25, .8, .5 + .3 * Math.sin(x * .0062 - .7) * Math.sin(z * .0057 + 2.2) + .2 * Math.sin((x - z) * .0039 + .5));

@@ -654,7 +654,7 @@
     const c = v.camera, y = standY(s.h, g) - dip * .9, cp = Math.cos(s.pitch - dip * .7);
     c.position.set(s.x, y, s.z);
     const ch = DiveFX.chop(s.x, s.z), pm = DiveFX.murk(s.x, s.z), wx = s.wx = DiveFX.weather(), mk = Math.max(pm, 1 - wx.viz), sun = .15 + .85 * wx.sun; // patches of choppy and murky sea, and the day's viz and sun
-    s.clear = Math.max(.18, (.2 + 1.05 * wx.viz) * (1 - .45 * pm)); // how far you see, times SWIM.see: about 4 to 25 m
+    s.clear = Math.max(.2, (.25 + 1.75 * Math.pow(wx.viz, 1.4)) * (1 - .3 * pm)); // how far you see, times SWIM.see: about 5 to 40 m, mostly 15 to 30
     CONT.uSun.value = sun; const L = v.scene.userData; if (L.hemi) { L.hemi.intensity = .4 + .4 * sun; L.sun.intensity = .2 + .6 * sun; } // bright sun: light dancing on the seabed; overcast: flat and dim
     const rock = s.h >= -.3 && top <= SWIM.eye && !calm.matches ? ch : 0; s.camY = y; // bobbing and rolling in the chop, on two uneven swells: floating, not on your feet
     if (rock) c.position.y += (Math.sin(now / 520) * .3 + Math.sin(now / 310 + 1.3) * .12) * rock;
@@ -666,7 +666,7 @@
     CONT.uWet.value.setHex(0x3f9dba).lerp(new THREE.Color(0x4f7d68), .45 * mk).multiplyScalar(.8);
     if (s.h < 0) {
       if (!v.scene.fog) v.scene.fog = new THREE.Fog(0, 1, SWIM.see);
-      v.scene.fog.color.setHex(0x3f9dba).lerp(new THREE.Color(0x0c3348), Math.min(1, -s.h / 30)).lerp(new THREE.Color(0x4f7d68), .45 * mk).multiplyScalar(.6 + .4 * sun); v.scene.fog.far = SWIM.see * s.clear;
+      v.scene.fog.color.setHex(0x3f9dba).lerp(new THREE.Color(0x0c3348), Math.min(1, -s.h / 30)).lerp(new THREE.Color(0x4f7d68), .45 * mk).multiplyScalar(.6 + .4 * sun); v.scene.fog.far = SWIM.see * s.clear; v.scene.fog.near = v.scene.fog.far * .1; // the nearest few metres crisp
       v.renderer.setClearColor(v.scene.fog.color);
     } else { v.scene.fog = null; v.renderer.setClearColor(new THREE.Color(0xa9b3b9).lerp(new THREE.Color(0xc4dfec), wx.sun)); } // the sky: grey when it's overcast
     flecks(v, s, now, mk);

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.23.10
+- Clearer water: visibility is usually 15 to 30 m, with clear spells to about 40 m and only short murky ones down to about 5 m. Murky patches dim it less, and the nearest few metres are crisp.
+
 ## 1.23.9
 - Species orbs come out of the murk as you swim towards them, instead of popping into view: the 3D bubble now fades into the water like everything else, orbs are made a little beyond where you can see, and they fade in over a longer distance in clear water.
 
