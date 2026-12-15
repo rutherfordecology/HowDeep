@@ -98,7 +98,7 @@
       float L = curve(p, px, .5, 9., .07) + curve(p, px, 1.3, 5.3, .07) + curve(p, px, -.3, 3.1, .08) + curve(p, px, 2.1, 1.9, .08) + curve(p, px, .9, 1.1, .08) + curve(p, px, -1.1, .63, .07)
         + curve(p, px, 2.7, .83, .06) + curve(p, px, -2.3, 1.43, .07) + curve(p, px, .23, 2.37, .05); // more trains, at odd angles
       L *= (1. + 1.8 * chop(q)) * (.25 + 1.1 * patches(q * .18 + vec2(uT * .03, -uT * .02)) * patches(q * .5 - 3. + uT * .05)); // random brighter and fainter patches, drifting
-      float g = 1. / max(.06, 1. + L * min(-h, 5.) * .35), f = smoothstep(1.6, 7., g) * .55 + (min(g, 2.) - 1.) * .04; // gentle: lines a little brighter than the sand // thin bright lines where it gathers, a touch darker between
+      float g = 1. / max(.06, 1. + L * min(-h, 5.) * .35), f = pow(smoothstep(.8, 7., g), .7) * .5 + (min(g, 2.) - 1.) * .05; // graduated: bright where it gathers, shading off through softer light to a touch darker between
       return f * exp(h / 9.) * smoothstep(-.15, -.6, h);
     }
     vec3 rock(vec2 p, float px, float steep) {
