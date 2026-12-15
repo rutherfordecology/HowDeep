@@ -305,3 +305,6 @@ select.toofine, select option:disabled { color: var(--grey); }
 .v3d-tide { position: absolute; left: 14px; bottom: 34px; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 92px; padding: 8px 6px; border-radius: 6px; background: rgba(8,32,46,.72); color: #fff; text-align: center; pointer-events: auto; }
 .v3d-tide b { font-size: 13px; } .v3d-tide small { font-size: 10px; line-height: 1.25; opacity: .85; }
 .v3d-tide input { writing-mode: vertical-lr; direction: rtl; width: 22px; height: min(150px, 20vh); margin: 0; accent-color: #5fd0ee; cursor: pointer; }
+
+/* The 3D model's view options: not while swimming, which is the game */
+.v3d-model-opts { display: contents; } .v3d.swimming .v3d-model-opts { display: none; }

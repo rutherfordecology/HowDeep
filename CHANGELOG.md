@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.23.5
+- Esc while swimming only frees the mouse; it no longer drops you out into the 3D model. Leaving is the button, now called Go to 3D model.
+- The 3D model's options (Sheet or Points, Height, Darkest at, Contours, Dark) are back, in the 3D model only. Swimming always uses the solid seabed at true height, no contours, not dark, and the model's own settings come back when you go to it. Sea life is always on, with no toggle.
+
 ## 1.23.4
 - The 3D view is a game now: its bar keeps only HowDeep by Rutherford Ecology, the title, About (where Sheet and Points were), Swim and Close. Gone: Sheet or Points, Height, Contours, Sea life and Dark; it's always the solid seabed at true height, with sea life, not dark.
 

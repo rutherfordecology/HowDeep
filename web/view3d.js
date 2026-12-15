@@ -23,7 +23,7 @@
   const THREE_JS = 'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js';
   const ORBIT_JS = 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js';
   const v3 = { exag: 1, size: 2, dark: false, draw: 'sheet', scale: 0, cont: 0 }; // scale: which of SCALES gets the darkest blue, 0 the deepest here; cont: metres between contours, -1 auto
-  Object.assign(v3, { dark: false, size: 2, draw: 'sheet', cont: 0 }); // a game now: always the solid sheet, true height, no contours, not dark (their controls are kept, hidden)
+  try { v3.dark = localStorage.getItem('howdeep.web.dark') === '1'; v3.size = Number(localStorage.getItem('howdeep.web.size')) || 2; v3.draw = localStorage.getItem('howdeep.web.draw') === 'points' ? 'points' : 'sheet'; v3.cont = Number(localStorage.getItem('howdeep.web.cont3d')) || 0; } catch (e) {}
   const script = (u) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error('couldn’t load ' + u.split('/').pop())); document.head.appendChild(s); });
   let threeP = null;
   const threeLibs = () => threeP || (threeP = (window.THREE ? Promise.resolve() : script(THREE_JS)).then(() => THREE.OrbitControls ? null : script(ORBIT_JS)).catch(e => { threeP = null; throw e; }));
@@ -37,14 +37,14 @@
     el.innerHTML = '<div class="v3d-bar"><div class="brand"><div class="brand-name"><a href="./" target="_blank" rel="noopener" style="color:inherit;text-decoration:none" title="HowDeep web, in a new tab">HowDeep <small style="opacity:.85">web</small></a></div><a class="brand-by" href="https://www.rutherfordecology.co.nz/" target="_blank" rel="noopener" style="text-decoration:none">by <strong>Rutherford</strong>&nbsp;<em>ecology</em></a></div>' +
       '<b id="v3dTitle">The seabed in 3D</b>' +
       '<span class="v3d-help" style="font-size:12.5px;opacity:.8">Left-click and drag to rotate. Right-click and drag to move. Scroll to zoom.</span>' +
-      '<button class="btn ghost" type="button" id="v3dAbout" aria-haspopup="dialog">About</button><span hidden><span class="seg" role="group" aria-label="Draw as"><button type="button" data-draw="sheet" title="A solid surface, shaded as if lit from the north-west">Sheet</button><button type="button" data-draw="points" title="One point for each reading">Points</button></span>' +
+      '<button class="btn ghost" type="button" id="v3dAbout" aria-haspopup="dialog">About</button><span class="v3d-model-opts"><span class="seg" role="group" aria-label="Draw as"><button type="button" data-draw="sheet" title="A solid surface, shaded as if lit from the north-west">Sheet</button><button type="button" data-draw="points" title="One point for each reading">Points</button></span>' +
       '<label>Height × <input type="range" id="v3dExag" min="1" max="10" step="0.1" value="1"><span id="v3dExagVal">1.0×</span></label>' +
       '<label class="v3d-bydepth">Darkest at <input type="range" id="v3dDeep" min="0" max="23" step="1" value="0" title="Far left: the deepest water here"><span id="v3dDeepVal">Auto</span></label>' +
       '<label id="v3dContL">Contours <select id="v3dCont">' + [[0, 'Off'], [-1, 'Auto'], [1, '1 m'], [2, '2 m'], [5, '5 m'], [10, '10 m'], [20, '20 m'], [50, '50 m']].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label>' +
       '<label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>' +
-      '<label class="v3d-lifeon" id="v3dLifeL" title="Markers where sea life has been recorded, to swim to and open"><input type="checkbox" id="v3dLifeOn"> Sea life</label><label><input type="checkbox" id="v3dDark"> Dark</label></span><button class="btn ghost" type="button" id="v3dSwim" title="Swim at the surface and dive to the seabed">Swim</button><button class="btn" type="button" id="v3dClose">Close</button></div>' +
+      '<label class="v3d-lifeon" id="v3dLifeL" hidden title="Markers where sea life has been recorded, to swim to and open"><input type="checkbox" id="v3dLifeOn"> Sea life</label><label><input type="checkbox" id="v3dDark"> Dark</label></span><button class="btn ghost" type="button" id="v3dSwim" title="Swim at the surface and dive to the seabed">Swim</button><button class="btn" type="button" id="v3dClose">Close</button></div>' +
       '<div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div id="v3dLod" hidden style="position:absolute;left:10px;top:10px;background:rgba(255,255,255,.85);color:#123;font-size:12px;padding:3px 7px;border-radius:3px;pointer-events:none"></div><div class="v3d-info" id="v3dInfo" hidden></div>' +
-      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-depth" id="v3dDepth"></div><label class="v3d-tide" id="v3dTide"><b></b><input type="range" step="0.05" aria-label="Tide"><small></small></label><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Q</b> (hold) up · <b>Shift</b> faster · <b>[ ]</b> weights · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>wheel</b> or <b>M</b> map zoom · <b>Esc</b> frees the mouse, then stops</div>' +
+      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-depth" id="v3dDepth"></div><label class="v3d-tide" id="v3dTide"><b></b><input type="range" step="0.05" aria-label="Tide"><small></small></label><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Q</b> (hold) up · <b>Shift</b> faster · <b>[ ]</b> weights · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>wheel</b> or <b>M</b> map zoom · <b>Esc</b> frees the mouse</div>' +
       '<button class="v3d-mini" type="button" id="v3dMini" aria-label="Map of where you are: change how far it shows" title="Change how far the map shows (mouse wheel, or M)"><canvas></canvas><span id="v3dMiniSay"></span></button>' +
       '<div class="v3d-stick" id="v3dStick" aria-label="Swim"><i></i></div><button class="v3d-dive" type="button" id="v3dDive">Dive</button><button class="v3d-dive v3d-up" type="button" id="v3dUp">Up</button>' +
       '<div class="v3d-dim" id="v3dDim"></div><div class="v3d-air" id="v3dAir" hidden><b></b><span></span></div>' +
@@ -56,13 +56,13 @@
     $('v3dMusic').onclick = () => { const on = !DiveFX.playing(), b = $('v3dMusic'); DiveFX.music(on); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.blur(); };
     $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
     $('v3dClose').onclick = close3d;
-    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('v3d').hidden) { if (document.querySelector('dialog[open]')) return; if (caught) uncatch(); else if (swim) stopSwim(); else close3d(); } });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('v3d').hidden) { if (document.querySelector('dialog[open]')) return; if (caught) uncatch(); else if (!swim) close3d(); } }); // swimming, Esc only frees the mouse (the browser does that); leaving is Go to 3D model
     swimControls(el);
     $('v3dExag').oninput = (e) => { v3.exag = +e.target.value; $('v3dExagVal').textContent = v3.exag.toFixed(1) + '×'; if (view) view.group.scale.y = v3.exag; };
     $('v3dSize').oninput = (e) => { v3.size = +e.target.value; $('v3dSizeVal').textContent = v3.size; try { localStorage.setItem('howdeep.web.size', v3.size); } catch (er) {} if (view && view.pts) view.pts.material.size = v3.size; };
     $('v3dDeep').oninput = (e) => { v3.scale = +e.target.value; cancelAnimationFrame(deepRaf); deepRaf = requestAnimationFrame(recolour); };
     $('v3dCont').onchange = (e) => { v3.cont = +e.target.value; try { localStorage.setItem('howdeep.web.cont3d', v3.cont); } catch (er) {} contours(); };
-    $('v3dLifeOn').checked = LIFE.on; $('v3dLifeL').hidden = !window.seaLife;
+    $('v3dLifeOn').checked = LIFE.on; // its toggle stays hidden: sea life is always on
     $('v3dLifeOn').onchange = (e) => { LIFE.on = e.target.checked; try { localStorage.setItem('howdeep.web.life', LIFE.on ? '1' : '0'); } catch (er) {} if (swim) { swim.look = undefined; if (!LIFE.on) dropLife(); } };
     $('v3dAbout').onclick = () => { const a = document.getElementById('about'); if (a && a.showModal) a.showModal(); };
     $('v3dDark').onchange = (e) => { v3.dark = e.target.checked; try { localStorage.setItem('howdeep.web.dark', v3.dark ? '1' : '0'); } catch (er) {} background(); };
@@ -564,8 +564,18 @@
         }` });
     const w = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); w.rotation.x = -Math.PI / 2; w.renderOrder = 5; return w;
   }
+  /* Swimming is the game: the solid seabed at true height, no contours, not dark, whatever the 3D model's options are; they come back
+     with Go to 3D model, and their controls show only then */
+  function game(on) {
+    if (on) { v3.was = { draw: v3.draw, exag: v3.exag, cont: v3.cont, dark: v3.dark }; Object.assign(v3, { draw: 'sheet', exag: 1, cont: 0, dark: false }); }
+    else if (v3.was) { Object.assign(v3, v3.was); v3.was = null; }
+    else return;
+    if (view) view.group.scale.y = v3.exag; $('v3dExag').value = v3.exag; $('v3dExagVal').textContent = v3.exag.toFixed(1) + '×'; $('v3dDark').checked = v3.dark;
+    contours(); show(); background();
+  }
   function startSwim(at) { // at: { lat, lon, face } to start there, else the middle of the view
     const v = view; if (!v || !v.base || swim) return;
+    game(true);
     // In the water nearest the middle of the view, over LiDAR if there's any, facing the way the view faces
     const d = model.d, q0 = at && toNztm(at.lon, at.lat), t = q0 ? { x: q0[0] - d.ox, z: -(q0[1] - d.oy) } : v.controls.target, dir = v.camera.getWorldDirection(new THREE.Vector3());
     let best = -1, bd = Infinity;
@@ -584,20 +594,20 @@
     $('v3dAsk').querySelector('.k').innerHTML = '<b>E</b> or click: ' + (swim.res ? 'what is it?' : 'see more'); $('v3dAsk').querySelector('.t').textContent = swim.res ? 'Tap it: what is it?' : 'Tap it to see more';
     flash(swim.res ? '<small>Dive Challenge</small>' + esc(swim.res.short) + ' Marine Reserve' + '<small>Collect a card for each species living here, inside the yellow boundary. Rare ones are worth more. You have ' + DIVE.air + ' seconds of breath</small>'
       : 'Exploring<small>Swim as far as you like and see what lives here</small>', 'intro', 5500);
-    $('v3dSwim').textContent = 'Stop swimming'; $('v3dSwim').blur();
+    $('v3dSwim').textContent = 'Go to 3D model'; $('v3dSwim').title = 'Stop swimming, and see this place as a 3D model to turn round'; $('v3dSwim').blur();
     if (matchMedia('(hover: hover) and (pointer: fine)').matches) lockMouse();
   }
   function stopSwim() {
     if (!swim) return;
     dropLife(); noMedal(); $('v3dSay').hidden = $('v3dPop').hidden = true; CONT.uRock.value = CONT.uAerOn.value = 0; AER.at = null; tidePort = null; setTide(0); $('v3dFoot').textContent = model && model.foot || '';
-    const v = view, c = v.camera, w = swim.was; swim = null; letGo();
+    const v = view, c = v.camera, w = swim.was; swim = null; letGo(); game(false);
     if (document.pointerLockElement === v.renderer.domElement) document.exitPointerLock();
     c.position.copy(w.pos); c.fov = w.fov; c.near = w.near; c.updateProjectionMatrix();
     v.controls.target.copy(w.target); v.controls.enabled = true; v.controls.update();
     v.scene.fog = null; if (v.sea) v.sea.visible = true; background();
     v.scene.remove(v.water); v.water.geometry.dispose(); v.water.material.dispose(); v.water = null;
     v.scene.remove(v.weed); v.weed.userData.done(); v.weed = null; DiveFX.music(false); $('v3dMusic').classList.remove('on'); $('v3dMusic').setAttribute('aria-pressed', false);
-    $('v3dHud').hidden = true; $('v3d').classList.remove('swimming'); $('v3dSwim').textContent = 'Swim';
+    $('v3dHud').hidden = true; $('v3d').classList.remove('swimming'); $('v3dSwim').textContent = 'Swim'; $('v3dSwim').title = 'Swim at the surface and dive to the seabed';
     lodSoon();
   }
   // A height in the view, NZVD2016 to its y: exaggerated up to the sea's surface or the ground, whichever's higher, and true above that
