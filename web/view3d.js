@@ -541,7 +541,7 @@
     v.weed = DiveFX.weed(THREE); v.scene.add(v.weed);
     letGo(); $('v3dInfo').hidden = true; $('v3dHud').hidden = false; $('v3d').classList.add('swimming');
     $('v3dAsk').querySelector('.k').innerHTML = '<b>E</b> or click: ' + (swim.res ? 'what is it?' : 'see more'); $('v3dAsk').querySelector('.t').textContent = swim.res ? 'Tap it: what is it?' : 'Tap it to see more';
-    flash(swim.res ? '<small>Dive Challenge</small>' + esc(swim.res.short) + ' Marine Reserve' + '<small>Find its sea life for points, inside the yellow boundary. You have ' + DIVE.air + ' seconds of breath</small>'
+    flash(swim.res ? '<small>Dive Challenge</small>' + esc(swim.res.short) + ' Marine Reserve' + '<small>Collect a card for each species living here, inside the yellow boundary. Rare ones are worth more. You have ' + DIVE.air + ' seconds of breath</small>'
       : 'Exploring<small>Swim as far as you like and see what lives here</small>', 'intro', 5500);
     $('v3dSwim').textContent = 'Stop swimming'; $('v3dSwim').blur();
     if (matchMedia('(hover: hover) and (pointer: fine)').matches) lockMouse();
@@ -838,9 +838,10 @@
     const obs = r.ph ? [{ id: r.inat, ph: r.ph }, ...k.obs.filter(o => o.id !== r.inat)] : k.obs, col = L.groups[k.group][1];
     const words = () => {
       const deep = r.depth ? ', ' + r.depth + ' m down' : '';
-      box.querySelector('.say').innerHTML = '<span class="tag"><i style="background:' + col + '"></i>' + esc(L.groups[k.group][0]) + (!res ? '' : gain ? ' · new find' : ' · found before') + '</span>' +
+      box.querySelector('.say').innerHTML = '<span class="tag"><i style="background:' + col + '"></i>' + esc(L.groups[k.group][0]) + (!res ? '' : gain ? ' · <strong>New card!</strong>' : ' · in your collection') + '</span>' +
         (!res ? '' : '<span class="pts' + (k.group === 'nudi' ? ' gold' : '') + '">' + (e.pts == null ? 'Working out its points…' : (gain ? '+' : '') + e.pts + ' point' + (e.pts === 1 ? '' : 's') + ' · ' + esc(e.tier)) + '</span>') + '<b>' + esc(k.common || k.name) + '</b>' + (k.common ? '<em>' + esc(k.name) + '</em>' : '') +
         '<p>Recorded near here ' + (r.when ? esc(r.when) : '(no date)') + (r.who ? ', ' + esc(r.who) : '') + esc(deep) + '. ' + k.n + ' record' + (k.n > 1 ? 's' : '') + ' round here. <a href="' + esc(r.href) + '" target="_blank" rel="noopener">On ' + r.by + '</a></p>';
+      box.dataset.tier = res && e.tier ? e.tier.toLowerCase().replace(/\s+/g, '-') : ''; // the card's edge shows its rarity
     };
     box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><div class="spv"></div><div class="say"></div>'; words(); box.classList.remove('going'); box.style.visibility = 'hidden'; box.hidden = false; $('v3dHud').classList.add('carded');
     box.querySelector('.v3d-info-x').onclick = uncatch;
@@ -860,14 +861,12 @@
     if (box.hidden || box.style.visibility === 'hidden' || calm.matches) { box.hidden = true; box.innerHTML = ''; return; }
     box.classList.add('going'); clearTimeout(box.gone); box.gone = setTimeout(() => { if (!caught) { box.hidden = true; box.innerHTML = ''; box.classList.remove('going'); } }, 260);
   }
-  // The card sits beside its bubble, coming out of it and going back in
+  // The species card, held beside your aim; it goes after 5 s unless you've touched it
   function cardStep(now) {
     const box = $('v3dCard');
     if (!caught || box.hidden) return;
     if (now > caught.shut) { uncatch(); return; }
-    const p = onScreen(caught), cv = view.renderer.domElement; box.style.visibility = p ? '' : 'hidden'; if (!p) return;
-    const left = p[0] > cv.clientWidth / 2, h = box.offsetHeight / 2 + 10;
-    box.classList.toggle('left', left); box.style.left = p[0] + 'px'; box.style.top = Math.max(h, Math.min(cv.clientHeight - h, p[1])) + 'px';
+    box.style.visibility = ''; // held still beside your aim, so it doesn't jump about as you turn (it used to follow its bubble)
   }
   const groupsWere = new Map(); // finds in each group last time, to see one fill up
   let foundGroups = new Set(); // groups you've found one of, in this reserve
@@ -875,7 +874,7 @@
     const kinds = new Map(); for (const r of L.list) if (r.x != null && !outOf(r)) kinds.set(r.kind.name, r.kind.group);
     const all = [...kinds], res = swim.res, mine = finds.in(res && res.slug), has = new Set(mine.map(f => f.name)), got = (l) => l.filter(([n]) => has.has(n)).length, box = $('v3dLife');
     const html = '<strong class="mode' + (res ? ' res' : '') + '">' + (res ? 'Dive Challenge<small>' + esc(res.short) + ' Marine Reserve' + '</small>' : 'Exploring<small>' + (L.place ? 'Passing through ' + esc(L.place.short) : 'Outside the marine reserves') + '</small>') + '</strong>' +
-      '<b>' + (all.length ? (res ? 'Found ' + got(all) + ' of ' + all.length + ' kinds here' : all.length + ' kinds recorded round here') : L.state === 'loading' ? 'Looking for sea life…' : L.state === 'error' ? 'Sea life didn’t load; trying again soon' : 'No sea life recorded here yet') + '</b>' +
+      '<b>' + (all.length ? (res ? got(all) + ' of ' + all.length + ' species cards collected' : all.length + ' species recorded round here') : L.state === 'loading' ? 'Looking for sea life…' : L.state === 'error' ? 'Sea life didn’t load; trying again soon' : 'No sea life recorded here yet') + '</b>' +
       Object.entries(L.groups).map(([g, [name, col, icon, few]]) => { // a group's icon once you've found one of it; all of it in a reserve, a cheer
         const l = all.filter(q => q[1] === g); if (!l.length) return '';
         const n = got(l), key = (res ? res.slug : '') + ':' + g, was = groupsWere.get(key), full = !!res && n === l.length; groupsWere.set(key, n);
@@ -884,15 +883,15 @@
     if (res) finds.catchUp();
     foundGroups = new Set(mine.map(f => f.group));
     const nud = mine.filter(f => f.group === 'nudi').length, medals = nud ? '<span class="medals" title="Nudibranch medals">' + medalArt.replace(/mdG/g, 'mdS') + '<b>' + nud + '</b> nudibranch medal' + (nud > 1 ? 's' : '') + '</span>' : '';
-    const pts = res ? finds.total(res.slug) : 0, more = !res && !mine.length ? '' : '<div class="mine"><b>' + (res ? pts.toLocaleString('en-NZ') + ' point' + (pts === 1 ? '' : 's') : 'You’ve seen ' + mine.length + ' kind' + (mine.length > 1 ? 's' : '')) + '</b>' + medals + '<ol>' +
+    const pts = res ? finds.total(res.slug) : 0, rare = mine.filter(f => /rare/i.test(f.tier || '')).length, more = !res && !mine.length ? '' : '<div class="mine"><b>' + (res ? pts.toLocaleString('en-NZ') + ' point' + (pts === 1 ? '' : 's') : mine.length + ' species card' + (mine.length > 1 ? 's' : '')) + '</b>' + medals + '<ol>' +
       mine.map(f => '<li title="' + esc(f.name + (f.tier ? ': ' + f.tier.toLowerCase() : '') + (f.n != null ? ', ' + f.n.toLocaleString('en-NZ') + ' records in New Zealand' : '')) + '"><i style="background:' + (L.groups[f.group] || ['', '#fff'])[1] + '"></i><a href="' + esc(f.href) + '" target="_blank" rel="noopener">' + esc(f.common || f.name) + '</a>' + (res ? '<u>' + (f.pts == null ? '…' : f.pts) + '</u>' : '') + '</li>').join('') +
-      '</ol>' + (res ? '<em>The rarer in New Zealand, the more points.</em><span class="btns"><button type="button" class="lb">Leaderboard</button><button type="button" class="again">Start again</button></span>' : '') + '</div>';
+      '</ol>' + (res ? '<em>' + (rare ? rare + ' rare card' + (rare > 1 ? 's' : '') + '. ' : '') + 'The rarer in New Zealand, the more a card is worth.</em><span class="btns"><button type="button" class="lb">Leaderboard</button><button type="button" class="again">Start again</button></span>' : '') + '</div>';
     if (box.dataset.html !== html + more) {
       const ol = box.querySelector('ol'), down = ol && ol.children.length === mine.length ? ol.scrollTop : 0; box.innerHTML = html + more; box.dataset.html = html + more;
       if (more) box.querySelector('ol').scrollTop = down;
       if (res) {
         box.querySelector('.lb').onclick = () => { letGo(); scoreBoard(res.slug); };
-        box.querySelector('.again').onclick = () => { letGo(); if (!confirm('Start this Dive Challenge again? Your finds and points here are cleared.')) return; finds.clear(res.slug); uncatch(); for (const r of L.list) if (r.open) { r.open = false; dropSprite(r); } score(L); };
+        box.querySelector('.again').onclick = () => { letGo(); if (!confirm('Start this Dive Challenge again? Your cards and points here are cleared.')) return; finds.clear(res.slug); uncatch(); for (const r of L.list) if (r.open) { r.open = false; dropSprite(r); } score(L); };
       }
     }
     box.hidden = false;

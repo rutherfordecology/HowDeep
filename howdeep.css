@@ -197,8 +197,11 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .v3d-ask .t { display: none; } .carded .v3d-aim { display: none; }
 .v3d-card { position: absolute; left: 50%; top: 50%; transform: translate(22px, -50%); transform-origin: left center; transition: transform .26s ease-in, opacity .26s; width: 320px; max-width: calc(100% - 20px); max-height: calc(100% - 20px); overflow: auto; background: var(--bg); color: var(--text); border-radius: 8px; box-shadow: 0 6px 30px rgba(0,0,0,.5); pointer-events: auto; animation: v3dcard .28s ease-out; z-index: 3; }
 @keyframes v3dcard { from { scale: .05; opacity: 0; } } /* out of its bubble */
-.v3d-card.left { transform: translate(calc(-100% - 22px), -50%); transform-origin: right center; } /* beside its bubble, on the side with room */
-.v3d-card.going { transform: translate(22px, -50%) scale(.05); opacity: 0; } .v3d-card.left.going { transform: translate(calc(-100% - 22px), -50%) scale(.05); } /* back into the bubble */
+.v3d-card.going { transform: translate(22px, -50%) scale(.05); opacity: 0; } /* held still just right of your aim; back into the bubble */
+@media (max-width: 720px) { .v3d-card { transform: translate(-50%, -50%); transform-origin: center; } .v3d-card.going { transform: translate(-50%, -50%) scale(.05); } }
+.v3d-card { border: 3px solid transparent; } /* its edge shows how rare it is */
+.v3d-card[data-tier=uncommon] { border-color: #3fae6a; } .v3d-card[data-tier=scarce] { border-color: #23a6d9; }
+.v3d-card[data-tier=rare] { border-color: #8b5cf6; } .v3d-card[data-tier=very-rare] { border-color: #ffc400; box-shadow: 0 0 22px rgba(255,196,0,.7), 0 6px 30px rgba(0,0,0,.5); }
 @media (prefers-reduced-motion: reduce) { .v3d-card { animation: none; transition: none; } }
 /* A nudibranch's medal */
 .v3d-medal { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; overflow: hidden; background: radial-gradient(circle at center, rgba(8,32,46,.97) 35%, rgba(8,32,46,.55)); color: #fff; text-align: center; pointer-events: auto; cursor: pointer; animation: mdout 4.6s both; }

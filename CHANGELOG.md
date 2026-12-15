@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.0
+- Diving is now about collecting species cards: a card for each species in a reserve, with its edge showing how rare it is (green uncommon, blue scarce, purple rare, glowing gold very rare). The panel counts cards collected and rare cards.
+- The card holds still just right of your aim instead of following its bubble, so it no longer jumps side to side as you turn.
+
 ## 1.20.5
 - No dive mask round the view, and no water in it. Bubbles and drips cover the whole view again.
 - The light on the seabed is gentler and random, bent by noise, with brighter and fainter patches drifting about.
