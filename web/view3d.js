@@ -412,7 +412,11 @@
   function breathHud(s) {
     const up = s.h >= 0, left = Math.ceil(s.air), box = $('v3dAir');
     $('v3dSafe').classList.toggle('on', kg >= DIVE.heavy || s.dizzy > 0 || !up && !!s.res && s.air < 7);
-    $('v3dDim').classList.toggle('out', !!s.out); $('v3dDim').style.opacity = !s.res ? 0 : s.out ? 1 : Math.max(s.dizzy * .6, up ? 0 : Math.min(1, Math.max(0, 1 - s.air / 7))).toFixed(2);
+    // Running out: the view narrows, fading in and out, quicker and closer as the breath goes, before it goes black
+    const dim = $('v3dDim'), near = up || !s.res ? 0 : Math.min(1, Math.max(0, 1 - s.air / 8)), t = performance.now();
+    const pulse = near ? .7 + .3 * Math.sin(t / (420 - 220 * near)) : 0, shut = near * (.7 + .3 * pulse);
+    dim.classList.toggle('out', !!s.out); dim.style.setProperty('--in', (25 - 22 * shut).toFixed(1) + '%'); dim.style.setProperty('--out', (78 - 45 * shut).toFixed(1) + '%');
+    dim.style.opacity = !s.res ? 0 : s.out ? 1 : Math.max(s.dizzy * .6, near * pulse).toFixed(2);
     if (!s.res) return;
     box.style.setProperty('--air', s.air / DIVE.air); box.className = 'v3d-air' + (s.air < 5 ? ' low' : s.air <= 10 ? ' half' : '');
     box.firstChild.textContent = left; box.lastChild.textContent = !up ? 'breath' : s.faint ? 'dizzy: rest ' + Math.ceil(s.owe - DIVE.giddy) + ' s' : s.owe >= 1 ? 'rest ' + Math.ceil(s.owe) + ' s' : 'rested';
