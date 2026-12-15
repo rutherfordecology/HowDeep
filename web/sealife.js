@@ -129,9 +129,9 @@
       }
     }
     const SQ = 60, FILL = 300, CLEAR = 80, made = new Set(); // a square's side, how far round you, how far from real records
-    function fill(E, N, depthAt) { // depthAt(E, N): the seabed's depth there, m (negative ashore), or null
+    function fill(E, N, depthAt, ok) { // depthAt(E, N): the seabed's depth there, m (negative ashore), or null; ok(kind): may it be placed (in a reserve's dive, only kinds recorded in it)
       if (busy) return; // the records round here first, so none go near them
-      const pool = [...kinds.values()].filter(s => s.group !== 'bird');
+      const pool = [...kinds.values()].filter(s => s.group !== 'bird' && (!ok || ok(s)));
       if (!pool.length) return;
       for (const s of pool) depthOf(s);
       for (let x = Math.floor((E - FILL) / SQ); x * SQ < E + FILL; x++) for (let y = Math.floor((N - FILL) / SQ); y * SQ < N + FILL; y++) {

@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="../howdeep.css?v=1.23.1">
+<link rel="stylesheet" href="../howdeep.css?v=1.23.2">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -167,6 +167,8 @@
     <p>LiDAR gives one height a square metre: the seabed, with what grows on it taken off. Where the laser got no reading (murky water, kelp or surf) there's a gap, counted as not surveyed. In 3D, gaps up to about 100 m across are filled in from the readings round them.</p>
     <h3>The map</h3>
     <p>Move the mouse over the sea for a quick depth; <strong>click</strong> to keep one on the map, and click it again to clear it. The ruler measures a distance or an area. <strong>Draw a profile</strong> shows the seabed side on along a line, across the bottom of the screen. Right-drag turns the map; the compass puts north back up. <strong>Share</strong> copies a link to what's on screen.</p>
+    <h3>Diving and sea life</h3>
+    <p>The sea life you find while diving is real: each kind has been recorded in that marine reserve, on iNaturalist or GBIF (surveys, museums and herbaria). Where it's found in the dive isn't always where it was recorded. Divers' cameras lose their GPS under water, so a whole dive's list is often logged at one spot; those lists are spread out, up to 150 m, or 300 m for kinds that live in the shallows. And offshore, where few records have been made, kinds recorded in the reserve are placed here and there. Either way each goes only where the seabed is as deep as it's usually found: the middle 80% of the depths of all its records in <a href="https://obis.org" target="_blank" rel="noopener">OBIS</a>, the Ocean Biodiversity Information System. So what you see is what's in the reserve, at realistic depths, though not at the exact spots. Each card says which it is.</p>
     <h3>How far to trust it</h3>
     <p><strong>Not for navigation.</strong> Rocks, wrecks and structures can be missing, and sand moves. Use the official charts. LiDAR depths are from New Zealand Vertical Datum 2016 (NZVD2016), New Zealand’s height datum: a gravity-based surface close to mean sea level, though not the same as the actual mean sea level at any one beach; charts measure from about the lowest tide, so they give smaller numbers.</p>
     <h3>Sources</h3>
@@ -182,19 +184,19 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="../icons.js"></script>
-<script src="../depth-data.js?v=1.23.1"></script>
-<script src="../depth-core.js?v=1.23.1"></script>
-<script src="photos.js?v=1.23.1"></script>
-<script src="reserves/reserves.js?v=1.23.1"></script>
-<script src="place3d.js?v=1.23.1"></script>
-<script src="species.js?v=1.23.1"></script>
-<script src="sealife.js?v=1.23.1"></script>
-<script src="finds.js?v=1.23.1"></script>
-<script src="scores.js?v=1.23.1"></script>
-<script src="divefx.js?v=1.23.1"></script>
-<script src="view3d.js?v=1.23.1"></script>
+<script src="../depth-data.js?v=1.23.2"></script>
+<script src="../depth-core.js?v=1.23.2"></script>
+<script src="photos.js?v=1.23.2"></script>
+<script src="reserves/reserves.js?v=1.23.2"></script>
+<script src="place3d.js?v=1.23.2"></script>
+<script src="species.js?v=1.23.2"></script>
+<script src="sealife.js?v=1.23.2"></script>
+<script src="finds.js?v=1.23.2"></script>
+<script src="scores.js?v=1.23.2"></script>
+<script src="divefx.js?v=1.23.2"></script>
+<script src="view3d.js?v=1.23.2"></script>
 <script>
-const VERSION = '1.23.1';
+const VERSION = '1.23.2';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 

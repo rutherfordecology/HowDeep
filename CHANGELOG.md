@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.23.2
+- Kinds that live in the shallows (most records within 10 m of the surface) are spread up to 300 m from a dive's logged spot, not 150 m, since the shallow strip is narrow; none are moved out of the reserve.
+- In a reserve's dive, only kinds recorded in that reserve are placed offshore.
+- The water's clearness comes and goes: every few minutes it turns murky everywhere for a while, then clears.
+- The 3D view shows HowDeep by Rutherford Ecology at the top left, both linked (in a new tab, so the dive isn't lost).
+- About has a new part, Diving and sea life: what you find is recorded in the reserve, spread to realistic depths from OBIS, though not at the exact spots.
+
 ## 1.23.1
 - Standing or wading you no longer bob and roll in choppy patches as if floating, and the ground's detail is chosen without the bob, so the shoreline no longer shudders between coarse and fine as you stand and look.
 - The tide starts at high.
