@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.3
+- The aim in swim mode is bigger, a ring with a dot in it, so it's easier to put on a marker.
+- "E or click: what is it?" shows low down, just above the keys, instead of in the middle of the view.
+
 ## 1.22.2
 - Wading and walking ashore, your eyes are 2 m above the ground, up from 1.5 m, and you only stand up where the water is 0.8 m deep or less. Wading you now look out from 1.2 to 2 m above the sea instead of from just above it, and the markers look smaller from up there.
 - Seaweed seen from the surface stays dark olive, as weed beds look from a boat, instead of turning blue.
