@@ -91,9 +91,11 @@
     }
     float caustic(vec2 q, float px, float h) {
       vec2 p = q + .35 * vec2(sin(q.y * .9 + uT * .5), sin(q.x * .8 - uT * .4)) + 1.6 * vec2(sin(q.y * .13), sin(q.x * .11));
-      float L = curve(p, px, .5, 9., .07) + curve(p, px, 1.3, 5.3, .07) + curve(p, px, -.3, 3.1, .08) + curve(p, px, 2.1, 1.9, .08) + curve(p, px, .9, 1.1, .08) + curve(p, px, -1.1, .63, .07);
-      L *= 1. + 1.8 * chop(q);
-      float g = 1. / max(.06, 1. + L * min(-h, 5.) * .35), f = smoothstep(1.6, 7., g) * 1.5 + (min(g, 2.) - 1.) * .12; // thin bright lines where it gathers, a touch darker between
+      p += .7 * vec2(sin(q.y * .37 + uT * .31 + sin(q.x * .21 - uT * .13)), cos(q.x * .41 - uT * .27 + sin(q.y * .17 + uT * .11))); // a slow wobble, so it isn't a grid
+      float L = curve(p, px, .5, 9., .07) + curve(p, px, 1.3, 5.3, .07) + curve(p, px, -.3, 3.1, .08) + curve(p, px, 2.1, 1.9, .08) + curve(p, px, .9, 1.1, .08) + curve(p, px, -1.1, .63, .07)
+        + curve(p, px, 2.7, .83, .06) + curve(p, px, -2.3, 1.43, .07) + curve(p, px, .23, 2.37, .05); // more trains, at odd angles
+      L *= (1. + 1.8 * chop(q)) * (.65 + .45 * sin(q.x * .23 + sin(q.y * .31) + uT * .2) * sin(q.y * .19 - uT * .15)); // stronger and weaker patches drifting
+      float g = 1. / max(.06, 1. + L * min(-h, 5.) * .35), f = smoothstep(1.6, 7., g) * .9 + (min(g, 2.) - 1.) * .08; // thin bright lines where it gathers, a touch darker between
       return f * exp(h / 9.) * smoothstep(-.15, -.6, h);
     }
     float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -116,7 +118,7 @@
       s.vertexShader = 'uniform float uMid; varying float vH; varying vec2 vXZ, vTilt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = position.y + uMid; vXZ = position.xz; vTilt = -normal.xz / (abs(normal.y) < .1 ? .1 : normal.y);');
       s.fragmentShader = 'uniform float uStep; varying float vH; varying vec2 vXZ, vTilt;\n' + ROCK + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         if (uRock > 0. && vH < 0.) { float px = max(length(dFdx(vXZ)), length(dFdy(vXZ))); diffuseColor.rgb = rock(vXZ, px, length(vTilt));
-          diffuseColor.rgb *= 1. + caustic(vXZ, px, vH) * mix(.8, .4, smoothstep(.4, 1.6, length(vTilt))) * vec3(.95, 1., 1.05); } // light, less on steep sides
+          diffuseColor.rgb *= 1. + caustic(vXZ, px, vH) * mix(.6, .3, smoothstep(.4, 1.6, length(vTilt))) * vec3(.95, 1., 1.05); } // light, less on steep sides
         if (uStep > 0.) {
           // metres of height a pixel covers: this triangle's, or its neighbourhood's if that's more, so a far line doesn't break up
           float px = max(max(fwidth(vH), abs(dot(vTilt, dFdx(vXZ))) + abs(dot(vTilt, dFdy(vXZ)))), 1e-5), off = abs(vH - floor(vH / uStep + .5) * uStep) / px;

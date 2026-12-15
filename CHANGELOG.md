@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.20.4
+- The light on the seabed is softer and less regular: more ripples at odd angles, wobbling, with patches brighter and fainter.
+
 ## 1.20.3
 - A little water seeps into the bottom of your mask as you dive, sloshing and tipping as you swim, and building up over several dives and draining slowly at the surface.
 - Sunlight ripples over the seabed, cast by the waves on the surface above as they pass: brightest in the shallows and in choppy water.
