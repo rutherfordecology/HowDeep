@@ -77,7 +77,7 @@
     contours(); key();
   }
   // Contours are drawn by the sheet's own shader, so they stay sharp at any zoom; where they'd crowd together they fade out
-  const CONT = { uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 }, uT: { value: 0 } };
+  const CONT = { uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 }, uT: { value: 0 }, uEye: { value: -1 }, uWetSee: { value: 20 }, uWet: { value: new THREE.Color() } }; // uEye: m above the sea, looking down into it while swimming; -1 otherwise
   /* While swimming the seabed is rock coloured, not coloured by depth: browns and greys in patches, darker where it's steep. It's
      for looks: the LiDAR doesn't say what the bottom is made of. The grain is worked out in the shader, and goes once it's finer than the pixels */
   const ROCK = `
@@ -115,8 +115,9 @@
     m.extensions = { derivatives: true };
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, CONT);
-      s.vertexShader = 'uniform float uMid; varying float vH; varying vec2 vXZ, vTilt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = position.y + uMid; vXZ = position.xz; vTilt = -normal.xz / (abs(normal.y) < .1 ? .1 : normal.y);');
-      s.fragmentShader = 'uniform float uStep; varying float vH; varying vec2 vXZ, vTilt;\n' + ROCK + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      s.vertexShader = 'uniform float uMid; varying float vH, vD; varying vec2 vXZ, vTilt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = position.y + uMid; vXZ = position.xz; vTilt = -normal.xz / (abs(normal.y) < .1 ? .1 : normal.y); vD = length((modelViewMatrix * vec4(transformed, 1.)).xyz);');
+      s.fragmentShader = 'uniform float uStep, uEye, uWetSee; uniform vec3 uWet; varying float vH, vD; varying vec2 vXZ, vTilt;\n' + ROCK + s.fragmentShader.replace('#include <fog_fragment>', `#include <fog_fragment>
+        if (uEye > 0. && vH < 0.) { float under = vD * -vH / (uEye - vH); gl_FragColor.rgb = mix(gl_FragColor.rgb, uWet, clamp(under / uWetSee, 0., 1.)); } // from above, the seabed fades with the water it's seen through, as it does underwater`).replace('#include <color_fragment>', `#include <color_fragment>
         if (uRock > 0. && vH < 0.) { float px = max(length(dFdx(vXZ)), length(dFdy(vXZ))); diffuseColor.rgb = rock(vXZ, px, length(vTilt));
           diffuseColor.rgb *= 1. + caustic(vXZ, px, vH) * mix(.6, .3, smoothstep(.4, 1.6, length(vTilt))) * vec3(.95, 1., 1.05); } // light, less on steep sides
         if (uStep > 0.) {
@@ -375,15 +376,15 @@
   }
   /* ---------- Swim: the camera at the sea surface, as in a game; down while the dive key is held, back up when it's let go ---------- */
   // Metres and seconds. eye: above the sea at the surface; clear: above the seabed; min: the shallowest water to swim in; see: how far you see underwater
-  const SWIM = { eye: .35, clear: .8, min: .5, speed: 5, fast: 15, dive: 4, diveFast: 10, see: 15,
+  const SWIM = { eye: .35, clear: .8, min: .5, speed: 5, fast: 15, dive: 4, diveFast: 10, see: 20,
     tall: 1.5, walk: 3.5, run: 8, steep: 2 }; // where it's too shallow to swim you stand up and walk, ashore too. tall: your eyes above the ground; steep: the most it may rise in a metre
   /* Weights, in kg: more sinks you faster and is harder to come up with. Near the surface you float; deeper, less so (level: the depth
      where what you usually wear neither floats nor sinks), and then you sink.
      A Dive Challenge has breath too: air, seconds of it (quicker when you're swimming fast), and at none you're taken up. Each second under asks for rest seconds at the surface; owing more than giddy
      sways the view, and at faint there's no diving till it's down to giddy again. It never owes more than faint, so that's the longest rest. */
-  const DIVE = { kg: 4, kgMax: 10, heavy: 7, perKg: .35, level: 9, air: 20, hard: 1.6, fill: 5, fast: 7, rest: .4, giddy: 8, faint: 20 };
+  const DIVE = { kg: 4, kgMax: 10, heavy: 7, perKg: .35, level: 5, lift: .35, air: 20, hard: 1.6, fill: 5, fast: 7, rest: .4, giddy: 8, faint: 20 };
   let kg = DIVE.kg; try { const k = localStorage.getItem('howdeep.web.kg'); if (k !== null && +k >= 0 && +k <= DIVE.kgMax) kg = Math.round(+k); } catch (e) {}
-  const floats = (h) => (DIVE.kg - kg) * DIVE.perKg + Math.max(-.9, Math.min(1, 1 + h / DIVE.level)); // m/s up, left to yourself
+  const floats = (h) => (DIVE.kg - kg) * DIVE.perKg + DIVE.lift * Math.max(-1.5, Math.min(1, 1 + h / DIVE.level)); // m/s up, left to yourself: gently, so the usual weights hold you down at reef depths
   function weigh(by) {
     const to = Math.max(0, Math.min(DIVE.kgMax, kg + by)); if (to !== kg) { kg = to; try { localStorage.setItem('howdeep.web.kg', kg); } catch (e) {} }
     $('v3dKg').textContent = kg + ' kg'; $('v3dLess').disabled = kg === 0; $('v3dMore').disabled = kg === DIVE.kgMax;
@@ -588,7 +589,9 @@
     if (s.h >= -.3 && !calm.matches) c.position.y += Math.sin(now / 650) * .18 * ch; // bobbing in the chop
     v.controls.target.set(s.x - sin * cp * 10, y + Math.sin(s.pitch - dip * .7) * 10, s.z - cos * cp * 10); c.lookAt(v.controls.target);
     if (s.dizzy && !calm.matches) { c.rotateZ(Math.sin(now / 900) * .16 * s.dizzy); c.rotateY(Math.sin(now / 1300) * .07 * s.dizzy); }
-    // Underwater: blue closing in, darker with depth; above, a surface you can see
+    // Underwater: blue closing in, darker with depth; above, a surface you can see, and the seabed through it fading the same way
+    CONT.uEye.value = s.h < 0 ? -1 : Math.max(.3, s.h + SWIM.eye); CONT.uWetSee.value = SWIM.see * s.clear;
+    CONT.uWet.value.setHex(0x3f9dba).lerp(new THREE.Color(0x4f7d68), .45 * mk).multiplyScalar(.8);
     if (s.h < 0) {
       if (!v.scene.fog) v.scene.fog = new THREE.Fog(0, 1, SWIM.see);
       v.scene.fog.color.setHex(0x3f9dba).lerp(new THREE.Color(0x0c3348), Math.min(1, -s.h / 30)).lerp(new THREE.Color(0x4f7d68), .45 * mk); v.scene.fog.far = SWIM.see * s.clear;
@@ -644,7 +647,7 @@
      shows once you swim within reach and open it (a click, a tap or E). That's in a reserve's challenge; exploring elsewhere, they have their names on. Fish need water deep enough to swim in; the rest can be in
      the shallows or on the shore, to walk to. One placed anywhere else moves up to 25 m to the nearest place that will do. Birds float on the water, and the rest are
      under it. Through the surface, either way, you only see those within a few metres; the round map has the others. */
-  const LIFE = { see: 15, seeBirds: 120, reach: 10, solid: 20, through: 6, shore: 1.5, on: true }; // shore: how far above the sea they may be, m; solid: nearer than this, a 3D bubble rather than a flat picture
+  const LIFE = { see: 20, seeBirds: 120, reach: 10, solid: 20, through: 6, shore: 1.5, on: true }; // shore: how far above the sea they may be, m; solid: nearer than this, a 3D bubble rather than a flat picture
   try { LIFE.on = localStorage.getItem('howdeep.web.life') !== '0'; } catch (e) {}
   let caught = null; // the marker whose card is open
   const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = seaLife()) : null;
@@ -1036,7 +1039,7 @@
     if (from ? from.swim : model.dive) startSwim(from ? backTo(from.swim) : model.dive);
     if (from && from.swim && swim) Object.assign(swim, from.swim); // just where you were
     cancelAnimationFrame(view.raf);
-    const tick = () => { view.raf = requestAnimationFrame(tick); if (swim) swimStep(); else view.controls.update(); placeFlags(); placeFence(); view.renderer.render(view.scene, view.camera); };
+    const tick = () => { view.raf = requestAnimationFrame(tick); if (swim) swimStep(); else { CONT.uEye.value = -1; view.controls.update(); } placeFlags(); placeFence(); view.renderer.render(view.scene, view.camera); };
     tick();
   }
   function close3d() { if (!$('v3d')) return; stopSwim(); $('v3dInfo').hidden = true; clearTimeout(lodWait); $('v3d').hidden = true; viewRun++; if (view) cancelAnimationFrame(view.raf); }
