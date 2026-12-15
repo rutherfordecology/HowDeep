@@ -382,7 +382,7 @@
      where what you usually wear neither floats nor sinks), and then you sink.
      A Dive Challenge has breath too: air, seconds of it (quicker when you're swimming fast), and at none you're taken up. Each second under asks for rest seconds at the surface; owing more than giddy
      sways the view, and at faint there's no diving till it's down to giddy again. It never owes more than faint, so that's the longest rest. */
-  const DIVE = { kg: 4, kgMax: 10, heavy: 7, perKg: .35, level: 5, lift: .35, air: 20, hard: 1.6, fill: 5, fast: 7, rest: .4, giddy: 8, faint: 20 };
+  const DIVE = { kg: 4, kgMax: 10, heavy: 7, perKg: .35, level: 5, lift: .35, air: 30, hard: 1.6, fill: 5, fast: 7, rest: .4, giddy: 8, faint: 20 };
   let kg = DIVE.kg; try { const k = localStorage.getItem('howdeep.web.kg'); if (k !== null && +k >= 0 && +k <= DIVE.kgMax) kg = Math.round(+k); } catch (e) {}
   const floats = (h) => (DIVE.kg - kg) * DIVE.perKg + DIVE.lift * Math.max(-1.5, Math.min(1, 1 + h / DIVE.level)); // m/s up, left to yourself: gently, so the usual weights hold you down at reef depths
   function weigh(by) {
@@ -394,11 +394,15 @@
     if (s.h < 0) {
       if (!caught) { s.air = Math.max(0, s.air - dt * (fast ? DIVE.hard : 1)); s.owe = Math.min(DIVE.faint, s.owe + dt * DIVE.rest); if (s.owe >= DIVE.faint) s.faint = true; } // reading a card takes no breath
       if (s.air < 7 && !s.warned) { s.warned = true; say('Head up now', 2500); }
-      if (!s.air && !s.spent) { s.spent = true; say('Out of breath: going up', 4000); }
+      if (!s.air && !s.spent) { s.spent = true; s.out = performance.now(); } // out of breath you black out where you are
     } else {
       s.spent = s.warned = false;
       s.air = Math.min(DIVE.air, s.air + dt * DIVE.air / DIVE.fill); s.owe = Math.max(0, s.owe - dt);
       if (s.owe <= DIVE.giddy) s.faint = false;
+    }
+    if (s.out && performance.now() - s.out > 5000) { // and come to at the surface, brought up, with the longest rest to do
+      s.out = 0; s.spent = false; s.h = SWIM.eye; s.vh = s.vx = s.vz = 0; s.owe = DIVE.faint; s.faint = true;
+      say('You blacked out. Someone brought you up. Rest now', 6000);
     }
     s.dizzy = Math.max(0, Math.min(1, (s.owe - DIVE.giddy) / (DIVE.faint - DIVE.giddy)));
   }
@@ -408,7 +412,7 @@
   function breathHud(s) {
     const up = s.h >= 0, left = Math.ceil(s.air), box = $('v3dAir');
     $('v3dSafe').classList.toggle('on', kg >= DIVE.heavy || s.dizzy > 0 || !up && !!s.res && s.air < 7);
-    $('v3dDim').style.opacity = !s.res ? 0 : Math.max(s.dizzy * .6, up ? 0 : Math.min(1, Math.max(0, 1 - s.air / 7))).toFixed(2);
+    $('v3dDim').classList.toggle('out', !!s.out); $('v3dDim').style.opacity = !s.res ? 0 : s.out ? 1 : Math.max(s.dizzy * .6, up ? 0 : Math.min(1, Math.max(0, 1 - s.air / 7))).toFixed(2);
     if (!s.res) return;
     box.style.setProperty('--air', s.air / DIVE.air); box.className = 'v3d-air' + (s.air < 5 ? ' low' : s.air <= 10 ? ' half' : '');
     box.firstChild.textContent = left; box.lastChild.textContent = !up ? 'breath' : s.faint ? 'dizzy: rest ' + Math.ceil(s.owe - DIVE.giddy) + ' s' : s.owe >= 1 ? 'rest ' + Math.ceil(s.owe) + ' s' : 'rested';
@@ -420,7 +424,7 @@
       document.body.insertAdjacentHTML('beforeend', '<dialog id="diveSafe" aria-labelledby="diveSafeH"><button type="button" class="x" aria-label="Close">✕</button><h2 id="diveSafeH">Dive safety</h2><p>Holding your breath underwater can kill you, even in shallow water and even if you’re a strong swimmer.</p><ul>' +
         ['<b>Never dive alone.</b> One down, one up: your buddy watches you the whole dive and for a while after you’re back.', '<b>Rest between dives,</b> at least twice as long as you were under.', '<b>Breathe normally before a dive.</b> Don’t take lots of fast or deep breaths: they don’t give you more air, and they hide the need to breathe.',
           '<b>Go up early.</b> Don’t wait until you’re desperate for air, and don’t push for longer or deeper.', '<b>Don’t wear too much weight.</b> You should float at the surface, even after breathing out. In trouble, drop your weights.', '<b>Dizzy, cold or tired?</b> Get out, and stop for the day.'].map(t => '<li>' + t + '</li>').join('') +
-        '</ul><p class="note">This is a game, not training. Its 20 seconds isn’t a safe limit for you. Before you dive for real, take a freediving course.</p></dialog>');
+        '</ul><p class="note">This is a game, not training. Its 30 seconds isn’t a safe limit for you. Before you dive for real, take a freediving course.</p></dialog>');
       safety = $('diveSafe'); safety.querySelector('.x').onclick = () => safety.close(); safety.onclick = (e) => { if (e.target === safety) safety.close(); };
       for (const t of ['keydown', 'keyup']) safety.addEventListener(t, e => e.stopPropagation()); // not for swimming
     }
@@ -558,7 +562,7 @@
     if (document.querySelector('dialog[open]')) { swim.at = performance.now(); return; } // the dive waits
     const v = view, s = swim, b = v.base, now = performance.now(), dt = Math.min(.1, (now - s.at) / 1000); s.at = now;
     const on = (k) => held.has(k) ? 1 : 0, fast = on('fast') || Math.hypot(stick.x, stick.y) > .95;
-    let f = on('f') - on('b') - stick.y, r = on('r') - on('l') + stick.x; const len = Math.hypot(f, r); if (len > 1) { f /= len; r /= len; }
+    let f = on('f') - on('b') - stick.y, r = on('r') - on('l') + stick.x; if (s.out) f = r = 0; const len = Math.hypot(f, r); if (len > 1) { f /= len; r /= len; }
     const g1 = ground(s.x, s.z), foot = g1 ? Math.max(0, Math.min(1, (g1[0] + SWIM.tall - SWIM.eye) / .75)) : 0; // 0 swimming to 1 walking, by how shallow it is
     const sp = (fast ? SWIM.fast : SWIM.speed) * (1 - foot) + (fast ? SWIM.run : SWIM.walk) * foot, sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), ease = 1 - Math.exp(-dt * 6);
     s.vx += ((-sin * f + cos * r) * sp - s.vx) * ease; s.vz += ((-cos * f - sin * r) * sp - s.vz) * ease;
@@ -576,8 +580,8 @@
     const g = ground(s.x, s.z), top = Math.max(SWIM.eye, g ? g[0] + SWIM.tall : 0), floor = Math.min(top, g ? g[0] + SWIM.clear : b.lo), vd = on('fast') ? s.res ? DIVE.fast : SWIM.diveFast : SWIM.dive, lift = floats(s.h), no = on('dive') && !(g && g[0] > -SWIM.clear) && cantDive(s); // too shallow to go under, it only crouches
     if (no && now - (s.said || -1e4) > 1500) { s.said = now; say(no); }
     const down = on('dive') && !no && !s.spent, up = on('up');
-    // Out of breath you're taken up whatever you're wearing; at the surface you stay up without trying
-    const vt = s.spent ? Math.max(SWIM.dive, vd + lift) : down ? Math.min(-.8, lift - vd) : up ? Math.max(.8, vd + lift) : s.h >= -.3 ? Math.max(1, lift, top > SWIM.eye ? (top - s.h) * 6 : 0) : lift;
+    // Blacked out you don't float up, you hang or sink; at the surface you stay up without trying
+    const vt = s.spent ? Math.min(-.15, lift) : down ? Math.min(-.8, lift - vd) : up ? Math.max(.8, vd + lift) : s.h >= -.3 ? Math.max(1, lift, top > SWIM.eye ? (top - s.h) * 6 : 0) : lift;
     s.vh += (vt - s.vh) * ease; s.h += s.vh * dt;
     if (s.h <= floor) { s.h = floor; s.vh = Math.max(0, s.vh); }
     if (s.h >= top) { s.h = top; s.vh = Math.min(0, s.vh); }
@@ -586,8 +590,10 @@
     const c = v.camera, y = standY(s.h, g) - dip * .9, cp = Math.cos(s.pitch - dip * .7);
     c.position.set(s.x, y, s.z);
     const ch = DiveFX.chop(s.x, s.z), mk = DiveFX.murk(s.x, s.z); s.clear = 1 - .55 * mk; // patches of choppy and murky sea
-    if (s.h >= -.3 && !calm.matches) c.position.y += Math.sin(now / 650) * .18 * ch; // bobbing in the chop
+    const rock = s.h >= -.3 && !calm.matches ? ch : 0; // bobbing and rolling in the chop, on two uneven swells
+    if (rock) c.position.y += (Math.sin(now / 520) * .3 + Math.sin(now / 310 + 1.3) * .12) * rock;
     v.controls.target.set(s.x - sin * cp * 10, y + Math.sin(s.pitch - dip * .7) * 10, s.z - cos * cp * 10); c.lookAt(v.controls.target);
+    if (rock) { c.rotateZ((Math.sin(now / 900) * .1 + Math.sin(now / 470 + .8) * .04) * rock); c.rotateX(Math.sin(now / 700 + 2) * .03 * rock); } // tipping side to side
     if (s.dizzy && !calm.matches) { c.rotateZ(Math.sin(now / 900) * .16 * s.dizzy); c.rotateY(Math.sin(now / 1300) * .07 * s.dizzy); }
     // Underwater: blue closing in, darker with depth; above, a surface you can see, and the seabed through it fading the same way
     CONT.uEye.value = s.h < 0 ? -1 : Math.max(.3, s.h + SWIM.eye); CONT.uWetSee.value = SWIM.see * s.clear;
@@ -612,7 +618,7 @@
   }
   /* The marine reserves' boundaries: a yellow band standing on the water and, while you swim, a curtain under it. A dive that starts in
      a reserve stays inside its one; from outside, you can swim through them. */
-  const FENCE = { tall: 1.2, deep: 120, far: 25000 };
+  const FENCE = { tall: 1.2, deep: 5, far: 25000 }; // the curtain hangs 5 m down
   const inFence = (f, x, z) => f.rings.some(r => { let k = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, zi] = r[i], [xj, zj] = r[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) k = !k; } return k; });
   const fenceAt = (x, z) => ((model && model.fences) || []).find(f => x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1 && inFence(f, x, z)) || null;
   function outOf(r) { // in a challenge, is this record outside the reserve?
