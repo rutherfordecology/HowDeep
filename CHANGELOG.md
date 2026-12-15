@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.20.3
+- A little water seeps into the bottom of your mask as you dive, sloshing and tipping as you swim, and building up over several dives and draining slowly at the surface.
+- Sunlight ripples over the seabed, cast by the waves on the surface above as they pass: brightest in the shallows and in choppy water.
+- Bubbles and drips stay on the mask's glass.
+- Out of the water the music is brighter at once, echoes and all, with a soft hiss of wind and spray.
+- Every minute or two the music may move into a new key.
+
 ## 1.20.2
 - The seaweed is now kelp, Ecklonia radiata: a stiff stalk and a frond with side blades, in golden browns, snaking in the surge.
 - The music is bright out of the water and muffled under it.

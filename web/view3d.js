@@ -44,7 +44,7 @@
       '<label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>' +
       '<label class="v3d-lifeon" id="v3dLifeL" title="Markers where sea life has been recorded, to swim to and open"><input type="checkbox" id="v3dLifeOn"> Sea life</label><label><input type="checkbox" id="v3dDark"> Dark</label><button class="btn ghost" type="button" id="v3dSwim" title="Swim at the surface and dive to the seabed">Swim</button><button class="btn" type="button" id="v3dClose">Close</button></div>' +
       '<div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div id="v3dLod" hidden style="position:absolute;left:10px;top:10px;background:rgba(255,255,255,.85);color:#123;font-size:12px;padding:3px 7px;border-radius:3px;pointer-events:none"></div><div class="v3d-info" id="v3dInfo" hidden></div>' +
-      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-mask" aria-hidden="true"></div><div class="v3d-depth" id="v3dDepth"></div><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Q</b> (hold) up · <b>Shift</b> faster · <b>[ ]</b> weights · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>wheel</b> or <b>M</b> map zoom · <b>Esc</b> frees the mouse, then stops</div>' +
+      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-mwater" id="v3dMw"></div><div class="v3d-mask" aria-hidden="true"></div><div class="v3d-depth" id="v3dDepth"></div><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Q</b> (hold) up · <b>Shift</b> faster · <b>[ ]</b> weights · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>wheel</b> or <b>M</b> map zoom · <b>Esc</b> frees the mouse, then stops</div>' +
       '<button class="v3d-mini" type="button" id="v3dMini" aria-label="Map of where you are: change how far it shows" title="Change how far the map shows (mouse wheel, or M)"><canvas></canvas><span id="v3dMiniSay"></span></button>' +
       '<div class="v3d-stick" id="v3dStick" aria-label="Swim"><i></i></div><button class="v3d-dive" type="button" id="v3dDive">Dive</button><button class="v3d-dive v3d-up" type="button" id="v3dUp">Up</button>' +
       '<div class="v3d-dim" id="v3dDim"></div><div class="v3d-air" id="v3dAir" hidden><b></b><span></span></div>' +
@@ -77,11 +77,25 @@
     contours(); key();
   }
   // Contours are drawn by the sheet's own shader, so they stay sharp at any zoom; where they'd crowd together they fade out
-  const CONT = { uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 } };
+  const CONT = { uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 }, uT: { value: 0 } };
   /* While swimming the seabed is rock coloured, not coloured by depth: browns and greys in patches, darker where it's steep. It's
      for looks: the LiDAR doesn't say what the bottom is made of. The grain is worked out in the shader, and goes once it's finer than the pixels */
   const ROCK = `
-    uniform float uRock;
+    uniform float uRock, uT;
+    /* Sunlight through the ripples: the same waves as the sea's surface (waterMesh), at the same moment. Where a wave above bulges,
+       its light gathers into a bright line on the seabed below; the deeper, the more it gathers and the fainter it gets */
+    ${DiveFX.CHOP}
+    float curve(vec2 p, float px, float a, float len, float steep) { // how much one train of ripples bends the surface here
+      vec2 d = vec2(cos(a), sin(a)); float k = 6.2832 / len;
+      return -sin(dot(p, d) * k + uT * sqrt(9.8 * k)) * steep * k * (1. - smoothstep(.15, .5, px / len));
+    }
+    float caustic(vec2 q, float px, float h) {
+      vec2 p = q + .35 * vec2(sin(q.y * .9 + uT * .5), sin(q.x * .8 - uT * .4)) + 1.6 * vec2(sin(q.y * .13), sin(q.x * .11));
+      float L = curve(p, px, .5, 9., .07) + curve(p, px, 1.3, 5.3, .07) + curve(p, px, -.3, 3.1, .08) + curve(p, px, 2.1, 1.9, .08) + curve(p, px, .9, 1.1, .08) + curve(p, px, -1.1, .63, .07);
+      L *= 1. + 1.8 * chop(q);
+      float g = 1. / max(.06, 1. + L * min(-h, 5.) * .35), f = smoothstep(1.6, 7., g) * 1.5 + (min(g, 2.) - 1.) * .12; // thin bright lines where it gathers, a touch darker between
+      return f * exp(h / 9.) * smoothstep(-.15, -.6, h);
+    }
     float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     float patches(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
       return mix(mix(hash2(i), hash2(i + vec2(1., 0.)), f.x), mix(hash2(i + vec2(0., 1.)), hash2(i + vec2(1., 1.)), f.x), f.y); }
@@ -101,7 +115,8 @@
       Object.assign(s.uniforms, CONT);
       s.vertexShader = 'uniform float uMid; varying float vH; varying vec2 vXZ, vTilt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = position.y + uMid; vXZ = position.xz; vTilt = -normal.xz / (abs(normal.y) < .1 ? .1 : normal.y);');
       s.fragmentShader = 'uniform float uStep; varying float vH; varying vec2 vXZ, vTilt;\n' + ROCK + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        if (uRock > 0. && vH < 0.) diffuseColor.rgb = rock(vXZ, max(length(dFdx(vXZ)), length(dFdy(vXZ))), length(vTilt));
+        if (uRock > 0. && vH < 0.) { float px = max(length(dFdx(vXZ)), length(dFdy(vXZ))); diffuseColor.rgb = rock(vXZ, px, length(vTilt));
+          diffuseColor.rgb *= 1. + caustic(vXZ, px, vH) * mix(.8, .4, smoothstep(.4, 1.6, length(vTilt))) * vec3(.95, 1., 1.05); } // light, less on steep sides
         if (uStep > 0.) {
           // metres of height a pixel covers: this triangle's, or its neighbourhood's if that's more, so a far line doesn't break up
           float px = max(max(fwidth(vH), abs(dot(vTilt, dFdx(vXZ))) + abs(dot(vTilt, dFdy(vXZ)))), 1e-5), off = abs(vH - floor(vH / uStep + .5) * uStep) / px;
@@ -554,14 +569,15 @@
       if (!v.scene.fog) v.scene.fog = new THREE.Fog(0, 1, SWIM.see);
       v.scene.fog.color.setHex(0x3f9dba).lerp(new THREE.Color(0x0c3348), Math.min(1, -s.h / 30)).lerp(new THREE.Color(0x4f7d68), .45 * mk); v.scene.fog.far = SWIM.see * s.clear;
     } else v.scene.fog = null;
-    const wet = s.h < -.15 ? true : s.h > 0 ? false : s.wet; if (wet !== s.wet) DiveFX.under(!!wet); if (s.wet != null && wet !== s.wet && !calm.matches) DiveFX.splash($('v3dHud'), wet); s.wet = wet; // a splash, going in and coming out
+    const wet = s.h < -.15 ? true : s.h > 0 ? false : s.wet; s.mw = Math.max(0, Math.min(1, (s.mw || 0) + dt * (wet ? 1 / 60 : -1 / 100))); // water seeping into the mask on each dive, building up over several, draining slowly at the surface
+     if (wet !== s.wet) DiveFX.under(!!wet); if (s.wet != null && wet !== s.wet && !calm.matches) DiveFX.splash($('v3dHud'), wet); s.wet = wet; // a splash, going in and coming out
     background();
     const u = v.water.material.uniforms; v.water.position.set(s.x, -b.mid * v3.exag, s.z);
-    u.uT.value = now / 1000 % 3600; u.uUnder.value = s.h < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear;
+    u.uT.value = now / 1000 % 3600; CONT.uT.value = u.uT.value; // the seabed's light keeps time with the surface u.uUnder.value = s.h < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear;
     if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
     lifeStep(now); miniMap(); v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag);
     if (now - s.hud > 100) {
-      s.hud = now; breathHud(s); $('v3dHud').classList.toggle('ashore', !!g && g[0] >= 0); // no mask on dry land
+      s.hud = now; breathHud(s); $('v3dHud').classList.toggle('ashore', !!g && g[0] >= 0); $('v3dMw').style.setProperty('--mw', (s.mw * 5).toFixed(2) + 'vh'); $('v3dMw').style.setProperty('--tip', (Math.max(-1, Math.min(1, (s.vx * Math.cos(s.yaw) - s.vz * Math.sin(s.yaw)) / 6)) * -2).toFixed(2) + 'deg'); // no mask on dry land
       $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : !g || g[0] + SWIM.tall <= SWIM.eye ? 'At the surface' : g[0] < 0 ? 'Wading' : 'On the shore') + '</b>' + (g && g[0] >= 0 ? ' · ground ' + g[0].toFixed(1) + ' m above the sea' : g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here') + (model.tide ? ' · high tide, +' + model.tide + ' m' : '');
       const sea = s.h < 0 ? (mk > .5 ? 'murky water' : '') : ch > .5 ? 'choppy here' : ''; if (sea) $('v3dDepth').insertAdjacentText('beforeend', ' · ' + sea);
     }
