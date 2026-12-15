@@ -754,18 +754,20 @@
     if (!m) {
       const gold = col === GOLD;
       m = { glyph: new THREE.MeshPhongMaterial({ color: gold ? 0x4a2c00 : 0xffffff, emissive: gold ? 0x2a1700 : 0x8a9499, specular: 0x666666, shininess: 60, transparent: true }), // transparent only to be drawn late
-        bubble: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uCol: { value: new THREE.Color(col) }, uA: { value: open ? .55 : 1 }, uGold: { value: gold ? 1 : 0 } },
-          vertexShader: 'varying vec3 vN, vP; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
-          fragmentShader: `uniform vec3 uCol; uniform float uA, uGold; varying vec3 vN, vP;
+        bubble: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, // fogged like the rest, so it comes out of the murk
+          uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uCol: { value: new THREE.Color(col) }, uA: { value: open ? .55 : 1 }, uGold: { value: gold ? 1 : 0 } }]),
+          vertexShader: '#include <fog_pars_vertex>\nvarying vec3 vN, vP; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+          fragmentShader: `#include <fog_pars_fragment>
+            uniform vec3 uCol; uniform float uA, uGold; varying vec3 vN, vP;
             void main() {
               vec3 n = normalize(vN), v = normalize(cameraPosition - vP); float rim = pow(1. - max(dot(n, v), 0.), 2.2);
               float shine = pow(max(dot(reflect(-v, n), normalize(vec3(-.5, 1., -.4))), 0.), 50.), sky = smoothstep(.2, 1., n.y) * .25;
               if (uGold > .5) { // polished metal: dark gold to pale by which way it faces, with the mark showing through the middle
                 float lit = clamp(dot(n, normalize(vec3(-.5, 1., -.4))) * .5 + .5, 0., 1.);
                 vec3 c = mix(vec3(.62, .36, .02), vec3(1., .82, .16), smoothstep(.1, .6, lit)); c = mix(c, vec3(1., .97, .75), smoothstep(.72, 1., lit) * .7 + shine);
-                gl_FragColor = vec4(min(c, 1.), clamp(.3 + rim * 1.6 + shine, 0., 1.) * mix(.7, 1., uA)); return;
-              }
-              gl_FragColor = vec4(mix(uCol * (.82 + sky), vec3(1.), clamp(rim * .55 + shine, 0., 1.)), clamp((.1 + rim * .9 + shine) * uA, 0., 1.));
+                gl_FragColor = vec4(min(c, 1.), clamp(.3 + rim * 1.6 + shine, 0., 1.) * mix(.7, 1., uA));
+              } else gl_FragColor = vec4(mix(uCol * (.82 + sky), vec3(1.), clamp(rim * .55 + shine, 0., 1.)), clamp((.1 + rim * .9 + shine) * uA, 0., 1.));
+              #include <fog_fragment>
             }` }) };
       m.back = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(gold ? 1 : .86), transparent: true, opacity: gold ? (open ? .7 : .97) : open ? .4 : .82, depthWrite: false, side: THREE.BackSide }); // most of the colour, behind the mark so it stands out
       solids.mats.set(k, m);
@@ -825,7 +827,7 @@
       if (r.x == null) continue;
       if (outOf(r)) { dropSprite(r); continue; }
       const d2 = Math.hypot(r.x - s.x, r.z - s.z);
-      const bird = r.group === 'bird', out = bird || !!r.g && r.g[0] > -.4, across = out !== above, lim = across ? LIFE.through : see; // out: it's above the water. across: the surface is between you
+      const bird = r.group === 'bird', out = bird || !!r.g && r.g[0] > -.4, across = out !== above, lim = across ? LIFE.through : see * 1.15 + 3; // made a little past where the fog hides it, so it isn't seen to appear // out: it's above the water. across: the surface is between you
       if (d2 > lim) { dropSprite(r); continue; }
       if (!r.g || !(now < r.again)) { r.g = ground(r.x, r.z); r.again = now + 400 + Math.random() * 200; } // the ground sharpens as you near it
       const g = r.g; if (!g) { dropSprite(r); continue; }
@@ -848,7 +850,7 @@
         r.ball.position.copy(r.sp.position); r.ball.scale.setScalar(size / 1.25);
         r.ball.userData.glyph.rotation.y = Math.atan2(s.x - r.x, s.z - r.z) + Math.sin(now / 900 + r.N) * (r.open ? .25 : .7);
       }
-      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / 6)) * shows * (r.open ? .6 : 1) * (r.near && r.group !== 'nudi' && !r.open ? .55 : 1);
+      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / Math.max(6, see * .4))) * shows * (r.open ? .6 : 1) * (r.near && r.group !== 'nudi' && !r.open ? .55 : 1);
       if (!s.res && r.far < 60) named.push([r, size, shows]); else dropName(r);
       if (close && !r.open && r.far < nd && onScreen(r) && !hiddenBy(r)) { nd = r.far; near = r; }
     }

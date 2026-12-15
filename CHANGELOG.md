@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.23.9
+- Species orbs come out of the murk as you swim towards them, instead of popping into view: the 3D bubble now fades into the water like everything else, orbs are made a little beyond where you can see, and they fade in over a longer distance in clear water.
+
 ## 1.23.8
 - Choose another reserve, in the middle of the 3D view's bar (in line with the others on a narrower screen): back to the map with all the marine reserves shown, to pick the next.
 - The sound sliders tuck away by themselves: a moment after you let go of one, or when the mouse leaves them, or after 5 seconds if they're left alone. The note opens them again.
