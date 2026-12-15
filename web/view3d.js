@@ -104,10 +104,10 @@
     vec3 rock(vec2 p, float px, float steep) {
       mat2 m = mat2(.8, .6, -.6, .8); float big = patches(p / 17.) * .6 + patches(m * p / 6.) * .4;
       float small = mix(.5, patches(m * p / 1.7), 1. - smoothstep(.4, 1.2, px)) * .5 + mix(.5, patches(p / .55), 1. - smoothstep(.12, .4, px)) * .3 + mix(.5, patches(m * p / .16), 1. - smoothstep(.04, .12, px)) * .2;
-      vec3 c = mix(vec3(.15, .15, .16), vec3(.36, .36, .37), smoothstep(.25, .75, big)); // NZ rock: greywacke and basalt, near black to mid grey
-      c = mix(c, vec3(.22, .25, .21), smoothstep(.5, .85, patches(m * p / 9. + 40.)) * .55); // mottled: olive-grey with growth
-      c = mix(c, vec3(.29, .23, .22), smoothstep(.55, .9, patches(p / 13. + 80.)) * .4); // a little rust-grey staining
-      c = mix(c, vec3(.48, .47, .45), smoothstep(.6, .9, patches(m * p / 4. + 120.)) * .35); // paler flecks of stone
+      vec3 c = mix(vec3(.21, .21, .22), vec3(.45, .45, .46), smoothstep(.25, .75, big)); // NZ rock: greywacke and basalt, near black to mid grey
+      c = mix(c, vec3(.29, .32, .27), smoothstep(.5, .85, patches(m * p / 9. + 40.)) * .55); // mottled: olive-grey with growth
+      c = mix(c, vec3(.37, .31, .29), smoothstep(.55, .9, patches(p / 13. + 80.)) * .4); // a little rust-grey staining
+      c = mix(c, vec3(.56, .55, .53), smoothstep(.6, .9, patches(m * p / 4. + 120.)) * .35); // paler flecks of stone
       return c * (.72 + .56 * small) * mix(1., .72, smoothstep(.4, 1.6, steep));
     }
   `;
@@ -118,7 +118,8 @@
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, CONT);
       s.vertexShader = 'uniform float uMid; varying float vH, vD; varying vec2 vXZ, vTilt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = position.y + uMid; vXZ = position.xz; vTilt = -normal.xz / (abs(normal.y) < .1 ? .1 : normal.y); vD = length((modelViewMatrix * vec4(transformed, 1.)).xyz);');
-      s.fragmentShader = 'uniform float uStep, uEye, uWetSee, uAerS, uAerOn; uniform vec3 uWet; uniform vec2 uAerC; uniform sampler2D uAer; varying float vH, vD; varying vec2 vXZ, vTilt;\n' + ROCK + s.fragmentShader.replace('#include <fog_fragment>', `#include <fog_fragment>
+      s.fragmentShader = 'uniform float uStep, uEye, uWetSee, uAerS, uAerOn; uniform vec3 uWet; uniform vec2 uAerC; uniform sampler2D uAer; varying float vH, vD; varying vec2 vXZ, vTilt;\n' + ROCK + s.fragmentShader.replace('#include <fog_fragment>', `if (uAerOn > 0.) { float dry = smoothstep(-.3, .5, vH); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(gl_FragColor.rgb, diffuseColor.rgb, .45) * .85, dry); } // dry land while swimming: the two lights together wash the photo out and shade slopes hard, so half the shading and a little dimmer
+        #include <fog_fragment>
         if (uEye > 0. && vH < 0.) { float under = vD * -vH / (uEye - vH); gl_FragColor.rgb = mix(gl_FragColor.rgb, uWet, clamp(under / uWetSee, 0., 1.)); } // from above, the seabed fades with the water it's seen through, as it does underwater`).replace('#include <color_fragment>', `#include <color_fragment>
         if (uRock > 0. && vH < 0.) { float px = max(length(dFdx(vXZ)), length(dFdy(vXZ))); diffuseColor.rgb = rock(vXZ, px, length(vTilt));
           diffuseColor.rgb *= 1. + caustic(vXZ, px, vH) * mix(.6, .3, smoothstep(.4, 1.6, length(vTilt))) * vec3(.95, 1., 1.05); } // light, less on steep sides
@@ -448,7 +449,7 @@
   const MOVES = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'dive', KeyC: 'dive', ShiftLeft: 'fast', ShiftRight: 'fast', KeyQ: 'up' };
   const letGo = () => { held.clear(); stick.x = stick.y = 0; const k = $('v3dStick'); if (k) k.firstChild.style.transform = ''; };
   /* Flecks drifting by underwater: nearly the colour of the sea, so you only just see them. A box of them round you, wrapping as you swim */
-  const FLECK = { n: 2600, box: 12 };
+  const FLECK = { n: 1500, box: 12 };
   function flecks(v, s, now, mk) {
     let f = v.flecks;
     if (!f) {
@@ -458,7 +459,7 @@
       f.userData.base = B; f.frustumCulled = false; f.renderOrder = 4; v.scene.add(f);
     }
     f.visible = s.h < 0 && !!v.scene.fog; if (!f.visible) return;
-    f.material.color.copy(v.scene.fog.color).lerp(new THREE.Color(0xffffff), .18); f.material.opacity = .45 + .3 * mk; // more of them to see in murky water
+    f.material.color.copy(v.scene.fog.color).lerp(new THREE.Color(0xffffff), .18); f.material.opacity = .5 + .3 * mk; // more of them to see in murky water
     const B = f.userData.base, P = f.geometry.attributes.position.array, t = now / 1000 % 3600, cam = v.camera.position, W = FLECK.box, h = W / 2;
     const dx = t * .06, dy = -t * .015, dz = t * .03; // a slow current, and sinking a little
     for (let i = 0; i < B.length; i += 3) {
@@ -622,7 +623,7 @@
     const u = v.water.material.uniforms; v.water.position.set(s.x, -b.mid * v3.exag, s.z); v.weed.userData.sea.value = v.water.position.y;
     u.uT.value = now / 1000 % 3600; CONT.uT.value = u.uT.value; /* the seabed's light keeps time with the surface */ u.uUnder.value = s.h < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear;
     if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
-    lifeStep(now); cardStep(now); miniMap(); v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag);
+    lifeStep(now); cardStep(now); miniMap(); v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag, model.life && model.life.kinds);
     if (now - s.hud > 100) {
       s.hud = now; breathHud(s); $('v3dHud').classList.toggle('ashore', !!g && g[0] >= 0); // no mask on dry land
       $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : !g || g[0] + SWIM.tall <= SWIM.eye ? 'At the surface' : g[0] < 0 ? 'Wading' : 'On the shore') + '</b>' + (g && g[0] >= 0 ? ' · ground ' + g[0].toFixed(1) + ' m above the sea' : g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here') + (model.tide ? ' · high tide, +' + model.tide + ' m' : '');

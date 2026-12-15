@@ -21,9 +21,9 @@ window.DiveFX = (() => {
   const drawIcon = (g, k, x, y, size, col) => { g.save(); g.translate(x - size / 2, y - size / 2); g.scale(size / 24, size / 24); g.strokeStyle = col; g.lineWidth = 2.4; g.lineCap = g.lineJoin = 'round'; for (const d of ICONS[k] || []) g.stroke(new Path2D(d)); g.restore(); };
   const hash = (i, j, k) => { const h = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return h - Math.floor(h); };
 
-  /* Kelp, Ecklonia radiata: a stiff stalk, then a flat frond with side blades along it, in sections that bend in a wave travelling up
+  /* Seaweed, from what's been recorded in the reserve. Kelp, Ecklonia radiata: a stiff stalk, then a flat frond with side blades along it, in sections that bend in a wave travelling up
      the plant, so the tips snake about more than the base. One plant is 1 tall (y 0 to 1) and set to size and place per copy */
-  function kelpShape(THREE) {
+  function build(THREE, draw) { // a plant's shape from the ribbons draw(strip, range) lays out
     const P = [], C = [], I = [];
     const strip = (pts, wid, side, shade) => { // a ribbon through pts, wid wide at each, across side(i)
       const o = P.length / 3;
@@ -32,6 +32,11 @@ window.DiveFX = (() => {
       for (let i = 0; i < pts.length - 1; i++) { const v = o + i * 2; I.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
     };
     const range = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+    draw(strip, range);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+    return g;
+  }
+  function kelpShape(THREE) { return build(THREE, (strip, range) => {
     // the stalk: two narrow ribbons crossed, dark
     const stalk = range(5, t => [0, t * .42, 0]), sw = range(5, t => .03 - t * .01);
     strip(stalk, sw, () => [1, 0, 0], t => .45 + t * .1); strip(stalk, sw, () => [0, 0, 1], t => .45 + t * .1);
@@ -42,11 +47,70 @@ window.DiveFX = (() => {
       const y0 = .5 + j * .068, L = .26 * (1 - Math.abs(j - 2.5) / 5.5), dx = sd, dy = .45, n = Math.hypot(dx, dy), ux = dx / n, uy = dy / n, zt = (j % 2 ? .06 : -.06) * sd;
       strip(range(5, t => [sd * .035 + ux * L * t, y0 + uy * L * t, zt * t + Math.sin(t * 14 + j) * .01]), range(5, t => .012 + .05 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), .5)), () => [-uy, ux, 0], t => .8 + t * .35);
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
-    return g;
+  }); }
+  /* The other seaweeds, drawn the same way, each 1 tall. Bush: Carpophyllum, Sargassum and their kind, stems from one holdfast with
+     small blades all along. Strap: Lessonia and bull kelp, broad straps from a short stalk. Tall: giant kelp, Macrocystis, stipes to
+     the surface with blades along them (set to the water's depth). Tuft: low turfs of red and coralline weed, or Codium. Sheet: sea
+     lettuce, Ulva. Grass: seagrass, Zostera */
+  const across = (a) => () => [-Math.sin(a), 0, Math.cos(a)];
+  const bushShape = (THREE) => build(THREE, (strip, range) => {
+    for (let s = 0; s < 7; s++) {
+      const a = s * 1.05 + .3 * Math.sin(s * 3), lean = .12 + .08 * (s % 3), H = .7 + .3 * (s * .37 % 1), ca = Math.cos(a), sa = Math.sin(a);
+      const at = (t) => [ca * lean * t + .03 * Math.sin(t * 9 + s), H * t, sa * lean * t + .03 * Math.cos(t * 7 + s)];
+      strip(range(8, at), range(8, t => .03 * (1 - t * .5)), across(a), t => .55 + t * .4);
+      for (let j = 1; j < 9; j++) for (const sd of [-1, 1]) { const b = at(j / 9.5);
+        strip(range(2, u => [b[0] - sd * sa * .09 * u, b[1] + .05 * u, b[2] + sd * ca * .09 * u]), range(2, u => .035 * (1 - u * .6)), () => [ca, 0, sa], u => .7 + u * .3); }
+    }
+  });
+  const strapShape = (THREE) => build(THREE, (strip, range) => {
+    const stalk = range(3, t => [0, t * .2, 0]), sw = range(3, () => .04);
+    strip(stalk, sw, () => [1, 0, 0], () => .45); strip(stalk, sw, () => [0, 0, 1], () => .45);
+    for (let s = 0; s < 6; s++) { const a = s * 1.05 + .4 * Math.sin(s * 5), ca = Math.cos(a), sa = Math.sin(a);
+      strip(range(10, t => [ca * (.04 + .3 * t * t), .18 + .8 * t * (.85 + .15 * (s % 2)), sa * (.04 + .3 * t * t) + Math.sin(t * 20 + s) * .01]),
+        range(10, t => .02 + .1 * Math.sin(Math.PI * Math.min(1, .12 + t * .92))), across(a), t => .6 + t * .4); }
+  });
+  const tallShape = (THREE) => build(THREE, (strip, range) => {
+    for (let s = 0; s < 3; s++) {
+      const a = s * 2.1, at = (t) => [Math.cos(a) * .06 + .1 * Math.sin(t * 5 + s), t, Math.sin(a) * .06 + .1 * Math.cos(t * 4 + s)];
+      strip(range(16, at), range(16, () => .012), () => [1, 0, 0], () => .5);
+      for (let j = 1; j < 26; j++) { const b = at(j / 26), d = j * 2.4 + s, dx = Math.cos(d), dz = Math.sin(d);
+        strip(range(3, u => [b[0] + dx * .32 * u, b[1] + .015 * u, b[2] + dz * .32 * u]), range(3, u => .02 + .07 * Math.sin(Math.PI * Math.min(1, .15 + u * .9))), () => [-dz, 0, dx], u => .7 + u * .3); }
+    }
+  });
+  const tuftShape = (THREE) => build(THREE, (strip, range) => {
+    for (let s = 0; s < 10; s++) { const a = s * 2.4, lean = .25 + .2 * (s % 3) / 2, H = .7 + .3 * (s * .61 % 1), ca = Math.cos(a), sa = Math.sin(a);
+      strip(range(4, t => [ca * lean * t, H * t, sa * lean * t]), range(4, t => .12 * (1 - t * .6)), across(a), t => .65 + t * .35); }
+  });
+  const sheetShape = (THREE) => build(THREE, (strip, range) => {
+    for (let s = 0; s < 4; s++) { const a = s * 1.6, ca = Math.cos(a), sa = Math.sin(a);
+      strip(range(8, t => [ca * .3 * t, .9 * t, sa * .3 * t + .05 * Math.sin(t * 9 + s)]), range(8, t => .06 + .4 * Math.sin(Math.PI * Math.min(1, .1 + t))), across(a), t => .75 + t * .25); }
+  });
+  const grassShape = (THREE) => build(THREE, (strip, range) => {
+    for (let s = 0; s < 8; s++) { const a = s * 2.4, lean = .08 + .1 * (s % 3), ca = Math.cos(a), sa = Math.sin(a);
+      strip(range(6, t => [ca * lean * t * t, (.7 + .3 * (s * .43 % 1)) * t, sa * lean * t * t]), range(6, () => .05), across(a), t => .7 + t * .3); }
+  });
+  // Which shape and colours for a seaweed recorded in the reserve, by its genus. d: depths it grows at (m); h: its height (m)
+  const RULES = [
+    { re: /^Ecklonia/, shape: 'kelp', cols: [0x8a6420, 0x7a561c, 0x9a7428, 0x6e4c18, 0xa07a30], d: [1.2, 40], h: [.7, 1.6] },
+    { re: /^Carpophyllum/, shape: 'bush', cols: [0x5a4416, 0x4a3812, 0x66501c], d: [1.2, 25], h: [.5, 1.4] },
+    { re: /^(Sargassum|Cystophora|Landsburgia|Xiphophora|Marginariella|Halopteris|Zonaria|Dictyota|Glossophora|Hormosira|Carpomitra)/, shape: 'bush', cols: [0x8e6e24, 0x9c7c2c, 0x7a5e1e], d: [.8, 30], h: [.3, 1] },
+    { re: /^Macrocystis/, shape: 'tall', cols: [0xa07e2c, 0x8e6c24, 0xb08a34], d: [3, 30] },
+    { re: /^(Lessonia|Durvillaea|Undaria)/, shape: 'strap', cols: [0x3e2c12, 0x4c3816, 0x5a4418], d: [.6, 20], h: [.6, 1.4] },
+    { re: /^(Corallina|Amphiroa|Arthrocardia|Jania|Haliptilon|Lithothamnion|Hydrolithon|Lithophyllum|Sporolithon)/, shape: 'tuft', cols: [0xc98c9c, 0xb67888, 0xd6a2ae], d: [.4, 40], h: [.1, .25] },
+    { re: /^(Plocamium|Pterocladia|Gigartina|Sarcothalia|Champia|Rhodymenia|Osmundaria|Delisea|Euptilota|Ballia|Pachymenia|Curdiea|Adamsiella|Laurencia|Gelidium|Hymenena|Asparagopsis|Callophyllis|Pyropia|Porphyra|Gracilaria|Hymenocladia|Melanthalia|Echinothamnion|Polysiphonia|Ceramium|Griffithsia|Craspedocarpus|Schizymenia|Kallymenia|Lenormandia|Vidalia|Dasyclonium|Apoglossum|Phacelocarpus|Microcladia|Cladhymenia|Gloiosaccion|Rhodophyllis|Nancythalia|Streblocladia)/, shape: 'tuft', cols: [0x8a2a32, 0x9c3a3c, 0x72202a, 0xa84a48], d: [.4, 40], h: [.15, .4] },
+    { re: /^Ulva/, shape: 'sheet', cols: [0x4e9a2a, 0x5ca838, 0x448a26], d: [.3, 10], h: [.15, .45] },
+    { re: /^(Codium|Caulerpa|Chaetomorpha)/, shape: 'tuft', cols: [0x2e5a24, 0x3a6a2a, 0x46782e], d: [.4, 30], h: [.15, .4] },
+    { re: /^(Zostera|Halophila)/, shape: 'grass', cols: [0x4a7a2a, 0x5a8a34, 0x3e6a24], d: [.3, 5], h: [.25, .6] },
+  ];
+  const SMALL = { tuft: 1, sheet: 1, grass: 1 };
+  function mixFor(kinds) { // [cumulative share, rule]: each seaweed recorded here, by the square root of how many records of it
+    const w = new Map();
+    if (kinds) for (const k of kinds.values()) if (k.group === 'weed') { const r = RULES.find(r => r.re.test(k.name || '')); if (r) w.set(r, (w.get(r) || 0) + Math.sqrt(k.n || 1)); }
+    if (!w.size) for (const [i, v] of [[0, 3], [1, 2], [5, 2], [6, 1]]) w.set(RULES[i], v); // nothing recorded (or Sea life off): what most NZ reefs have
+    let sum = 0; const out = []; for (const [r, v] of w) { sum += v; out.push([sum, r]); } for (const o of out) o[0] /= sum; return out;
   }
   function weed(THREE, wet) { // wet: the seabed's { uEye, uWetSee, uWet }, so the weed fades the same seen from above the surface
-    const N = 300, CELL = 3.5, R = 42, geo = kelpShape(THREE);
+    const CAP = 400, CELL = 3.5, R = 42;
     const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: true, vertexColors: true }), uT = { value: 0 }, uSea = { value: 0 };
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, wet, { uT, uSea });
@@ -62,32 +126,39 @@ window.DiveFX = (() => {
         'transformed.z += cos(uT * 1.3 + ph * 1.7 - y * 5.) * .07 * k;\n' +
         'transformed.y -= abs(sw - .5) * .18 * k * k;'); // bowing as it leans
     };
-    const mesh = new THREE.InstancedMesh(geo, mat, N), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
-    const COLS = [0x8a6420, 0x7a561c, 0x9a7428, 0x6e4c18, 0xa07a30]; // Ecklonia's golden browns
-    mesh.count = 0; mesh.frustumCulled = false; mesh.userData.sea = uSea; let at = null;
-    mesh.userData.step = (x, z, t, ground, baseY, exag) => {
+    const geos = { kelp: kelpShape(THREE), bush: bushShape(THREE), strap: strapShape(THREE), tall: tallShape(THREE), tuft: tuftShape(THREE), sheet: sheetShape(THREE), grass: grassShape(THREE) };
+    const group = new THREE.Group(), meshes = {}, m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+    for (const k in geos) { const ms = meshes[k] = new THREE.InstancedMesh(geos[k], mat, CAP); ms.setColorAt(0, col.setHex(0xffffff)); ms.count = 0; ms.frustumCulled = false; group.add(ms); }
+    group.userData.sea = uSea; let at = null, mix = null, seen, seenN = -1;
+    group.userData.step = (x, z, t, ground, baseY, exag, kinds) => { // kinds: the sea life recorded here (sealife.js), for which seaweeds
       uT.value = t;
+      if (kinds !== seen || (kinds ? kinds.size : 0) !== seenN) { seen = kinds; seenN = kinds ? kinds.size : 0; mix = mixFor(kinds); at = null; }
       if (at && Math.hypot(x - at[0], z - at[1]) < 8) return;
-      at = [x, z]; let n = 0;
+      at = [x, z]; const n = {}; for (const k in meshes) n[k] = 0;
       const i0 = Math.floor((x - R) / CELL), i1 = Math.floor((x + R) / CELL), j0 = Math.floor((z - R) / CELL), j1 = Math.floor((z + R) / CELL);
-      for (let i = i0; i <= i1 && n < N; i++) for (let j = j0; j <= j1 && n < N; j++) {
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
         const cx = (i + .5) * CELL, cz = (j + .5) * CELL;
         if ((cx - x) ** 2 + (cz - z) ** 2 > R * R) continue;
-        const bed = sm(.45, .7, .5 + .35 * Math.sin(cx * .031 + 2) * Math.sin(cz * .027 - 1) + .15 * Math.sin((cx - cz) * .05)); // kelp beds and bare patches
+        const bed = sm(.45, .7, .5 + .35 * Math.sin(cx * .031 + 2) * Math.sin(cz * .027 - 1) + .15 * Math.sin((cx - cz) * .05)); // weed beds and bare patches
         if (hash(i, j, 0) > bed * .9) continue;
         const many = 1 + Math.floor(hash(i, j, 1) * 3);
-        for (let k = 0; k < many && n < N; k++) {
-          const wx = cx + (hash(i, j, 2 + k) - .5) * CELL, wz = cz + (hash(i, j, 7 + k) - .5) * CELL, g = ground(wx, wz);
-          if (!g || g[0] > -1.2) continue; // only under water, and not in the shallows
-          const tall = Math.min(.7 + hash(i, j, 12 + k) * .9, -g[0] - .5); // up to about 1.6 m
-          p.set(wx, baseY(g[0], g), wz); q.setFromAxisAngle(up, hash(i, j, 17 + k) * 6.28); sc.set(tall, tall * exag, tall);
-          mesh.setMatrixAt(n, m.compose(p, q, sc)); mesh.setColorAt(n, col.setHex(COLS[Math.floor(hash(i, j, 22 + k) * COLS.length)])); n++;
+        for (let k = 0; k < many * 3; k++) {
+          const u = hash(i, j, 40 + k * 7), r = (mix.find(o => u <= o[0]) || mix[mix.length - 1])[1];
+          if (k >= many && !SMALL[r.shape]) continue; // low turfs grow thicker
+          if (n[r.shape] >= CAP) continue;
+          const wx = cx + (hash(i, j, 41 + k * 7) - .5) * CELL, wz = cz + (hash(i, j, 42 + k * 7) - .5) * CELL, g = ground(wx, wz);
+          if (!g || -g[0] < r.d[0] || -g[0] > r.d[1]) continue; // only under water, at the depths it grows
+          let tall, wide;
+          if (r.shape === 'tall') { tall = Math.min(-g[0] - .3, 18); wide = 1.3; } // giant kelp reaches the surface
+          else tall = wide = Math.min(r.h[0] + hash(i, j, 43 + k * 7) * (r.h[1] - r.h[0]), -g[0] - .3);
+          p.set(wx, baseY(g[0], g), wz); q.setFromAxisAngle(up, hash(i, j, 44 + k * 7) * 6.28); sc.set(wide, tall * exag, wide);
+          const ms = meshes[r.shape]; ms.setMatrixAt(n[r.shape], m.compose(p, q, sc)); ms.setColorAt(n[r.shape]++, col.setHex(r.cols[Math.floor(hash(i, j, 45 + k * 7) * r.cols.length)]));
         }
       }
-      mesh.count = n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      for (const k in meshes) { const ms = meshes[k]; ms.count = n[k]; ms.instanceMatrix.needsUpdate = true; ms.instanceColor.needsUpdate = true; }
     };
-    mesh.userData.done = () => { geo.dispose(); mat.dispose(); };
-    return mesh;
+    group.userData.done = () => { for (const k in geos) geos[k].dispose(); mat.dispose(); };
+    return group;
   }
 
   /* A splash across the screen: bubbles rising as you go under, drops running down as you come up */

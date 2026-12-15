@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22.0
+- More seaweeds than just Ecklonia, chosen from those recorded in the reserve you dive, in proportion to how often each has been seen: bushy Carpophyllum and Sargassum, strap-bladed Lessonia and bull kelp, giant kelp reaching the surface, low red and pink coralline turf, Codium, sea lettuce and seagrass in the shallows. Each grows only at the depths it does. With Sea life off, or nothing recorded, you get a mix most New Zealand reefs have.
+- The grey seabed is a little lighter.
+- Land seen while swimming is softer: less glaring on sunlit slopes and less harsh in the shade.
+- Fewer drifting particles than 1.21.7 (1,500, from 2,600), a touch more visible each, to go easier on the graphics card.
+
 ## 1.21.7
 - The seabed is grey to black, as New Zealand rock mostly is, mottled with olive, rust-grey and paler patches, instead of brown.
 - Nearly three times as many particles drift by underwater, a little bigger and easier to see.
