@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.20.0
+- Once you find one of a group, such as fish or seaweeds, its icon shows by it in the list. Find every kind of a group in a reserve for a cheer.
+- Seaweed sways on the seabed, in beds with sand between.
+- A splash as you dive under and as you come back up.
+- Patches of sea are choppy, with whitecaps and a bob at the surface, and patches are murky, where you see less far.
+- Music, if you want it: the ♪ button by the dive safety triangle. Off to begin with.
+
 ## 1.19.1
 - Resting between dives takes 20 seconds at most. A full 20 second dive needs 8 seconds, where it needed 40.
 - Too many dives without resting now does stop you diving for a moment, about 12 seconds, as it was meant to.

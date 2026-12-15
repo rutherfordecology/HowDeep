@@ -11,7 +11,7 @@
    Needs depth-data.js (toNztm). */
 (() => {
   // Bright, to show up underwater
-  const GROUPS = { nudi: ['Nudibranchs', '#ffd400'], fish: ['Fish', '#ffa62b'], shell: ['Shellfish & snails', '#d9a3ff'], other: ['Other sea life', '#ff6f69'], weed: ['Seaweeds', '#a5e65a'], mammal: ['Sea mammals', '#ffffff'], bird: ['Birds, at the surface', '#5b9bff'] };
+  const GROUPS = { nudi: ['Nudibranchs', '#ffd400', '🐌', 'nudibranchs'], fish: ['Fish', '#ffa62b', '🐟', 'fish'], shell: ['Shellfish & snails', '#d9a3ff', '🐚', 'shellfish and snails'], other: ['Other sea life', '#ff6f69', '🦀', 'other sea life'], weed: ['Seaweeds', '#a5e65a', '🌿', 'seaweeds'], mammal: ['Sea mammals', '#ffffff', '🦭', 'sea mammals'], bird: ['Birds, at the surface', '#5b9bff', '🐦', 'birds'] }; // name, colour, icon, and the name in a sentence
   const R = 800, AGAIN = 450, APART = 40, ACC = 150;
   const INAT = '50c9509d-22c7-4a22-a47d-8c48425ef4a7', EBIRD = '4fa7b334-ce0d-4e88-aaae-2e0c138d049e';
   const PHYLA = [44, 52, 54, 50, 43, 105, 42, 53, 110, 106, 98, 36].map(k => '&phylumKey=' + k).join('');

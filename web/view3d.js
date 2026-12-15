@@ -50,9 +50,10 @@
       '<div class="v3d-dim" id="v3dDim"></div><div class="v3d-air" id="v3dAir" hidden><b></b><span></span></div>' +
       '<div class="v3d-kg" role="group" aria-label="Weights"><button type="button" id="v3dLess" aria-label="1 kg less weight" title="1 kg less ( [ )">−</button><span><b id="v3dKg"></b> weights</span><button type="button" id="v3dMore" aria-label="1 kg more weight" title="1 kg more ( ] )">+</button></div>' +
       '<button class="v3d-safe" type="button" id="v3dSafe" aria-label="Dive safety" aria-haspopup="dialog" title="Dive safety"><svg viewBox="0 0 48 43" aria-hidden="true"><path d="M24 3 45 40H3Z" fill="#ffd23f" stroke="#17242c" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 15v12" stroke="#17242c" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="33.5" r="2.6" fill="#17242c"/></svg></button>' +
-      '<i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-pop" id="v3dPop" role="status" hidden></div><div class="v3d-card" id="v3dCard" hidden></div><div class="v3d-medal" id="v3dMedal" role="status" hidden></div></div></div>' +
+      '<button class="v3d-music" type="button" id="v3dMusic" aria-pressed="false" aria-label="Music" title="Music">♪</button><i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-pop" id="v3dPop" role="status" hidden></div><div class="v3d-card" id="v3dCard" hidden></div><div class="v3d-medal" id="v3dMedal" role="status" hidden></div></div></div>' +
       '<div class="v3d-foot"><div class="v3d-key" id="v3dKey"></div><div id="v3dFoot"></div></div>';
     document.body.appendChild(el);
+    $('v3dMusic').onclick = () => { const on = !DiveFX.playing(), b = $('v3dMusic'); DiveFX.music(on); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.blur(); };
     $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
     $('v3dClose').onclick = close3d;
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('v3d').hidden) { if (document.querySelector('dialog[open]')) return; if (caught) uncatch(); else if (swim) stopSwim(); else close3d(); } });
@@ -450,10 +451,13 @@
           vec2 d = vec2(cos(a), sin(a)); float k = 6.2832 / len;
           slope += d * cos(dot(p, d) * k + uT * sqrt(9.8 * k)) * steep * (1. - smoothstep(.15, .5, px / len));
         }
+        ${DiveFX.CHOP}
         void main() {
+          float ch = chop(vW.xz);
           vec2 p = vW.xz; float px = max(length(dFdx(p)), length(dFdy(p)));
           p += .35 * vec2(sin(p.y * .9 + uT * .5), sin(p.x * .8 - uT * .4)) + 1.6 * vec2(sin(p.y * .13), sin(p.x * .11)); // bent, so they don't line up in rows
           wave(p, px, .5, 9., .07); wave(p, px, 1.3, 5.3, .07); wave(p, px, -.3, 3.1, .08); wave(p, px, 2.1, 1.9, .08); wave(p, px, .9, 1.1, .08); wave(p, px, -1.1, .63, .07);
+          slope *= 1. + 1.8 * ch; // rougher in the choppy patches
           vec3 n = normalize(vec3(-slope.x, 1., -slope.y)), v = normalize(cameraPosition - vW);
           float dist = length(cameraPosition - vW); vec3 c; float a;
           if (uUnder < .5) {
@@ -461,6 +465,7 @@
             c = mix(vec3(.10, .40, .52), uSky, clamp(f * 1.1, 0., .85)) + dot(slope, vec2(-.6, -.6)) * 1.1;
             a = mix(.34, .93, clamp(f * 1.5, 0., 1.)) + abs(slope.x + slope.y) * .6;
             c += glint * .8; a += glint;
+            float cap = ch * smoothstep(.16, .3, abs(slope.x + slope.y)); c = mix(c, vec3(.95), cap * .6); a = max(a, cap * .8); // whitecaps
           } else {
             float up = clamp(dot(-n, v), 0., 1.), net = smoothstep(.10, .0, abs(slope.x + slope.y * .7)); // the bright net light makes on it
             c = mix(uFog * 1.15, vec3(.80, .95, .98), smoothstep(.25, .95, up) * .75) + net * .16 + dot(slope, vec2(.5, .5)) * .5;
@@ -484,6 +489,7 @@
     placeFence(); swim.res = fenceAt(swim.x, swim.z); $('v3dAir').hidden = !swim.res; weigh(0); breathHud(swim); // started in a marine reserve: its challenge, inside its boundary. Anywhere else is just exploring
     CONT.uRock.value = 1; $('v3dFoot').textContent = (model.foot || '').replace(/^Paler[^.]*\. /, ''); v.controls.enabled = false; c.fov = 70; c.near = .1; c.updateProjectionMatrix();
     v.water = waterMesh(); v.water.scale.setScalar(Math.min(4e4, c.far)); v.scene.add(v.water); if (v.sea) v.sea.visible = false;
+    v.weed = DiveFX.weed(THREE); v.scene.add(v.weed);
     letGo(); $('v3dInfo').hidden = true; $('v3dHud').hidden = false; $('v3d').classList.add('swimming');
     $('v3dAsk').querySelector('.k').innerHTML = '<b>E</b> or click: ' + (swim.res ? 'what is it?' : 'see more'); $('v3dAsk').querySelector('.t').textContent = swim.res ? 'Tap it: what is it?' : 'Tap it to see more';
     flash(swim.res ? '<small>Dive Challenge</small>' + esc(swim.res.short) + ' Marine Reserve' + '<small>Find its sea life for points, inside the yellow boundary. You have ' + DIVE.air + ' seconds of breath</small>'
@@ -500,6 +506,7 @@
     v.controls.target.copy(w.target); v.controls.enabled = true; v.controls.update();
     v.scene.fog = null; if (v.sea) v.sea.visible = true; background();
     v.scene.remove(v.water); v.water.geometry.dispose(); v.water.material.dispose(); v.water = null;
+    v.scene.remove(v.weed); v.weed.userData.done(); v.weed = null; DiveFX.music(false); $('v3dMusic').classList.remove('on'); $('v3dMusic').setAttribute('aria-pressed', false);
     $('v3dHud').hidden = true; $('v3d').classList.remove('swimming'); $('v3dSwim').textContent = 'Swim';
     lodSoon();
   }
@@ -536,21 +543,25 @@
     if (s.res) breathe(s, dt, fast && (len > .1 || down || up));
     const c = v.camera, y = standY(s.h, g), cp = Math.cos(s.pitch);
     c.position.set(s.x, y, s.z);
+    const ch = DiveFX.chop(s.x, s.z), mk = DiveFX.murk(s.x, s.z); s.clear = 1 - .55 * mk; // patches of choppy and murky sea
+    if (s.h >= -.3 && !calm.matches) c.position.y += Math.sin(now / 650) * .18 * ch; // bobbing in the chop
     v.controls.target.set(s.x - sin * cp * 10, y + Math.sin(s.pitch) * 10, s.z - cos * cp * 10); c.lookAt(v.controls.target);
     if (s.dizzy && !calm.matches) { c.rotateZ(Math.sin(now / 900) * .16 * s.dizzy); c.rotateY(Math.sin(now / 1300) * .07 * s.dizzy); }
     // Underwater: blue closing in, darker with depth; above, a surface you can see
     if (s.h < 0) {
       if (!v.scene.fog) v.scene.fog = new THREE.Fog(0, 1, SWIM.see);
-      v.scene.fog.color.setHex(0x3f9dba).lerp(new THREE.Color(0x0c3348), Math.min(1, -s.h / 30));
+      v.scene.fog.color.setHex(0x3f9dba).lerp(new THREE.Color(0x0c3348), Math.min(1, -s.h / 30)).lerp(new THREE.Color(0x4f7d68), .45 * mk); v.scene.fog.far = SWIM.see * s.clear;
     } else v.scene.fog = null;
+    const wet = s.h < -.15 ? true : s.h > 0 ? false : s.wet; if (s.wet != null && wet !== s.wet && !calm.matches) DiveFX.splash($('v3dHud'), wet); s.wet = wet; // a splash, going in and coming out
     background();
     const u = v.water.material.uniforms; v.water.position.set(s.x, -b.mid * v3.exag, s.z);
-    u.uT.value = now / 1000 % 3600; u.uUnder.value = s.h < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color);
+    u.uT.value = now / 1000 % 3600; u.uUnder.value = s.h < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear;
     if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
-    lifeStep(now); miniMap();
+    lifeStep(now); miniMap(); v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag);
     if (now - s.hud > 100) {
       s.hud = now; breathHud(s);
       $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : !g || g[0] + SWIM.tall <= SWIM.eye ? 'At the surface' : g[0] < 0 ? 'Wading' : 'On the shore') + '</b>' + (g && g[0] >= 0 ? ' · ground ' + g[0].toFixed(1) + ' m above the sea' : g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here') + (model.tide ? ' · high tide, +' + model.tide + ' m' : '');
+      const sea = s.h < 0 ? (mk > .5 ? 'murky water' : '') : ch > .5 ? 'choppy here' : ''; if (sea) $('v3dDepth').insertAdjacentText('beforeend', ' · ' + sea);
     }
   }
   /* The marine reserves' boundaries: a yellow band standing on the water and, while you swim, a curtain under it. A dive that starts in
@@ -672,7 +683,7 @@
       for (const r of L.list) if (r.x === undefined) settle(r);
       score(L);
     }
-    const above = s.h >= 0, see = above ? LIFE.seeBirds : LIFE.see, pxPerM = view.renderer.domElement.clientHeight / (2 * Math.tan(view.camera.fov * Math.PI / 360));
+    const above = s.h >= 0, see = above ? LIFE.seeBirds : LIFE.see * (s.clear || 1), pxPerM = view.renderer.domElement.clientHeight / (2 * Math.tan(view.camera.fov * Math.PI / 360));
     let near = null, nd = Infinity; const named = [];
     for (const r of L.list) {
       if (r.x == null) continue;
@@ -785,12 +796,17 @@
     if (res) finds.rate(e).catch(er => console.warn('points', er)).then(() => { if (caught === r) words(); if (gain && e.pts != null && swim && !(won && medalPts(e))) pop(e); if (swim && model && model.life === L) score(L); });
   }
   function uncatch() { if (!caught) return; caught = null; $('v3dCard').hidden = true; $('v3dCard').innerHTML = ''; $('v3dHud').classList.remove('carded'); }
+  const groupsWere = new Map(); // finds in each group last time, to see one fill up
   function score(L) { // how many kinds of each group you've found, of those with a marker
     const kinds = new Map(); for (const r of L.list) if (r.x != null && !outOf(r)) kinds.set(r.kind.name, r.kind.group);
     const all = [...kinds], res = swim.res, mine = finds.in(res && res.slug), has = new Set(mine.map(f => f.name)), got = (l) => l.filter(([n]) => has.has(n)).length, box = $('v3dLife');
     const html = '<strong class="mode' + (res ? ' res' : '') + '">' + (res ? 'Dive Challenge<small>' + esc(res.short) + ' Marine Reserve' + '</small>' : 'Exploring<small>' + (L.place ? 'Passing through ' + esc(L.place.short) : 'Outside the marine reserves') + '</small>') + '</strong>' +
       '<b>' + (all.length ? (res ? 'Found ' + got(all) + ' of ' + all.length + ' kinds here' : all.length + ' kinds recorded round here') : L.state === 'loading' ? 'Looking for sea life…' : L.state === 'error' ? 'Sea life didn’t load; trying again soon' : 'No sea life recorded here yet') + '</b>' +
-      Object.entries(L.groups).map(([g, [name, col]]) => { const l = all.filter(q => q[1] === g); return l.length ? '<span><i style="background:' + col + '"></i><u>' + name + '</u> ' + (res ? got(l) + '/' : '') + l.length + '</span>' : ''; }).join('');
+      Object.entries(L.groups).map(([g, [name, col, icon, few]]) => { // a group's icon once you've found one of it; all of it in a reserve, a cheer
+        const l = all.filter(q => q[1] === g); if (!l.length) return '';
+        const n = got(l), key = (res ? res.slug : '') + ':' + g, was = groupsWere.get(key), full = !!res && n === l.length; groupsWere.set(key, n);
+        if (full && was != null && was < n) setTimeout(() => { if (swim) flash('<small>Group complete!</small><b>' + icon + '</b> All the ' + few + ' here<small>Every kind recorded in this reserve</small>', 'gold', 4200); }, 3000);
+        return '<span' + (full ? ' class="full"' : '') + '>' + (n ? '<em class="ic' + (was === 0 ? ' new' : '') + '" title="' + esc(name) + '">' + icon + '</em>' : '<i style="background:' + col + '"></i>') + '<u>' + name + '</u> ' + (res ? n + '/' : '') + l.length + (full ? ' ✓' : '') + '</span>'; }).join('');
     if (res) finds.catchUp();
     const nud = mine.filter(f => f.group === 'nudi').length, medals = nud ? '<span class="medals" title="Nudibranch medals">' + medalArt.replace(/mdG/g, 'mdS') + '<b>' + nud + '</b> nudibranch medal' + (nud > 1 ? 's' : '') + '</span>' : '';
     const pts = res ? finds.total(res.slug) : 0, more = !res && !mine.length ? '' : '<div class="mine"><b>' + (res ? pts.toLocaleString('en-NZ') + ' point' + (pts === 1 ? '' : 's') : 'You’ve seen ' + mine.length + ' kind' + (mine.length > 1 ? 's' : '')) + '</b>' + medals + '<ol>' +
