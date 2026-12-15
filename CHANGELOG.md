@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.21.6
+- Seaweed no longer turns bright blue in the distance. Through water it goes dark olive first, then is lost in the water's colour, both underwater and looking down from the surface.
+
 ## 1.21.5
 - "Find out more" opens the species' Map tab on iNaturalist when there's nothing in About.
 
