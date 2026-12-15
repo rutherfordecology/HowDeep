@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.23.3
+- No hiss under the water: its rise and fall had been added on top of it, so a little got through even when it was off.
+- Under the water the treble goes the moment you're in, and everything, music too, gets more muffled the deeper you go, till by about 15 m it's only the bass (1,400 Hz at the surface, 700 Hz at 5 m, 350 Hz at 10 m, 160 Hz from 16 m).
+
 ## 1.23.2
 - Kinds that live in the shallows (most records within 10 m of the surface) are spread up to 300 m from a dive's logged spot, not 150 m, since the shallow strip is narrow; none are moved out of the reserve.
 - In a reserve's dive, only kinds recorded in that reserve are placed offshore.

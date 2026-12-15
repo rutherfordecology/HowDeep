@@ -174,9 +174,9 @@ window.DiveFX = (() => {
 
   /* Music: a slow, calm loop made as it plays (Web Audio): soft chords and a few bell notes, with an echo */
   let ac = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0, turn = 1, surf = null, surfF = null, surfMix = null, deep = null, waveT = 0;
-  const TOP = (w) => w ? 800 : 9000; // muffled under the water, bright out of it
-  const AIR = (w) => w ? -6 : 7, HISS = (w) => timer && !w ? .008 : 0; // out of the water: brighter, and a little hiss of spray over the waves
-  function under(w) { wet = w; if (!lp) return; const t = ac.currentTime; lp.frequency.setTargetAtTime(TOP(w), t, .12); shelf.gain.setTargetAtTime(AIR(w), t, .12); hiss.gain.setTargetAtTime(HISS(w), t, .25); surfMix.gain.setTargetAtTime(timer && !w ? 1 : 0, t, .15); deep.gain.setTargetAtTime(timer && w ? .55 : 0, t, .2); } // waves above, a muffled roar below
+  const TOP = (w) => w ? 1400 : 9000; // the treble gone the moment you're under; depth() takes it lower as you go down
+  const AIR = (w) => w ? -6 : 7, HISS = (w) => timer && !w ? 1 : 0; // out of the water: brighter, and a little hiss of spray over the waves
+  function under(w) { wet = w; if (!lp) return; const t = ac.currentTime; lp.frequency.setTargetAtTime(TOP(w), t, w ? .02 : .12); lastF = 0; shelf.gain.setTargetAtTime(AIR(w), t, .12); hiss.gain.setTargetAtTime(HISS(w), t, .25); surfMix.gain.setTargetAtTime(timer && !w ? 1 : 0, t, .15); deep.gain.setTargetAtTime(timer && w ? .55 : 0, t, .2); } // waves above, a muffled roar below
   const CHORDS = [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 61]], BELLS = [62, 64, 66, 69, 71, 74, 76, 78];
   function tone(m, t, len, vol, type) {
     const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = 440 * 2 ** ((m - 69) / 12);
@@ -206,6 +206,12 @@ window.DiveFX = (() => {
     for (const m of ch) { tone(m - 12, t, 5.6, .035, 'sine'); tone(m, t, 5.4, .02, 'sine'); tone(m + 12, t, 4.6, .006, 'sine'); }
     for (let i = 0; i < 4; i++) if (Math.random() < .55) tone(BELLS[Math.floor(Math.random() * BELLS.length)] + key, t + i * 1.2 + Math.random() * .2, 1.8, .05, 'sine');
   }
+  let lastF = 0;
+  function depth(d) { // under the water, d m down: the deeper, the more muffled, till by 15 m or so it's only the bass
+    if (!lp || !wet) return;
+    const f = Math.max(160, 1400 * 2 ** (-d / 5)); if (lastF && Math.abs(f - lastF) / f < .03) return; lastF = f;
+    const t = ac.currentTime; lp.frequency.setTargetAtTime(f, t, .25); shelf.gain.setTargetAtTime(-6 - Math.min(18, d), t, .25);
+  }
   function wave() { // one wave: up as it breaks, brighter the bigger it is, then the wash; the next after an uneven gap
     if (!timer) return;
     const t = ac.currentTime + .05, big = .6 + Math.random() * .4, rise = 1 + Math.random(), wash = 3 + Math.random() * 2.5, g = surf.gain, f = surfF.frequency;
@@ -225,8 +231,8 @@ window.DiveFX = (() => {
       out.connect(mix); out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(mix); low.connect(mix); mix.connect(lp); lp.connect(shelf); shelf.connect(ac.destination);
       const n = ac.createBuffer(1, ac.sampleRate * 6, ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const src = ac.createBufferSource(), hp = ac.createBiquadFilter(), sway = ac.createOscillator(), sg = ac.createGain(); src.buffer = n; src.loop = true; hp.type = 'highpass'; hp.frequency.value = 4500;
-      hiss = ac.createGain(); hiss.gain.value = 0; sway.frequency.value = .15; sg.gain.value = .006; sway.connect(sg); sg.connect(hiss.gain); // rising and falling, like waves
-      src.connect(hp); hp.connect(hiss); hiss.connect(ac.destination); src.start(); sway.start();
+      const hw = ac.createGain(); hw.gain.value = .008; hiss = ac.createGain(); hiss.gain.value = 0; sway.frequency.value = .15; sg.gain.value = .006; sway.connect(sg); sg.connect(hw.gain); // rising and falling, like waves; hiss switches it on and off, so none gets through under the water
+      src.connect(hp); hp.connect(hw); hw.connect(hiss); hiss.connect(ac.destination); src.start(); sway.start();
       // The waves: the same noise, low, swelling as each one breaks and dying away as it washes back
       surfF = ac.createBiquadFilter(); surfF.type = 'lowpass'; surfF.frequency.value = 450; surfF.Q.value = .3; surf = ac.createGain(); surf.gain.value = .08; surfMix = ac.createGain(); surfMix.gain.value = 0;
       src.connect(surfF); surfF.connect(surf); surf.connect(surfMix); surfMix.connect(ac.destination);
@@ -238,5 +244,5 @@ window.DiveFX = (() => {
     for (const n of [out, low]) { n.gain.cancelScheduledValues(ac.currentTime); n.gain.setTargetAtTime(.8, ac.currentTime, .5); }
     bars(); timer = setInterval(bars, 4800); under(wet); wave();
   }
-  return { murk, chop, CHOP, weed, splash, music, under, chime, svg, drawIcon, playing: () => !!timer };
+  return { murk, chop, CHOP, weed, splash, music, under, depth, chime, svg, drawIcon, playing: () => !!timer };
 })();
