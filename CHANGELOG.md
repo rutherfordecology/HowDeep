@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.21.2
+- The species card sits beside its bubble again, so it's out of the way of your aim. It keeps to the side it came out on, and stays on screen, instead of flipping sides as you turn.
+
 ## 1.21.1
 - The species card looks like a collectable card: a frame in its rarity's colour (silver common, green uncommon, blue scarce, purple rare, glowing gold very rare), the photo set into it, and its words on a deep-sea blue panel instead of white.
 

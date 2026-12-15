@@ -77,7 +77,7 @@
     contours(); key();
   }
   // Contours are drawn by the sheet's own shader, so they stay sharp at any zoom; where they'd crowd together they fade out
-  const CONT = { uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 }, uT: { value: 0 }, uEye: { value: -1 }, uWetSee: { value: 20 }, uWet: { value: null } }; // uWet's colour is made with the first sheet, once THREE is loaded // uEye: m above the sea, looking down into it while swimming; -1 otherwise
+  const CONT = { uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 }, uT: { value: 0 }, uEye: { value: -1 }, uWetSee: { value: 20 }, uWet: { value: null }, uAer: { value: null }, uAerC: { value: [0, 0] }, uAerS: { value: 3000 }, uAerOn: { value: 0 } }; // uAer: the aerial photo round you while swimming (see aerial) // uWet's colour is made with the first sheet, once THREE is loaded // uEye: m above the sea, looking down into it while swimming; -1 otherwise
   /* While swimming the seabed is rock coloured, not coloured by depth: browns and greys in patches, darker where it's steep. It's
      for looks: the LiDAR doesn't say what the bottom is made of. The grain is worked out in the shader, and goes once it's finer than the pixels */
   const ROCK = `
@@ -116,10 +116,16 @@
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, CONT);
       s.vertexShader = 'uniform float uMid; varying float vH, vD; varying vec2 vXZ, vTilt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = position.y + uMid; vXZ = position.xz; vTilt = -normal.xz / (abs(normal.y) < .1 ? .1 : normal.y); vD = length((modelViewMatrix * vec4(transformed, 1.)).xyz);');
-      s.fragmentShader = 'uniform float uStep, uEye, uWetSee; uniform vec3 uWet; varying float vH, vD; varying vec2 vXZ, vTilt;\n' + ROCK + s.fragmentShader.replace('#include <fog_fragment>', `#include <fog_fragment>
+      s.fragmentShader = 'uniform float uStep, uEye, uWetSee, uAerS, uAerOn; uniform vec3 uWet; uniform vec2 uAerC; uniform sampler2D uAer; varying float vH, vD; varying vec2 vXZ, vTilt;\n' + ROCK + s.fragmentShader.replace('#include <fog_fragment>', `#include <fog_fragment>
         if (uEye > 0. && vH < 0.) { float under = vD * -vH / (uEye - vH); gl_FragColor.rgb = mix(gl_FragColor.rgb, uWet, clamp(under / uWetSee, 0., 1.)); } // from above, the seabed fades with the water it's seen through, as it does underwater`).replace('#include <color_fragment>', `#include <color_fragment>
         if (uRock > 0. && vH < 0.) { float px = max(length(dFdx(vXZ)), length(dFdy(vXZ))); diffuseColor.rgb = rock(vXZ, px, length(vTilt));
           diffuseColor.rgb *= 1. + caustic(vXZ, px, vH) * mix(.6, .3, smoothstep(.4, 1.6, length(vTilt))) * vec3(.95, 1., 1.05); } // light, less on steep sides
+        if (uAerOn > 0. && vH > -.3) { // dry land coloured from the aerial photo, low-res; not on steep faces, which the photo, taken from above, only smears down
+          vec2 t = (vXZ - uAerC) / uAerS + .5; vec4 a = texture2D(uAer, vec2(t.x, 1. - t.y));
+          float lev = 1. - smoothstep(.8, 1.8, length(vTilt)), w = a.a * smoothstep(-.3, .5, vH) * lev * smoothstep(0., .06, min(min(t.x, t.y), min(1. - t.x, 1. - t.y)));
+          vec3 green = vec3(.36, .46, .27) * (.82 + .3 * patches(vXZ / 90.) + .12 * patches(vXZ / 23. + 7.)); // past the photo: generic grass and scrub, in patches, above the beach
+          diffuseColor.rgb = mix(diffuseColor.rgb, green, smoothstep(.5, 3., vH) * lev * .9);
+          diffuseColor.rgb = mix(diffuseColor.rgb, a.rgb * 1.1, w * .9); }
         if (uStep > 0.) {
           // metres of height a pixel covers: this triangle's, or its neighbourhood's if that's more, so a far line doesn't break up
           float px = max(max(fwidth(vH), abs(dot(vTilt, dFdx(vXZ))) + abs(dot(vTilt, dFdy(vXZ)))), 1e-5), off = abs(vH - floor(vH / uStep + .5) * uStep) / px;
@@ -538,7 +544,7 @@
     $('v3dAir').hidden = !swim.res; weigh(0); breathHud(swim); // started in a marine reserve: its challenge, inside its boundary. Anywhere else is just exploring
     CONT.uRock.value = 1; $('v3dFoot').textContent = (model.foot || '').replace(/^Paler[^.]*\. /, ''); v.controls.enabled = false; c.fov = 70; c.near = .1; c.updateProjectionMatrix();
     v.water = waterMesh(); v.water.scale.setScalar(Math.min(4e4, c.far)); v.scene.add(v.water); if (v.sea) v.sea.visible = false;
-    v.weed = DiveFX.weed(THREE); v.scene.add(v.weed);
+    v.weed = DiveFX.weed(THREE, { uEye: CONT.uEye, uWetSee: CONT.uWetSee, uWet: CONT.uWet }); v.scene.add(v.weed);
     letGo(); $('v3dInfo').hidden = true; $('v3dHud').hidden = false; $('v3d').classList.add('swimming');
     $('v3dAsk').querySelector('.k').innerHTML = '<b>E</b> or click: ' + (swim.res ? 'what is it?' : 'see more'); $('v3dAsk').querySelector('.t').textContent = swim.res ? 'Tap it: what is it?' : 'Tap it to see more';
     flash(swim.res ? '<small>Dive Challenge</small>' + esc(swim.res.short) + ' Marine Reserve' + '<small>Collect a card for each species living here, inside the yellow boundary. Rare ones are worth more. You have ' + DIVE.air + ' seconds of breath</small>'
@@ -548,7 +554,7 @@
   }
   function stopSwim() {
     if (!swim) return;
-    dropLife(); noMedal(); $('v3dSay').hidden = $('v3dPop').hidden = true; CONT.uRock.value = 0; $('v3dFoot').textContent = model && model.foot || '';
+    dropLife(); noMedal(); $('v3dSay').hidden = $('v3dPop').hidden = true; CONT.uRock.value = CONT.uAerOn.value = 0; AER.at = null; $('v3dFoot').textContent = model && model.foot || '';
     const v = view, c = v.camera, w = swim.was; swim = null; letGo();
     if (document.pointerLockElement === v.renderer.domElement) document.exitPointerLock();
     c.position.copy(w.pos); c.fov = w.fov; c.near = w.near; c.updateProjectionMatrix();
@@ -600,7 +606,7 @@
     if (rock) { c.rotateZ((Math.sin(now / 900) * .1 + Math.sin(now / 470 + .8) * .04) * rock); c.rotateX(Math.sin(now / 700 + 2) * .03 * rock); } // tipping side to side
     if (s.dizzy && !calm.matches) { c.rotateZ(Math.sin(now / 900) * .16 * s.dizzy); c.rotateY(Math.sin(now / 1300) * .07 * s.dizzy); }
     // Underwater: blue closing in, darker with depth; above, a surface you can see, and the seabed through it fading the same way
-    CONT.uEye.value = s.h < 0 ? -1 : Math.max(.3, s.h + SWIM.eye); CONT.uWetSee.value = SWIM.see * s.clear;
+    aerial(s); CONT.uEye.value = s.h < 0 ? -1 : Math.max(.3, s.h + SWIM.eye); CONT.uWetSee.value = SWIM.see * s.clear;
     CONT.uWet.value.setHex(0x3f9dba).lerp(new THREE.Color(0x4f7d68), .45 * mk).multiplyScalar(.8);
     if (s.h < 0) {
       if (!v.scene.fog) v.scene.fog = new THREE.Fog(0, 1, SWIM.see);
@@ -610,7 +616,7 @@
     const wet = s.h < -.15 ? true : s.h > 0 ? false : s.wet;
      if (wet !== s.wet) DiveFX.under(!!wet); if (s.wet != null && wet !== s.wet && !calm.matches) DiveFX.splash($('v3dHud'), wet); s.wet = wet; // a splash, going in and coming out
     background();
-    const u = v.water.material.uniforms; v.water.position.set(s.x, -b.mid * v3.exag, s.z);
+    const u = v.water.material.uniforms; v.water.position.set(s.x, -b.mid * v3.exag, s.z); v.weed.userData.sea.value = v.water.position.y;
     u.uT.value = now / 1000 % 3600; CONT.uT.value = u.uT.value; /* the seabed's light keeps time with the surface */ u.uUnder.value = s.h < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear;
     if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
     lifeStep(now); cardStep(now); miniMap(); v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag);
@@ -834,39 +840,53 @@
     const k = r.kind, res = swim.res, f = finds.add(k, r.href, res && res.slug), gain = f.here, // a kind you have already still counts once in each reserve
        e = f.entry, box = $('v3dCard'), relock = document.pointerLockElement === view.renderer.domElement;
     if (swim) { const gg = ground(swim.x, swim.z); if (gg && swim.h >= -.3 && swim.h - gg[0] < SWIM.tall + .3) swim.bend = performance.now(); } // standing: bend down to pick it up
-    r.open = true; dropSprite(r); caught = r; r.relock = false; letGo(); // you can swim on with it up, or move the mouse onto it
+    r.open = true; dropSprite(r); caught = r; r.relock = relock; r.side = null; letGo(); if (relock) document.exitPointerLock(); // the mouse is freed to use the card (its photos, its link); you can still swim on with it up
     const obs = r.ph ? [{ id: r.inat, ph: r.ph }, ...k.obs.filter(o => o.id !== r.inat)] : k.obs, col = L.groups[k.group][1];
     const words = () => {
       const deep = r.depth ? ', ' + r.depth + ' m down' : '';
-      box.querySelector('.say').innerHTML = '<span class="tag"><i style="background:' + col + '"></i>' + esc(L.groups[k.group][0]) + (!res ? '' : gain ? ' · <strong>New card!</strong>' : ' · in your collection') + '</span>' +
-        (!res ? '' : '<span class="pts' + (k.group === 'nudi' ? ' gold' : '') + '">' + (e.pts == null ? 'Working out its points…' : (gain ? '+' : '') + e.pts + ' point' + (e.pts === 1 ? '' : 's') + ' · ' + esc(e.tier)) + '</span>') + '<b>' + esc(k.common || k.name) + '</b>' + (k.common ? '<em>' + esc(k.name) + '</em>' : '') +
-        '<p>Recorded near here ' + (r.when ? esc(r.when) : '(no date)') + (r.who ? ', ' + esc(r.who) : '') + esc(deep) + '. ' + k.n + ' record' + (k.n > 1 ? 's' : '') + ' round here. <a href="' + esc(r.href) + '" target="_blank" rel="noopener">On ' + r.by + '</a></p>';
+      box.querySelector('.say').innerHTML = '<span class="tag"><i style="background:' + col + '"></i>' + esc(L.groups[k.group][0]) + (res && !gain ? ' · in your collection' : '') + '</span><b>' + esc(k.common || k.name) + '</b>' + (k.common ? '<em>' + esc(k.name) + '</em>' : '') +
+        '<p>Recorded near here ' + (r.when ? esc(r.when) : '(no date)') + (r.who ? ', ' + esc(r.who) : '') + esc(deep) + '. ' + k.n + ' record' + (k.n > 1 ? 's' : '') + ' round here.' + (r.by === 'GBIF' ? '' : ' <a href="' + esc(r.href) + '" target="_blank" rel="noopener">On ' + r.by + '</a>') + '</p>' +
+        (k.inat || k.more ? '<a class="more" href="https://www.inaturalist.org/taxa/' + (k.inat || k.more) + '" target="_blank" rel="noopener">Find out more</a>' : ''); // its species page on iNaturalist; GBIF's has nothing more to tell
       box.dataset.tier = res && e.tier ? e.tier.toLowerCase().replace(/\s+/g, '-') : ''; // the card's edge shows its rarity
     };
     box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><div class="spv"></div><div class="say"></div>'; words(); box.classList.remove('going'); box.style.visibility = 'hidden'; box.hidden = false; $('v3dHud').classList.add('carded');
-    box.querySelector('.v3d-info-x').onclick = uncatch;
+    r.at = performance.now(); if (res && gain && swim) beside(r, 'New card!', 'new', true);
+    box.querySelector('.v3d-info-x').onclick = () => { uncatch(); if (r.relock) lockMouse(); }; // back to looking round with the mouse
     r.shut = performance.now() + 5000; box.onpointerenter = box.onpointerdown = box.onfocusin = () => { r.shut = Infinity; }; // goes back in its bubble after 5 s, unless you've touched it
     const look = { name: k.name, common: k.common, id: k.id, inat: k.inat, gbifKey: k.gbifKey, obs };
     if (window.spViewer) spViewer(box.querySelector('.spv'), look);
     if (!k.common && !k.asked) { // known only to GBIF, or by a subspecies: its everyday name from iNaturalist
       k.asked = true;
-      fetch('https://api.inaturalist.org/v1/taxa?per_page=5&q=' + encodeURIComponent(k.name)).then(q => q.json()).then(j => { const t = (j.results || []).find(q => q.name === k.name); if (t && t.preferred_common_name) { k.common = t.preferred_common_name; finds.named(k.name, k.common); if (caught === r) words(); } }).catch(() => {});
+      fetch('https://api.inaturalist.org/v1/taxa?per_page=5&q=' + encodeURIComponent(k.name)).then(q => q.json()).then(j => { const t = (j.results || []).find(q => q.name === k.name); if (t && !k.more) { k.more = t.id; if (caught === r) words(); } if (t && t.preferred_common_name) { k.common = t.preferred_common_name; finds.named(k.name, k.common); if (caught === r) words(); } }).catch(() => {});
     }
     score(L);
     const won = k.group === 'nudi' && (res ? gain : f.fresh); if (won) medal(e, finds.in(res && res.slug).filter(q => q.group === 'nudi').length);
-    if (res) finds.rate(e).catch(er => console.warn('points', er)).then(() => { if (caught === r) words(); if (gain && e.pts != null && swim) DiveFX.chime(e.pts); if (gain && e.pts != null && swim && !(won && medalPts(e))) pop(e); if (swim && model && model.life === L) score(L); });
+    if (res) finds.rate(e).catch(er => console.warn('points', er)).then(() => { if (caught === r) words(); if (gain && e.pts != null && swim) DiveFX.chime(e.pts); if (gain && e.pts != null && swim && !(won && medalPts(e))) { if (caught === r) beside(r, '<b>+' + e.pts + '</b> point' + (e.pts === 1 ? '' : 's') + '<small>' + esc(e.tier) + '</small>', e.group === 'nudi' ? 'gold' : '', false); else pop(e); } if (swim && model && model.life === L) score(L); });
+  }
+  function beside(r, html, cls, left) { // floats up from one side of the card ("New card!" left, the points right), once the card is out of its bubble
+    setTimeout(() => {
+      const box = $('v3dCard'), hud = box.parentNode; if (caught !== r || box.hidden || box.style.visibility === 'hidden') return;
+      const b = box.getBoundingClientRect(), h = hud.getBoundingClientRect(), d = document.createElement('div');
+      d.className = 'v3d-float ' + cls + (left ? ' l' : ''); d.innerHTML = html;
+      d.style.top = (b.top - h.top + b.height * .3) + 'px'; d.style.left = Math.max(8, Math.min(h.width - 8, left ? b.left - h.left - 12 : b.right - h.left + 12)) + 'px';
+      hud.appendChild(d); setTimeout(() => d.remove(), 2700);
+    }, Math.max(0, r.at + 350 - performance.now()));
   }
   function uncatch() { // the card goes back into the bubble
     if (!caught) return; caught = null; const box = $('v3dCard'); $('v3dHud').classList.remove('carded');
     if (box.hidden || box.style.visibility === 'hidden' || calm.matches) { box.hidden = true; box.innerHTML = ''; return; }
     box.classList.add('going'); clearTimeout(box.gone); box.gone = setTimeout(() => { if (!caught) { box.hidden = true; box.innerHTML = ''; box.classList.remove('going'); } }, 260);
   }
-  // The species card, held beside your aim; it goes after 5 s unless you've touched it
+  // The species card sits beside its bubble, on the side it came out; it goes after 5 s unless you've touched it
   function cardStep(now) {
     const box = $('v3dCard');
     if (!caught || box.hidden) return;
     if (now > caught.shut) { uncatch(); return; }
-    box.style.visibility = ''; // held still beside your aim, so it doesn't jump about as you turn (it used to follow its bubble)
+    const p = onScreen(caught), cv = view.renderer.domElement, cw = cv.clientWidth; box.style.visibility = p ? '' : 'hidden'; if (!p) return;
+    if (cw < 720) { box.style.left = box.style.top = ''; box.classList.remove('left'); return; } // a narrow screen: held in the middle
+    if (caught.side == null) caught.side = p[0] > cw / 2; // which side of its bubble is chosen once, so it doesn't flip as you turn
+    const w = box.offsetWidth + 32, h = box.offsetHeight / 2 + 10, x = caught.side ? Math.max(w, p[0]) : Math.min(cw - w, p[0]);
+    box.classList.toggle('left', caught.side); box.style.left = x + 'px'; box.style.top = Math.max(h, Math.min(cv.clientHeight - h, p[1])) + 'px';
   }
   const groupsWere = new Map(); // finds in each group last time, to see one fill up
   let foundGroups = new Set(); // groups you've found one of, in this reserve
@@ -906,12 +926,32 @@
     if (t && t.bad && ask && performance.now() - t.bad > 3e4) { photos.delete(k); t = null; } // try again: the connection may be back
     if (!t) {
       if (!ask) return null;
-      t = { img: new Image(), ok: false, bad: 0 }; t.img.onload = () => { t.ok = true; }; t.img.onerror = () => { t.bad = performance.now(); }; t.img.src = MINI.url(z, x, y);
+      t = { img: new Image(), ok: false, bad: 0 }; t.img.crossOrigin = 'anonymous'; /* so the ground's shader can use it too */ t.img.onload = () => { t.ok = true; }; t.img.onerror = () => { t.bad = performance.now(); }; t.img.src = MINI.url(z, x, y);
     } else photos.delete(k);
     photos.set(k, t); if (photos.size > MINI.keep) photos.delete(photos.keys().next().value);
     return t;
   }
   const mercator = (E, N) => { const q = toLonLat(E, N); return [(q[0] + 180) / 360, (1 - Math.asinh(Math.tan(q[1] * Math.PI / 180)) / Math.PI) / 2]; }; // 0 to 1 across the world
+  /* The ground's colours from the aerial photos: one picture, 1024 px over 3 km round you (3 m a pixel, about the photos' own at zoom 15: low-res, but enough for hills and paddocks),
+     drawn again when you've gone a quarter of the way to its edge, or as its photos come in. Where a photo hasn't come, it's see-through */
+  const AER = { W: 1024, M: 3000, z: 15, cv: null, tex: null, at: null, done: false, next: 0 };
+  function aerial(s) {
+    const now = performance.now(), moved = !AER.at || Math.hypot(s.x - AER.at[0], s.z - AER.at[1]) > AER.M / 4;
+    if (!moved && (AER.done || now < AER.next)) return;
+    if (!AER.cv) { AER.cv = document.createElement('canvas'); AER.cv.width = AER.cv.height = AER.W; AER.tex = new THREE.CanvasTexture(AER.cv); CONT.uAer.value = AER.tex; }
+    if (moved) AER.at = [s.x, s.z]; AER.next = now + 400;
+    const d = model.d, [x0, z0] = AER.at, E = x0 + d.ox, N = -z0 + d.oy, P = 2 ** AER.z * 256, m0 = mercator(E, N), mE = mercator(E + 100, N), mN = mercator(E, N + 100);
+    // a metre east and a metre south in the view, in the photos' pixels; NZTM's grid is turned a little from theirs
+    const a = (mE[0] - m0[0]) * P / 100, b = -(mN[0] - m0[0]) * P / 100, c = (mE[1] - m0[1]) * P / 100, e = -(mN[1] - m0[1]) * P / 100, det = a * e - b * c, k = AER.W / AER.M;
+    const X0 = m0[0] * P, Y0 = m0[1] * P, h = AER.M / 2, rx = (Math.abs(a) + Math.abs(b)) * h, ry = (Math.abs(c) + Math.abs(e)) * h;
+    const g = AER.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, AER.W, AER.W);
+    g.setTransform(k * e / det, -k * c / det, -k * b / det, k * a / det, AER.W / 2, AER.W / 2); // the photos' pixels, from here, to the picture's
+    let all = true;
+    for (let ty = Math.floor((Y0 - ry) / 256); ty <= Math.floor((Y0 + ry) / 256); ty++) for (let tx = Math.floor((X0 - rx) / 256); tx <= Math.floor((X0 + rx) / 256); tx++) {
+      const t = photo(AER.z, tx, ty, true); if (t && t.ok) g.drawImage(t.img, tx * 256 - X0, ty * 256 - Y0, 256.6, 256.6); else if (!t || !t.bad) all = false;
+    }
+    AER.done = all; AER.tex.needsUpdate = true; CONT.uAerC.value[0] = x0; CONT.uAerC.value[1] = z0; CONT.uAerS.value = AER.M; CONT.uAerOn.value = 1;
+  }
   function miniZoom() { MINI.reach = MINI.steps.find(m => m > MINI.reach * 1.05) || MINI.steps[0]; }
   function miniWheel(ev) { // the mouse's wheel, over the round map or the view
     if (!swim) return; ev.preventDefault();
