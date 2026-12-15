@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.21.5
+- "Find out more" opens the species' Map tab on iNaturalist when there's nothing in About.
+
 ## 1.21.4
 - Your breath stops counting down while you read a species card underwater, and while you're away from HowDeep, such as reading more on iNaturalist.
 - "Find out more" opens the species' About tab on iNaturalist, or the top of its page when there's nothing in About.
