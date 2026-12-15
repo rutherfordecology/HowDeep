@@ -18,7 +18,7 @@
    Needs depth-core.js and view3d.js. */
 (() => {
   const LAND_STRIP = 500, LAND_LEVEL = 2, SMALL = 2500; // land read at 4 m at most; an area under 2.5 km across opens whole
-  const FOOT = 'Paler areas are the coarser offshore grid. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0. Offshore: NIWA and GEBCO.';
+  const FOOT = 'Paler areas are the coarser offshore grid, or filled in between readings. LiDAR: Toitū Te Whenua LINZ, CC BY 4.0. Offshore: NIWA and GEBCO.';
   async function busyBtn(btn, job) {
     if (!btn) return job();
     const was = btn.textContent; btn.disabled = true; btn.textContent = 'Reading the LiDAR…'; busy(1);
@@ -43,7 +43,7 @@
       const W = Math.ceil((X1 - X0) / CELL), H = Math.ceil((Y1 - Y0) / CELL), C = new Float32Array(W * H).fill(NaN);
       for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) C[r * W + c] = coast.any ? coast.at(X0 + (c + .5) * CELL, Y0 + (r + .5) * CELL) : NaN;
       // Where the laser got no reading: a patch joined to the open sea past the survey gets the offshore grid;
-      // a patch the LiDAR closes round (kelp, murk, surf) stays a hole rather than a guess
+      // a patch the LiDAR closes round (kelp, murk, surf) is filled in from the readings round it, below
       const inA = new Uint8Array(W * H), fill = new Uint8Array(W * H), todo = [];
       for (let r = 0; r < H; r++) { const y = Y0 + (r + .5) * CELL; for (let c = 0; c < W; c++) inA[r * W + c] = inside(X0 + (c + .5) * CELL, y) ? 1 : 0; }
       const R = Math.round(50 / CELL), wide = new Uint8Array(W * H), nearL = new Uint8Array(W * H);
@@ -55,23 +55,39 @@
         const i = todo.pop(), c = i % W;
         for (const j of [c > 0 ? i - 1 : -1, c < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < W * H && !fill[j] && inA[j] && !(C[j] === C[j])) { fill[j] = 1; todo.push(j); }
       }
-      const ox = Math.round((X0 + X1) / 2), oy = Math.round((Y0 + Y1) / 2), cap = W * H;
-      const PX = new Float32Array(cap), PY = new Float32Array(cap), PH = new Float32Array(cap), PK = new Uint8Array(cap);
-      let n = 0;
+      // Every cell's height and where it came from, then the gaps left inside the area (the laser closed round them, or the offshore grid
+      // reads land there) filled in from the readings round them, ring by ring, so there's no hole to see or swim into
+      const HC = new Float32Array(W * H).fill(NaN), KC = new Uint8Array(W * H);
       for (let r = 0; r < H; r++) {
         const y = Y0 + (r + .5) * CELL;
         for (let c = 0; c < W; c++) {
-          const x = X0 + (c + .5) * CELL, inR = inA[r * W + c] === 1;
-          if (!inR && fromEdge(x, y) > LAND_STRIP) continue;
-          let h = C[r * W + c], k = 0;
+          const i = r * W + c, x = X0 + (c + .5) * CELL;
+          if (!inA[i] && fromEdge(x, y) > LAND_STRIP) continue;
+          let h = C[i], k = 0;
           // Land LiDAR only where it's ground, 1 m or more above the sea: over water it's a flat sheet at the surface
           if (!(h === h)) { const l = land.any ? land.at(x, y) : NaN; if (l >= 1) { h = l; k = 1; } }
-          if (!(h === h) && inR && fill[r * W + c]) { const q = toLonLat(x, y), g = adj(x, y, sea.at(east(q[0]), q[1])); if (g < 0) { h = g; k = 2; } }
-          if (!inR && !(h >= 0)) continue; // beside the area, only the shore
-          if (!(h === h)) continue;
-          PX[n] = x - ox; PY[n] = y - oy; PH[n] = h - (o.tide || 0); PK[n] = k; n++;
+          if (!(h === h) && inA[i] && fill[i]) { const q = toLonLat(x, y), g = adj(x, y, sea.at(east(q[0]), q[1])); if (g < 0) { h = g; k = 2; } }
+          if (!inA[i] && !(h >= 0)) continue; // beside the area, only the shore
+          HC[i] = h; KC[i] = k;
         }
         if (r % 40 === 39) await new Promise(ok => setTimeout(ok));
+      }
+      const nb = (i) => { const c = i % W, l = c > 0, rt = c < W - 1; return [l ? i - 1 : -1, rt ? i + 1 : -1, i - W, i + W, l ? i - W - 1 : -1, rt ? i - W + 1 : -1, l ? i + W - 1 : -1, rt ? i + W + 1 : -1]; };
+      let ring = [];
+      for (let i = 0; i < W * H; i++) if (inA[i] && !(HC[i] === HC[i]) && nb(i).some(j => j >= 0 && j < W * H && HC[j] === HC[j])) ring.push(i);
+      while (ring.length) {
+        const val = ring.map(i => { let t = 0, m = 0; for (const j of nb(i)) if (j >= 0 && j < W * H && HC[j] === HC[j]) { t += HC[j]; m++; } return m ? t / m : NaN; });
+        ring.forEach((i, q) => { HC[i] = val[q]; KC[i] = 3; });
+        const next = new Set();
+        for (const i of ring) for (const j of nb(i)) if (j >= 0 && j < W * H && inA[j] && !(HC[j] === HC[j])) next.add(j);
+        ring = [...next];
+      }
+      const ox = Math.round((X0 + X1) / 2), oy = Math.round((Y0 + Y1) / 2), cap = W * H;
+      const PX = new Float32Array(cap), PY = new Float32Array(cap), PH = new Float32Array(cap), PK = new Uint8Array(cap);
+      let n = 0;
+      for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+        const i = r * W + c, h = HC[i]; if (!(h === h)) continue;
+        PX[n] = X0 + (c + .5) * CELL - ox; PY[n] = Y0 + (r + .5) * CELL - oy; PH[n] = h - (o.tide || 0); PK[n] = KC[i]; n++;
       }
       return { d: { n, X: PX.subarray(0, n), Y: PY.subarray(0, n), H: PH.subarray(0, n), K: PK.subarray(0, n), ox, oy }, cell: CELL, w: X1 - X0, h: Y1 - Y0 };
     }

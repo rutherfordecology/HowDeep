@@ -168,7 +168,7 @@
       if (h >= 0) { const f = Math.min(1, .85 + h / 40); out[j] = LAND[0] * f; out[j + 1] = LAND[1] * f; out[j + 2] = LAND[2] * f; continue; }
       const t = Math.min(256, Math.round(Math.sqrt(-h / deep) * 256)) * 3;
       let r = RAMP[t] / 255, g = RAMP[t + 1] / 255, b = RAMP[t + 2] / 255;
-      if (d.K && d.K[k] === 2) { r = (r + GREY[0]) / 2; g = (g + GREY[1]) / 2; b = (b + GREY[2]) / 2; } // the offshore grid, paler
+      if (d.K && d.K[k] >= 2) { r = (r + GREY[0]) / 2; g = (g + GREY[1]) / 2; b = (b + GREY[2]) / 2; } // the offshore grid, paler
       out[j] = r; out[j + 1] = g; out[j + 2] = b;
     }
     return { out, deep };
@@ -351,9 +351,9 @@
   function key() {
     const d = model.d, { deep, lo, hi } = view.base;
     $('v3dDeepVal').textContent = v3.scale ? SCALES[v3.scale] + ' m' : 'Auto';
-    const offshore = d.K && d.K.some(q => q === 2);
+    const offshore = d.K && d.K.some(q => q >= 2);
     const g = '<span class="ramp" style="background:linear-gradient(90deg,' + [0, .25, .5, .75, 1].map(t => { const i = Math.round(t * 256) * 3; return 'rgb(' + RAMP[i] + ',' + RAMP[i + 1] + ',' + RAMP[i + 2] + ')'; }).join(',') + ')"></span>';
-    $('v3dKey').innerHTML = '<span>Depth: 0 m</span>' + g + '<span>' + (v3.scale ? deep + ' m' + (deep < -lo ? '+' : '') : deep.toFixed(1) + ' m') + '</span>' + (offshore ? '<span><i style="background:#9fb3c0"></i>paler: the offshore grid, a depth every 400 m or so</span>' : '') +
+    $('v3dKey').innerHTML = '<span>Depth: 0 m</span>' + g + '<span>' + (v3.scale ? deep + ' m' + (deep < -lo ? '+' : '') : deep.toFixed(1) + ' m') + '</span>' + (offshore ? '<span><i style="background:#9fb3c0"></i>paler: the offshore grid (a depth every 400 m or so) or filled in</span>' : '') +
       (hi >= 0 ? '<span><i style="background:#9e8c73"></i>above NZVD2016 (about mean sea level)</span>' : '') + (lo < 0 ? '<span><i style="background:#5fb0cf;opacity:.5"></i>zero: NZVD2016 (about mean sea level)</span>' : '');
   }
   function show() { // Sheet or Points
@@ -384,8 +384,8 @@
     }
     const h = dd.H[k], q = toLonLat(dd.X[k] + dd.ox, dd.Y[k] + dd.oy), src = dd.K ? dd.K[k] : 0;
     box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><b>' +
-      (h < 0 ? (src === 2 ? '≈ ' + Math.round(-h) : (-h).toFixed(1)) + ' m deep' : h.toFixed(1) + ' m above NZVD2016') + '</b><br>' +
-      (src === 2 ? 'Offshore grid, a depth every 400 m or so<br>' : src === 1 ? 'Land LiDAR<br>' : '') + ddm(q[1], 'N', 'S') + ', ' + ddm(q[0], 'E', 'W');
+      (h < 0 ? (src >= 2 ? '≈ ' + Math.round(-h) : (-h).toFixed(1)) + ' m deep' : h.toFixed(1) + ' m above NZVD2016') + '</b><br>' +
+      (src === 3 ? 'Filled in between readings<br>' : src === 2 ? 'Offshore grid, a depth every 400 m or so<br>' : src === 1 ? 'Land LiDAR<br>' : '') + ddm(q[1], 'N', 'S') + ', ' + ddm(q[0], 'E', 'W');
     box.hidden = false;
     const vr = $('v3dView').getBoundingClientRect();
     let x = ev.clientX - vr.left + 12, y = ev.clientY - vr.top + 12;
@@ -496,7 +496,7 @@
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
       if (c + i < 0 || r + j < 0 || c + i >= g.W || r + j >= g.Hh) continue;
       const k = g.at[(r + j) * g.W + c + i]; if (k < 0) continue;
-      const q = Math.abs(1 - i - (fx - c)) * Math.abs(1 - j - (fy - r)); sum += q * d.H[k]; w += q; if (d.K && d.K[k] === 2) src = 2;
+      const q = Math.abs(1 - i - (fx - c)) * Math.abs(1 - j - (fy - r)); sum += q * d.H[k]; w += q; if (d.K && d.K[k] >= 2) src = 2;
     }
     return w > 1e-6 ? [sum / w, src] : null;
   }
@@ -588,7 +588,7 @@
     // In the water nearest the middle of the view, over LiDAR if there's any, facing the way the view faces
     const d = model.d, q0 = at && toNztm(at.lon, at.lat), t = q0 ? { x: q0[0] - d.ox, z: -(q0[1] - d.oy) } : v.controls.target, dir = v.camera.getWorldDirection(new THREE.Vector3());
     let best = -1, bd = Infinity;
-    for (const [deep, fine] of at ? [[SWIM.min, false]] : [[2, true], [2, false], [SWIM.min, false]]) { if (best < 0) for (let k = 0; k < d.n; k++) if (d.H[k] < -deep && !(fine && d.K && d.K[k] === 2)) { const q = (d.X[k] - t.x) ** 2 + (-d.Y[k] - t.z) ** 2; if (q < bd) { bd = q; best = k; } } }
+    for (const [deep, fine] of at ? [[SWIM.min, false]] : [[2, true], [2, false], [SWIM.min, false]]) { if (best < 0) for (let k = 0; k < d.n; k++) if (d.H[k] < -deep && !(fine && d.K && d.K[k] >= 2)) { const q = (d.X[k] - t.x) ** 2 + (-d.Y[k] - t.z) ** 2; if (q < bd) { bd = q; best = k; } } }
     if (best < 0) return;
     const c = v.camera, g0 = at && ground(t.x, t.z), here = g0 && g0[0] <= -SWIM.min; // the very spot, if it's deep enough
     swim = { x: here ? t.x : d.X[best], z: here ? t.z : -d.Y[best], h: SWIM.eye, yaw: Math.atan2(-dir.x, -dir.z), pitch: -.12, vx: 0, vz: 0, vh: 0, at: performance.now(), lod: 0, hud: 0, air: DIVE.air, owe: 0, dizzy: 0, faint: false, spent: false, warned: false,

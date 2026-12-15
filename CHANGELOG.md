@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.23.11
+- No more holes in a reserve's seabed: gaps the LiDAR closes round (kelp, surf, murk), and places where the offshore grid reads land close to an island such as Tuhua, are filled in from the readings round them. They're paler, like the offshore grid, and tapping one says it's filled in.
+
 ## 1.23.10
 - Clearer water: visibility is usually 15 to 30 m, with clear spells to about 40 m and only short murky ones down to about 5 m. Murky patches dim it less, and the nearest few metres are crisp.
 
