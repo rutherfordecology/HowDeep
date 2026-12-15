@@ -375,7 +375,7 @@
   }
   /* ---------- Swim: the camera at the sea surface, as in a game; down while the dive key is held, back up when it's let go ---------- */
   // Metres and seconds. eye: above the sea at the surface; clear: above the seabed; min: the shallowest water to swim in; see: how far you see underwater
-  const SWIM = { eye: .35, clear: .8, min: .5, speed: 5, fast: 15, dive: 4, diveFast: 10, see: 70,
+  const SWIM = { eye: .35, clear: .8, min: .5, speed: 5, fast: 15, dive: 4, diveFast: 10, see: 35,
     tall: 1.5, walk: 3.5, run: 8, steep: 2 }; // where it's too shallow to swim you stand up and walk, ashore too. tall: your eyes above the ground; steep: the most it may rise in a metre
   /* Weights, in kg: more sinks you faster and is harder to come up with. Near the surface you float; deeper, less so (level: the depth
      where what you usually wear neither floats nor sinks), and then you sink.
@@ -429,6 +429,28 @@
   const held = new Set(), stick = { x: 0, y: 0 };
   const MOVES = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'dive', KeyC: 'dive', ShiftLeft: 'fast', ShiftRight: 'fast', KeyQ: 'up' };
   const letGo = () => { held.clear(); stick.x = stick.y = 0; const k = $('v3dStick'); if (k) k.firstChild.style.transform = ''; };
+  /* Flecks drifting by underwater: nearly the colour of the sea, so you only just see them. A box of them round you, wrapping as you swim */
+  const FLECK = { n: 900, box: 12 };
+  function flecks(v, s, now, mk) {
+    let f = v.flecks;
+    if (!f) {
+      const P = new Float32Array(FLECK.n * 3), B = new Float32Array(FLECK.n * 3); for (let i = 0; i < B.length; i++) B[i] = Math.random() * FLECK.box;
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+      f = v.flecks = new THREE.Points(geo, new THREE.PointsMaterial({ size: .012, transparent: true, depthWrite: false }));
+      f.userData.base = B; f.frustumCulled = false; f.renderOrder = 4; v.scene.add(f);
+    }
+    f.visible = s.h < 0 && !!v.scene.fog; if (!f.visible) return;
+    f.material.color.copy(v.scene.fog.color).lerp(new THREE.Color(0xffffff), .18); f.material.opacity = .35 + .3 * mk; // more of them to see in murky water
+    const B = f.userData.base, P = f.geometry.attributes.position.array, t = now / 1000 % 3600, cam = v.camera.position, W = FLECK.box, h = W / 2;
+    const dx = t * .06, dy = -t * .015, dz = t * .03; // a slow current, and sinking a little
+    for (let i = 0; i < B.length; i += 3) {
+      const w = Math.sin(t * .5 + i) * .15;
+      P[i] = cam.x - h + (((B[i] + dx + w - cam.x) % W) + W) % W;
+      P[i + 1] = cam.y - h + (((B[i + 1] + dy - cam.y) % W) + W) % W;
+      P[i + 2] = cam.z - h + (((B[i + 2] + dz + w - cam.z) % W) + W) % W;
+    }
+    f.geometry.attributes.position.needsUpdate = true;
+  }
   function background() { if (view) view.renderer.setClearColor(view.scene.fog ? view.scene.fog.color : v3.dark ? 0x000000 : swim ? 0xc4dfec : 0xdfe6ea); }
   const grids = new WeakMap(); // each set of points as a grid, to look a height up in
   function gridOf(d, cell) {
@@ -485,7 +507,7 @@
             float cap = ch * smoothstep(.16, .3, abs(slope.x + slope.y)); c = mix(c, vec3(.95), cap * .6); a = max(a, cap * .8); // whitecaps
           } else {
             float up = clamp(dot(-n, v), 0., 1.), net = smoothstep(.10, .0, abs(slope.x + slope.y * .7)); // the bright net light makes on it
-            c = mix(uFog * 1.15, vec3(.80, .95, .98), smoothstep(.25, .95, up) * .75) + net * .16 + dot(slope, vec2(.5, .5)) * .5;
+            c = mix(uFog * 1.1, min(uFog * 2.1 + .08, vec3(1.)), smoothstep(.25, .95, up) * .7) + (net * .1 + dot(slope, vec2(.3, .3))) * length(uFog) * 1.5; // brighter overhead, but only as bright as the water's own light, so dimmer deeper down
             c = mix(c, uFog, smoothstep(uSee * .25, uSee, dist)); a = .9;
           }
           gl_FragColor = vec4(c, clamp(a, 0., 1.));
@@ -571,11 +593,12 @@
       if (!v.scene.fog) v.scene.fog = new THREE.Fog(0, 1, SWIM.see);
       v.scene.fog.color.setHex(0x3f9dba).lerp(new THREE.Color(0x0c3348), Math.min(1, -s.h / 30)).lerp(new THREE.Color(0x4f7d68), .45 * mk); v.scene.fog.far = SWIM.see * s.clear;
     } else v.scene.fog = null;
+    flecks(v, s, now, mk);
     const wet = s.h < -.15 ? true : s.h > 0 ? false : s.wet;
      if (wet !== s.wet) DiveFX.under(!!wet); if (s.wet != null && wet !== s.wet && !calm.matches) DiveFX.splash($('v3dHud'), wet); s.wet = wet; // a splash, going in and coming out
     background();
     const u = v.water.material.uniforms; v.water.position.set(s.x, -b.mid * v3.exag, s.z);
-    u.uT.value = now / 1000 % 3600; CONT.uT.value = u.uT.value; // the seabed's light keeps time with the surface u.uUnder.value = s.h < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear;
+    u.uT.value = now / 1000 % 3600; CONT.uT.value = u.uT.value; /* the seabed's light keeps time with the surface */ u.uUnder.value = s.h < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear;
     if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
     lifeStep(now); miniMap(); v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag);
     if (now - s.hud > 100) {
@@ -621,7 +644,7 @@
      shows once you swim within reach and open it (a click, a tap or E). That's in a reserve's challenge; exploring elsewhere, they have their names on. Fish need water deep enough to swim in; the rest can be in
      the shallows or on the shore, to walk to. One placed anywhere else moves up to 25 m to the nearest place that will do. Birds float on the water, and the rest are
      under it. Through the surface, either way, you only see those within a few metres; the round map has the others. */
-  const LIFE = { see: 60, seeBirds: 120, reach: 10, solid: 20, through: 6, shore: 1.5, on: true }; // shore: how far above the sea they may be, m; solid: nearer than this, a 3D bubble rather than a flat picture
+  const LIFE = { see: 34, seeBirds: 120, reach: 10, solid: 20, through: 6, shore: 1.5, on: true }; // shore: how far above the sea they may be, m; solid: nearer than this, a 3D bubble rather than a flat picture
   try { LIFE.on = localStorage.getItem('howdeep.web.life') !== '0'; } catch (e) {}
   let caught = null; // the marker whose card is open
   const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = seaLife()) : null;
