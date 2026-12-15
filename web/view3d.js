@@ -613,7 +613,7 @@
     const u = v.water.material.uniforms; v.water.position.set(s.x, -b.mid * v3.exag, s.z);
     u.uT.value = now / 1000 % 3600; CONT.uT.value = u.uT.value; /* the seabed's light keeps time with the surface */ u.uUnder.value = s.h < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear;
     if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
-    lifeStep(now); cubeStep(now); miniMap(); v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag);
+    lifeStep(now); cardStep(now); miniMap(); v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag);
     if (now - s.hud > 100) {
       s.hud = now; breathHud(s); $('v3dHud').classList.toggle('ashore', !!g && g[0] >= 0); // no mask on dry land
       $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : !g || g[0] + SWIM.tall <= SWIM.eye ? 'At the surface' : g[0] < 0 ? 'Wading' : 'On the shore') + '</b>' + (g && g[0] >= 0 ? ' · ground ' + g[0].toFixed(1) + ' m above the sea' : g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here') + (model.tide ? ' · high tide, +' + model.tide + ' m' : '');
@@ -834,7 +834,7 @@
     const k = r.kind, res = swim.res, f = finds.add(k, r.href, res && res.slug), gain = f.here, // a kind you have already still counts once in each reserve
        e = f.entry, box = $('v3dCard'), relock = document.pointerLockElement === view.renderer.domElement;
     if (swim) { const gg = ground(swim.x, swim.z); if (gg && swim.h >= -.3 && swim.h - gg[0] < SWIM.tall + .3) swim.bend = performance.now(); } // standing: bend down to pick it up
-    r.open = true; dropSprite(r); dropCube(); caught = r; r.relock = false; letGo(); // you can swim on with it up, or move the mouse onto it
+    r.open = true; dropSprite(r); caught = r; r.relock = false; letGo(); // you can swim on with it up, or move the mouse onto it
     const obs = r.ph ? [{ id: r.inat, ph: r.ph }, ...k.obs.filter(o => o.id !== r.inat)] : k.obs, col = L.groups[k.group][1];
     const words = () => {
       const deep = r.depth ? ', ' + r.depth + ' m down' : '';
@@ -844,7 +844,7 @@
     };
     box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><div class="spv"></div><div class="say"></div>'; words(); box.classList.remove('going'); box.style.visibility = 'hidden'; box.hidden = false; $('v3dHud').classList.add('carded');
     box.querySelector('.v3d-info-x').onclick = uncatch;
-    cubeOf(r, obs, col); r.shut = performance.now() + 5000; box.onpointerenter = box.onpointerdown = box.onfocusin = () => { r.shut = Infinity; }; // goes back in its bubble after 5 s, unless you've touched it
+    r.shut = performance.now() + 5000; box.onpointerenter = box.onpointerdown = box.onfocusin = () => { r.shut = Infinity; }; // goes back in its bubble after 5 s, unless you've touched it
     const look = { name: k.name, common: k.common, id: k.id, inat: k.inat, gbifKey: k.gbifKey, obs };
     if (window.spViewer) spViewer(box.querySelector('.spv'), look);
     if (!k.common && !k.asked) { // known only to GBIF, or by a subspecies: its everyday name from iNaturalist
@@ -855,32 +855,14 @@
     const won = k.group === 'nudi' && (res ? gain : f.fresh); if (won) medal(e, finds.in(res && res.slug).filter(q => q.group === 'nudi').length);
     if (res) finds.rate(e).catch(er => console.warn('points', er)).then(() => { if (caught === r) words(); if (gain && e.pts != null && swim) DiveFX.chime(e.pts); if (gain && e.pts != null && swim && !(won && medalPts(e))) pop(e); if (swim && model && model.life === L) score(L); });
   }
-  function uncatch() { // the card and the cube go back into the bubble
+  function uncatch() { // the card goes back into the bubble
     if (!caught) return; caught = null; const box = $('v3dCard'); $('v3dHud').classList.remove('carded');
-    if (cube) cube.userData.go = performance.now();
     if (box.hidden || box.style.visibility === 'hidden' || calm.matches) { box.hidden = true; box.innerHTML = ''; return; }
     box.classList.add('going'); clearTimeout(box.gone); box.gone = setTimeout(() => { if (!caught) { box.hidden = true; box.innerHTML = ''; box.classList.remove('going'); } }, 260);
   }
-  /* An open find's cube: it rises out of its bubble with a photo on each side, turning, so you can swim round it. The card sits beside
-     the bubble, coming out of it and going back in. */
-  let cube = null;
-  function dropCube() { if (!cube) return; cube.parent && cube.parent.remove(cube); cube.geometry.dispose(); cube.material.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); cube = null; }
-  function cubeOf(r, obs, col) {
-    const pics = obs.map(o => o.ph && o.ph.url).filter(Boolean).map(u => u.replace(/\/(square|small|medium|large|original)\./, '/small.')), load = new THREE.TextureLoader(); load.setCrossOrigin('anonymous');
-    const mats = [0, 1, 2, 3, 4, 5].map(i => {
-      const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(col), fog: false }), u = pics.length && pics[i % pics.length];
-      if (u) load.load(u, t => { if (!cube || cube.material !== mats) { t.dispose(); return; } if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace; m.map = t; m.color.setHex(0xffffff); m.needsUpdate = true; });
-      return m;
-    });
-    cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mats); cube.userData = { r, at: performance.now(), go: 0 }; cube.scale.setScalar(.001); view.scene.add(cube);
-  }
-  function cubeStep(now) {
+  // The card sits beside its bubble, coming out of it and going back in
+  function cardStep(now) {
     const box = $('v3dCard');
-    if (cube) {
-      const u = cube.userData, r = u.r, k = calm.matches ? 1 : u.go ? 1 - Math.min(1, (now - u.go) / 300) : Math.min(1, (now - u.at) / 450), e = k * k * (3 - 2 * k);
-      if (u.go && k <= 0 || !r.sp) dropCube();
-      else { cube.position.copy(r.sp.position); cube.position.y += .95 * e; cube.scale.setScalar(.7 * e + .001); cube.rotation.y = now / 2600; cube.rotation.x = Math.sin(now / 1900) * .3; }
-    }
     if (!caught || box.hidden) return;
     if (now > caught.shut) { uncatch(); return; }
     const p = onScreen(caught), cv = view.renderer.domElement; box.style.visibility = p ? '' : 'hidden'; if (!p) return;
