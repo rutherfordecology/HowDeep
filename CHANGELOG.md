@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.23.4
+- The 3D view is a game now: its bar keeps only HowDeep by Rutherford Ecology, the title, About (where Sheet and Points were), Swim and Close. Gone: Sheet or Points, Height, Contours, Sea life and Dark; it's always the solid seabed at true height, with sea life, not dark.
+
 ## 1.23.3
 - No hiss under the water: its rise and fall had been added on top of it, so a little got through even when it was off.
 - Under the water the treble goes the moment you're in, and everything, music too, gets more muffled the deeper you go, till by about 15 m it's only the bass (1,400 Hz at the surface, 700 Hz at 5 m, 350 Hz at 10 m, 160 Hz from 16 m).

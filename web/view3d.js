@@ -23,7 +23,7 @@
   const THREE_JS = 'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js';
   const ORBIT_JS = 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js';
   const v3 = { exag: 1, size: 2, dark: false, draw: 'sheet', scale: 0, cont: 0 }; // scale: which of SCALES gets the darkest blue, 0 the deepest here; cont: metres between contours, -1 auto
-  try { v3.dark = localStorage.getItem('howdeep.web.dark') === '1'; v3.size = Number(localStorage.getItem('howdeep.web.size')) || 2; v3.draw = localStorage.getItem('howdeep.web.draw') === 'points' ? 'points' : 'sheet'; v3.cont = Number(localStorage.getItem('howdeep.web.cont3d')) || 0; } catch (e) {}
+  Object.assign(v3, { dark: false, size: 2, draw: 'sheet', cont: 0 }); // a game now: always the solid sheet, true height, no contours, not dark (their controls are kept, hidden)
   const script = (u) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error('couldn’t load ' + u.split('/').pop())); document.head.appendChild(s); });
   let threeP = null;
   const threeLibs = () => threeP || (threeP = (window.THREE ? Promise.resolve() : script(THREE_JS)).then(() => THREE.OrbitControls ? null : script(ORBIT_JS)).catch(e => { threeP = null; throw e; }));
@@ -37,12 +37,12 @@
     el.innerHTML = '<div class="v3d-bar"><div class="brand"><div class="brand-name"><a href="./" target="_blank" rel="noopener" style="color:inherit;text-decoration:none" title="HowDeep web, in a new tab">HowDeep <small style="opacity:.85">web</small></a></div><a class="brand-by" href="https://www.rutherfordecology.co.nz/" target="_blank" rel="noopener" style="text-decoration:none">by <strong>Rutherford</strong>&nbsp;<em>ecology</em></a></div>' +
       '<b id="v3dTitle">The seabed in 3D</b>' +
       '<span class="v3d-help" style="font-size:12.5px;opacity:.8">Left-click and drag to rotate. Right-click and drag to move. Scroll to zoom.</span>' +
-      '<span class="seg" role="group" aria-label="Draw as"><button type="button" data-draw="sheet" title="A solid surface, shaded as if lit from the north-west">Sheet</button><button type="button" data-draw="points" title="One point for each reading">Points</button></span>' +
+      '<button class="btn ghost" type="button" id="v3dAbout" aria-haspopup="dialog">About</button><span hidden><span class="seg" role="group" aria-label="Draw as"><button type="button" data-draw="sheet" title="A solid surface, shaded as if lit from the north-west">Sheet</button><button type="button" data-draw="points" title="One point for each reading">Points</button></span>' +
       '<label>Height × <input type="range" id="v3dExag" min="1" max="10" step="0.1" value="1"><span id="v3dExagVal">1.0×</span></label>' +
       '<label class="v3d-bydepth">Darkest at <input type="range" id="v3dDeep" min="0" max="23" step="1" value="0" title="Far left: the deepest water here"><span id="v3dDeepVal">Auto</span></label>' +
       '<label id="v3dContL">Contours <select id="v3dCont">' + [[0, 'Off'], [-1, 'Auto'], [1, '1 m'], [2, '2 m'], [5, '5 m'], [10, '10 m'], [20, '20 m'], [50, '50 m']].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label>' +
       '<label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>' +
-      '<label class="v3d-lifeon" id="v3dLifeL" title="Markers where sea life has been recorded, to swim to and open"><input type="checkbox" id="v3dLifeOn"> Sea life</label><label><input type="checkbox" id="v3dDark"> Dark</label><button class="btn ghost" type="button" id="v3dSwim" title="Swim at the surface and dive to the seabed">Swim</button><button class="btn" type="button" id="v3dClose">Close</button></div>' +
+      '<label class="v3d-lifeon" id="v3dLifeL" title="Markers where sea life has been recorded, to swim to and open"><input type="checkbox" id="v3dLifeOn"> Sea life</label><label><input type="checkbox" id="v3dDark"> Dark</label></span><button class="btn ghost" type="button" id="v3dSwim" title="Swim at the surface and dive to the seabed">Swim</button><button class="btn" type="button" id="v3dClose">Close</button></div>' +
       '<div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div id="v3dLod" hidden style="position:absolute;left:10px;top:10px;background:rgba(255,255,255,.85);color:#123;font-size:12px;padding:3px 7px;border-radius:3px;pointer-events:none"></div><div class="v3d-info" id="v3dInfo" hidden></div>' +
       '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-depth" id="v3dDepth"></div><label class="v3d-tide" id="v3dTide"><b></b><input type="range" step="0.05" aria-label="Tide"><small></small></label><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Q</b> (hold) up · <b>Shift</b> faster · <b>[ ]</b> weights · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>wheel</b> or <b>M</b> map zoom · <b>Esc</b> frees the mouse, then stops</div>' +
       '<button class="v3d-mini" type="button" id="v3dMini" aria-label="Map of where you are: change how far it shows" title="Change how far the map shows (mouse wheel, or M)"><canvas></canvas><span id="v3dMiniSay"></span></button>' +
@@ -64,6 +64,7 @@
     $('v3dCont').onchange = (e) => { v3.cont = +e.target.value; try { localStorage.setItem('howdeep.web.cont3d', v3.cont); } catch (er) {} contours(); };
     $('v3dLifeOn').checked = LIFE.on; $('v3dLifeL').hidden = !window.seaLife;
     $('v3dLifeOn').onchange = (e) => { LIFE.on = e.target.checked; try { localStorage.setItem('howdeep.web.life', LIFE.on ? '1' : '0'); } catch (er) {} if (swim) { swim.look = undefined; if (!LIFE.on) dropLife(); } };
+    $('v3dAbout').onclick = () => { const a = document.getElementById('about'); if (a && a.showModal) a.showModal(); };
     $('v3dDark').onchange = (e) => { v3.dark = e.target.checked; try { localStorage.setItem('howdeep.web.dark', v3.dark ? '1' : '0'); } catch (er) {} background(); };
     el.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { v3.draw = b.dataset.draw; try { localStorage.setItem('howdeep.web.draw', v3.draw); } catch (e) {} show(); });
   }
@@ -698,7 +699,7 @@
      the shallows or on the shore, to walk to. One placed anywhere else moves up to 25 m to the nearest place that will do. Birds float on the water, and the rest are
      under it. Through the surface, either way, you only see those within a few metres; the round map has the others. */
   const LIFE = { see: 20, seeBirds: 120, reach: 10, solid: 20, through: 6, shore: 1.5, on: true }; // shore: how far above the sea they may be, m; solid: nearer than this, a 3D bubble rather than a flat picture
-  try { LIFE.on = localStorage.getItem('howdeep.web.life') !== '0'; } catch (e) {}
+  LIFE.on = true; // always: it's the game
   let caught = null; // the marker whose card is open
   const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = seaLife()) : null;
   const faces = new Map(); // the markers' pictures, by colour and mark
