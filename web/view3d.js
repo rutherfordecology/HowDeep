@@ -375,7 +375,7 @@
   }
   /* ---------- Swim: the camera at the sea surface, as in a game; down while the dive key is held, back up when it's let go ---------- */
   // Metres and seconds. eye: above the sea at the surface; clear: above the seabed; min: the shallowest water to swim in; see: how far you see underwater
-  const SWIM = { eye: .35, clear: .8, min: .5, speed: 5, fast: 15, dive: 4, diveFast: 10, see: 35,
+  const SWIM = { eye: .35, clear: .8, min: .5, speed: 5, fast: 15, dive: 4, diveFast: 10, see: 15,
     tall: 1.5, walk: 3.5, run: 8, steep: 2 }; // where it's too shallow to swim you stand up and walk, ashore too. tall: your eyes above the ground; steep: the most it may rise in a metre
   /* Weights, in kg: more sinks you faster and is harder to come up with. Near the surface you float; deeper, less so (level: the depth
      where what you usually wear neither floats nor sinks), and then you sink.
@@ -644,7 +644,7 @@
      shows once you swim within reach and open it (a click, a tap or E). That's in a reserve's challenge; exploring elsewhere, they have their names on. Fish need water deep enough to swim in; the rest can be in
      the shallows or on the shore, to walk to. One placed anywhere else moves up to 25 m to the nearest place that will do. Birds float on the water, and the rest are
      under it. Through the surface, either way, you only see those within a few metres; the round map has the others. */
-  const LIFE = { see: 34, seeBirds: 120, reach: 10, solid: 20, through: 6, shore: 1.5, on: true }; // shore: how far above the sea they may be, m; solid: nearer than this, a 3D bubble rather than a flat picture
+  const LIFE = { see: 15, seeBirds: 120, reach: 10, solid: 20, through: 6, shore: 1.5, on: true }; // shore: how far above the sea they may be, m; solid: nearer than this, a 3D bubble rather than a flat picture
   try { LIFE.on = localStorage.getItem('howdeep.web.life') !== '0'; } catch (e) {}
   let caught = null; // the marker whose card is open
   const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = seaLife()) : null;
@@ -756,7 +756,7 @@
         r.ball.position.copy(r.sp.position); r.ball.scale.setScalar(size / 1.25);
         r.ball.userData.glyph.rotation.y = Math.atan2(s.x - r.x, s.z - r.z) + Math.sin(now / 900 + r.N) * (r.open ? .25 : .7);
       }
-      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / 20)) * shows * (r.open ? .6 : 1) * (r.near && r.group !== 'nudi' && !r.open ? .55 : 1);
+      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / 6)) * shows * (r.open ? .6 : 1) * (r.near && r.group !== 'nudi' && !r.open ? .55 : 1);
       if (!s.res && r.far < 60) named.push([r, size, shows]); else dropName(r);
       if (close && !r.open && r.far < nd && onScreen(r) && !hiddenBy(r)) { nd = r.far; near = r; }
     }
