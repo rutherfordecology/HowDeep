@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.23.0
+- A tide slider at the left side while swimming, from a low to a high spring tide. Its range is the mean spring range, about, at the nearest standard port (from 1.2 m round Wellington to 3.7 m at Nelson), and each port keeps the tide you set. The sea rises and falls over the seabed and shore, so what you can wade to, and what's ashore, changes with it.
+- The dive music's bass is rounder and an octave higher, 55 to 104 Hz, so it's heard as notes on laptop and phone speakers instead of a buzz; the chords are softer, sine tones in place of triangle. Key changes now step round the circle of fifths.
+- Sea life recorded at one spot, such as a survey's, is fanned out further, about 4 m apart near the middle (2.5 m before); 35 at one spot now reach about 23 m from it instead of 15 m.
+- Picking something up while standing or wading, its card stays still as you bend down, instead of swinging across the view.
+
 ## 1.22.3
 - The aim in swim mode is bigger, a ring with a dot in it, so it's easier to put on a marker.
 - "E or click: what is it?" shows low down, just above the keys, instead of in the middle of the view.

@@ -44,7 +44,7 @@
       '<label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>' +
       '<label class="v3d-lifeon" id="v3dLifeL" title="Markers where sea life has been recorded, to swim to and open"><input type="checkbox" id="v3dLifeOn"> Sea life</label><label><input type="checkbox" id="v3dDark"> Dark</label><button class="btn ghost" type="button" id="v3dSwim" title="Swim at the surface and dive to the seabed">Swim</button><button class="btn" type="button" id="v3dClose">Close</button></div>' +
       '<div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div id="v3dLod" hidden style="position:absolute;left:10px;top:10px;background:rgba(255,255,255,.85);color:#123;font-size:12px;padding:3px 7px;border-radius:3px;pointer-events:none"></div><div class="v3d-info" id="v3dInfo" hidden></div>' +
-      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-depth" id="v3dDepth"></div><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Q</b> (hold) up · <b>Shift</b> faster · <b>[ ]</b> weights · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>wheel</b> or <b>M</b> map zoom · <b>Esc</b> frees the mouse, then stops</div>' +
+      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-depth" id="v3dDepth"></div><label class="v3d-tide" id="v3dTide"><b></b><input type="range" step="0.05" aria-label="Tide"><small></small></label><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Q</b> (hold) up · <b>Shift</b> faster · <b>[ ]</b> weights · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>wheel</b> or <b>M</b> map zoom · <b>Esc</b> frees the mouse, then stops</div>' +
       '<button class="v3d-mini" type="button" id="v3dMini" aria-label="Map of where you are: change how far it shows" title="Change how far the map shows (mouse wheel, or M)"><canvas></canvas><span id="v3dMiniSay"></span></button>' +
       '<div class="v3d-stick" id="v3dStick" aria-label="Swim"><i></i></div><button class="v3d-dive" type="button" id="v3dDive">Dive</button><button class="v3d-dive v3d-up" type="button" id="v3dUp">Up</button>' +
       '<div class="v3d-dim" id="v3dDim"></div><div class="v3d-air" id="v3dAir" hidden><b></b><span></span></div>' +
@@ -309,7 +309,7 @@
     v.pts = sh.pts; v.sheet = sh.sheet; v.group.add(v.pts); v.group.add(v.sheet); v.group.scale.y = v3.exag;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let k = 0; k < d.n; k++) { if (d.X[k] < x0) x0 = d.X[k]; if (d.X[k] > x1) x1 = d.X[k]; if (d.Y[k] < y0) y0 = d.Y[k]; if (d.Y[k] > y1) y1 = d.Y[k]; }
-    CONT.uMid.value = mid;
+    CONT.uMid.value = mid - SEA;
     v.base = { mid, deep, auto, lo, hi, x0, y0, x1, y1, cell };
     dropFlags();
     if (model.marks && model.marks.length) {
@@ -493,7 +493,37 @@
   function ground(x, z) { // the ground as it's drawn here: the finest tile showing, else the opening model
     const m = model, E = x + m.d.ox, N = -z + m.d.oy; let best = null;
     for (const t of view.tiles.values()) if (t.on && t.d && E >= t.bx[0] && E <= t.bx[2] && N >= t.bx[1] && N <= t.bx[3] && (!best || t.c < best.c)) best = t;
-    return (best && heightIn(best.d, best.c, E - best.d.ox, N - best.d.oy)) || heightIn(m.d, m.cell || 1, x, -z);
+    const g = (best && heightIn(best.d, best.c, E - best.d.ox, N - best.d.oy)) || heightIn(m.d, m.cell || 1, x, -z);
+    return g && SEA ? [g[0] - SEA, g[1]] : g; // from the sea as the tide has it
+  }
+  /* The tide: how high the sea is above NZVD2016 (about mean sea level), from the slider at the side while swimming. The ground stays put;
+     while swimming every height is from the sea as it is. Its range: the mean spring range, about, at the nearest LINZ standard port, or
+     a secondary port where the coast is different; the slider runs from a low to a high spring tide. Each port keeps the tide you set. */
+  const TIDE_PORTS = [['Auckland', 174.77, -36.84, 2.8], ['Onehunga', 174.78, -36.93, 3.5], ['Leigh', 174.79, -36.27, 2.4], ['Marsden Point', 174.5, -35.84, 2.3],
+    ['Opua', 174.12, -35.31, 2], ['Whitianga', 175.71, -36.83, 1.7], ['Tauranga', 176.18, -37.64, 1.6], ['Gisborne', 178.03, -38.68, 1.4], ['Napier', 176.92, -39.47, 1.6],
+    ['Raglan', 174.87, -37.8, 2.8], ['Port Taranaki', 174.04, -39.06, 3.1], ['Wellington', 174.78, -41.28, 1.2], ['Kapiti', 174.95, -40.86, 1.3], ['Picton', 174, -41.28, 1.2],
+    ['Nelson', 173.28, -41.26, 3.7], ['Collingwood', 172.68, -40.68, 3.6], ['Westport', 171.6, -41.74, 2.7], ['Jackson Bay', 168.62, -43.97, 2.4], ['Kaikōura', 173.7, -42.42, 1.6],
+    ['Lyttelton', 172.72, -43.61, 2], ['Akaroa', 172.97, -43.8, 1.9], ['Timaru', 171.26, -44.39, 1.9], ['Port Chalmers', 170.62, -45.81, 1.8], ['Bluff', 168.35, -46.6, 2.3],
+    ['Deep Cove', 167.46, -45.46, 2]];
+  let SEA = 0, tidePort = null; const tideBy = {};
+  function tideHere(x, z) {
+    const [lon, lat] = toLonLat(x + model.d.ox, -z + model.d.oy), k = Math.cos(lat * Math.PI / 180); let best = TIDE_PORTS[0], bd = Infinity;
+    for (const p of TIDE_PORTS) { const d = Math.hypot((p[1] - lon) * k, p[2] - lat); if (d < bd) { bd = d; best = p; } }
+    return best;
+  }
+  function setTide(t) {
+    SEA = t; const b = view && view.base;
+    if (b) { CONT.uMid.value = b.mid - SEA; if (view.sea) view.sea.position.y = SEA - b.mid; placeFence(); }
+    if (model && model.life) for (const r of model.life.list) r.again = 0; // their ground again, from the new sea
+    const box = $('v3dTide'); if (!box || !tidePort) return;
+    const R = tidePort[3], q = SEA / R + .5, words = q > .85 ? 'High tide' : q > .6 ? 'Rising to high' : q >= .4 ? 'Mid tide' : q >= .15 ? 'Towards low' : 'Low tide';
+    box.querySelector('b').textContent = words; box.querySelector('small').textContent = (SEA >= 0 ? '+' : '−') + Math.abs(SEA).toFixed(1) + ' m · springs ' + R + ' m at ' + tidePort[0];
+  }
+  function tideStart() { // swimming: the slider for the nearest port, at the tide you last set there
+    tidePort = tideHere(swim.x, swim.z); const R = tidePort[3], i = $('v3dTide').querySelector('input');
+    i.min = -R / 2; i.max = R / 2; i.value = tideBy[tidePort[0]] || 0;
+    i.oninput = () => { tideBy[tidePort[0]] = +i.value; setTide(+i.value); }; i.onchange = () => i.blur(); // the keys go back to swimming
+    setTide(+i.value);
   }
   /* The water's surface while swimming: ripples worked out in the shader, no picture to load. From above, clear looking down and
      more like the sky towards the horizon, with glints of sun; from below, bright overhead and fading into the blue. */
@@ -545,7 +575,7 @@
       was: { pos: c.position.clone(), target: v.controls.target.clone(), fov: c.fov, near: c.near } };
     if (at && at.face) swim.yaw = Math.atan2(swim.x - (at.face[0] - d.ox), swim.z + (at.face[1] - d.oy));
     placeFence(); swim.res = fenceAt(swim.x, swim.z); if (swim.res) { finds.clear(swim.res.slug); groupsWere.clear(); foundGroups = new Set(); if (model.life) for (const r of model.life.list) if (r.open) { r.open = false; dropSprite(r); } } // each dive starts from no points; the leaderboard keeps your best
-    $('v3dAir').hidden = !swim.res; weigh(0); breathHud(swim); // started in a marine reserve: its challenge, inside its boundary. Anywhere else is just exploring
+    $('v3dAir').hidden = !swim.res; tideStart(); weigh(0); breathHud(swim); // started in a marine reserve: its challenge, inside its boundary. Anywhere else is just exploring
     CONT.uRock.value = 1; $('v3dFoot').textContent = (model.foot || '').replace(/^Paler[^.]*\. /, ''); v.controls.enabled = false; c.fov = 70; c.near = .1; c.updateProjectionMatrix();
     v.water = waterMesh(); v.water.scale.setScalar(Math.min(4e4, c.far)); v.scene.add(v.water); if (v.sea) v.sea.visible = false;
     v.weed = DiveFX.weed(THREE, { uEye: CONT.uEye, uWetSee: CONT.uWetSee, uWet: CONT.uWet }); v.scene.add(v.weed);
@@ -558,7 +588,7 @@
   }
   function stopSwim() {
     if (!swim) return;
-    dropLife(); noMedal(); $('v3dSay').hidden = $('v3dPop').hidden = true; CONT.uRock.value = CONT.uAerOn.value = 0; AER.at = null; $('v3dFoot').textContent = model && model.foot || '';
+    dropLife(); noMedal(); $('v3dSay').hidden = $('v3dPop').hidden = true; CONT.uRock.value = CONT.uAerOn.value = 0; AER.at = null; tidePort = null; setTide(0); $('v3dFoot').textContent = model && model.foot || '';
     const v = view, c = v.camera, w = swim.was; swim = null; letGo();
     if (document.pointerLockElement === v.renderer.domElement) document.exitPointerLock();
     c.position.copy(w.pos); c.fov = w.fov; c.near = w.near; c.updateProjectionMatrix();
@@ -570,7 +600,7 @@
     lodSoon();
   }
   // A height in the view, NZVD2016 to its y: exaggerated up to the sea's surface or the ground, whichever's higher, and true above that
-  const standY = (h, g) => { const on = Math.max(0, g ? g[0] : 0); return h > on ? (on - view.base.mid) * v3.exag + h - on : (h - view.base.mid) * v3.exag; };
+  const standY = (h, g) => { const on = Math.max(0, g ? g[0] : 0), mid = view.base.mid - SEA; return h > on ? (on - mid) * v3.exag + h - on : (h - mid) * v3.exag; }; // h and g from the sea as the tide has it
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   function swimStep() {
     if (document.querySelector('dialog[open]')) { swim.at = performance.now(); return; } // the dive waits
@@ -591,7 +621,7 @@
     };
     const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
     if (free(nx, nz)) { s.x = nx; s.z = nz; } else if (free(nx, s.z)) { s.x = nx; s.vz = 0; } else if (free(s.x, nz)) { s.z = nz; s.vx = 0; } else s.vx = s.vz = 0;
-    const g = ground(s.x, s.z), top = g && g[0] > -SWIM.wade ? Math.max(SWIM.eye, g[0] + SWIM.tall) : SWIM.eye, floor = Math.min(top, g ? g[0] + SWIM.clear : b.lo), vd = on('fast') ? s.res ? DIVE.fast : SWIM.diveFast : SWIM.dive, lift = floats(s.h), no = on('dive') && !(g && g[0] > -SWIM.clear) && cantDive(s); // too shallow to go under, it only crouches
+    const g = ground(s.x, s.z), top = g && g[0] > -SWIM.wade ? Math.max(SWIM.eye, g[0] + SWIM.tall) : SWIM.eye, floor = Math.min(top, g ? g[0] + SWIM.clear : b.lo - SEA), vd = on('fast') ? s.res ? DIVE.fast : SWIM.diveFast : SWIM.dive, lift = floats(s.h), no = on('dive') && !(g && g[0] > -SWIM.clear) && cantDive(s); // too shallow to go under, it only crouches
     if (no && now - (s.said || -1e4) > 1500) { s.said = now; say(no); }
     const down = on('dive') && !no && !s.spent, up = on('up');
     // Blacked out you don't float up, you hang or sink; at the surface you stay up without trying
@@ -620,7 +650,7 @@
     const wet = s.h < -.15 ? true : s.h > 0 ? false : s.wet;
      if (wet !== s.wet) DiveFX.under(!!wet); if (s.wet != null && wet !== s.wet && !calm.matches) DiveFX.splash($('v3dHud'), wet); s.wet = wet; // a splash, going in and coming out
     background();
-    const u = v.water.material.uniforms; v.water.position.set(s.x, -b.mid * v3.exag, s.z); v.weed.userData.sea.value = v.water.position.y;
+    const u = v.water.material.uniforms; v.water.position.set(s.x, (SEA - b.mid) * v3.exag, s.z); v.weed.userData.sea.value = v.water.position.y;
     u.uT.value = now / 1000 % 3600; CONT.uT.value = u.uT.value; /* the seabed's light keeps time with the surface */ u.uUnder.value = s.h < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear;
     if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
     lifeStep(now); cardStep(now); miniMap(); v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag, model.life && model.life.kinds);
@@ -661,7 +691,7 @@
         v.scene.add(g);
       }
     }
-    if (v.fence) { v.fence.position.y = -v.base.mid * v3.exag; const u = v.fence.getObjectByName('under'); u.scale.y = v3.exag; u.visible = !!swim; }
+    if (v.fence) { v.fence.position.y = (SEA - v.base.mid) * v3.exag; const u = v.fence.getObjectByName('under'); u.scale.y = v3.exag; u.visible = !!swim; }
   }
   /* Sea life to find (sealife.js): each record is a marker by the seabed in its group's colour with a ? on it, and what it is only
      shows once you swim within reach and open it (a click, a tap or E). That's in a reserve's challenge; exploring elsewhere, they have their names on. Fish need water deep enough to swim in; the rest can be in
@@ -844,7 +874,7 @@
     const k = r.kind, res = swim.res, f = finds.add(k, r.href, res && res.slug), gain = f.here, // a kind you have already still counts once in each reserve
        e = f.entry, box = $('v3dCard'), relock = document.pointerLockElement === view.renderer.domElement;
     if (swim) { const gg = ground(swim.x, swim.z); if (gg && swim.h >= -.3 && swim.h - gg[0] < SWIM.tall + .3) swim.bend = performance.now(); } // standing: bend down to pick it up
-    r.open = true; dropSprite(r); caught = r; r.relock = relock; r.side = null; letGo(); if (relock) document.exitPointerLock(); // the mouse is freed to use the card (its photos, its link); you can still swim on with it up
+    r.open = true; dropSprite(r); caught = r; r.relock = relock; r.side = null; r.held = false; letGo(); if (relock) document.exitPointerLock(); // the mouse is freed to use the card (its photos, its link); you can still swim on with it up
     const obs = r.ph ? [{ id: r.inat, ph: r.ph }, ...k.obs.filter(o => o.id !== r.inat)] : k.obs, col = L.groups[k.group][1];
     const words = () => {
       const deep = r.depth ? ', ' + r.depth + ' m down' : '';
@@ -889,6 +919,8 @@
     const box = $('v3dCard');
     if (!caught || box.hidden) return;
     if (now > caught.shut) { uncatch(); return; }
+    if (caught.held && swim && swim.bend && now - swim.bend < 1200) return; // bending to pick it up tips the view: the card stays put till you're up again
+    caught.held = true;
     const p = onScreen(caught), cv = view.renderer.domElement, cw = cv.clientWidth; box.style.visibility = p ? '' : 'hidden'; if (!p) return;
     if (cw < 720) { box.style.left = box.style.top = ''; box.classList.remove('left'); return; } // a narrow screen: held in the middle
     if (caught.side == null) caught.side = p[0] > cw / 2; // which side of its bubble is chosen once, so it doesn't flip as you turn

@@ -301,3 +301,7 @@ select.toofine, select option:disabled { color: var(--grey); }
 @keyframes v3dbub { to { transform: translate(20px, -110vh); opacity: .2; } }
 @keyframes v3ddrip { 0% { opacity: 0; transform: none; } 8% { opacity: 1; } 30% { transform: translate(1px, 6vh); } 42% { transform: translate(-1px, 7vh); } 100% { transform: translate(2px, 75vh); opacity: 0; } }
 @keyframes v3dflash { to { opacity: 0; } }
+/* The tide, at the bottom left while swimming: high at the top */
+.v3d-tide { position: absolute; left: 14px; bottom: 34px; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 92px; padding: 8px 6px; border-radius: 6px; background: rgba(8,32,46,.72); color: #fff; text-align: center; pointer-events: auto; }
+.v3d-tide b { font-size: 13px; } .v3d-tide small { font-size: 10px; line-height: 1.25; opacity: .85; }
+.v3d-tide input { writing-mode: vertical-lr; direction: rtl; width: 22px; height: min(150px, 20vh); margin: 0; accent-color: #5fd0ee; cursor: pointer; }

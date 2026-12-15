@@ -171,7 +171,7 @@ window.DiveFX = (() => {
   }
 
   /* Music: a slow, calm loop made as it plays (Web Audio): soft chords and a few bell notes, with an echo */
-  let ac = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0;
+  let ac = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0, turn = 1;
   const TOP = (w) => w ? 800 : 9000; // muffled under the water, bright out of it
   const AIR = (w) => w ? -6 : 7, HISS = (w) => timer && !w ? .018 : 0; // out of the water: brighter, and a soft hiss of wind and spray
   function under(w) { wet = w; if (!lp) return; const t = ac.currentTime; lp.frequency.setTargetAtTime(TOP(w), t, .12); shelf.gain.setTargetAtTime(AIR(w), t, .12); hiss.gain.setTargetAtTime(HISS(w), t, .25); }
@@ -181,11 +181,12 @@ window.DiveFX = (() => {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(1.4, len * .3)); g.gain.exponentialRampToValueAtTime(.0004, t + len);
     o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .1);
   }
-  function bass(m, t, len) { // fat: two saws a touch apart and a sine an octave down, through a low filter, straight out (no echo)
-    const f = ac.createBiquadFilter(), g = ac.createGain(), hz = 440 * 2 ** ((m - 69) / 12); f.type = 'lowpass'; f.frequency.value = 260; f.Q.value = 3;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.16, t + .08); g.gain.setTargetAtTime(.09, t + .1, .6); g.gain.exponentialRampToValueAtTime(.0004, t + len);
+  function bass(m, t, len) { // round: a sine, a soft triangle and a quiet sine an octave up so small speakers carry it, through a gentle low filter, straight out (no echo)
+    while (m < 33) m += 12; while (m > 44) m -= 12; // kept between 55 and 104 Hz, whatever the key
+    const f = ac.createBiquadFilter(), g = ac.createGain(), hz = 440 * 2 ** ((m - 69) / 12); f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = .7;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .25); g.gain.setTargetAtTime(.13, t + .3, .8); g.gain.exponentialRampToValueAtTime(.0004, t + len);
     f.connect(g); g.connect(low);
-    for (const [type, mul, det, v] of [['sawtooth', 1, -8, 1], ['sawtooth', 1, 8, 1], ['sine', .5, 0, 1.6]]) {
+    for (const [type, mul, det, v] of [['sine', 1, 0, 1], ['triangle', 1, 3, .35], ['sine', 2, 0, .3]]) {
       const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.value = hz * mul; o.detune.value = det; og.gain.value = v;
       o.connect(og); og.connect(f); o.start(t); o.stop(t + len + .1);
     }
@@ -197,10 +198,10 @@ window.DiveFX = (() => {
     tone(m, t, 2.4, .09, 'sine'); tone(m + 12, t, 1.8, .045, 'sine'); tone(m + 19, t, 1.3, .03, 'sine'); tone(m + 24, t, .9, .02, 'sine');
   }
   function bars() {
-    if (bar && bar % 16 === 0 && Math.random() < .6) { const ks = [0, 5, -2, 3, -5, 2].filter(k => k !== key); key = ks[Math.floor(Math.random() * ks.length)]; } // now and then, into a new key
+    if (bar && bar % 16 === 0 && Math.random() < .6) { if (Math.random() < .2) turn = -turn; key = ((key + 7 * turn) % 12 + 17) % 12 - 5; } // now and then, a step round the circle of fifths (mostly on the same way round), kept within -5..6 so it doesn't drift up or down
     const t = ac.currentTime + .05, ch = CHORDS[bar++ % CHORDS.length].map(m => m + key);
-    bass(ch[0] - 24, t, 4.9);
-    for (const m of ch) { tone(m - 12, t, 5.6, .035, 'sine'); tone(m, t, 5.4, .018, 'triangle'); }
+    bass(ch[0] - 12, t, 4.9);
+    for (const m of ch) { tone(m - 12, t, 5.6, .035, 'sine'); tone(m, t, 5.4, .02, 'sine'); tone(m + 12, t, 4.6, .006, 'sine'); }
     for (let i = 0; i < 4; i++) if (Math.random() < .55) tone(BELLS[Math.floor(Math.random() * BELLS.length)] + key, t + i * 1.2 + Math.random() * .2, 1.8, .05, 'sine');
   }
   function music(on) {

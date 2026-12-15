@@ -66,7 +66,7 @@
       if (s.at.some(([a, b]) => Math.hypot(a - E, b - N) < APART)) return;
       s.at.push([E, N]);
       // Records at one spot (a survey's, say) are fanned out, so each can be got at
-      const p = Math.round(E / 3) + '/' + Math.round(N / 3), i = piles.get(p) || 0, far = 2.5 * Math.sqrt(i), turn = i * 2.4; piles.set(p, i + 1);
+      const p = Math.round(E / 3) + '/' + Math.round(N / 3), i = piles.get(p) || 0, far = 4 * Math.sqrt(i), turn = i * 2.4; piles.set(p, i + 1);
       list.push({ ...r, E: E + far * Math.cos(turn), N: N + far * Math.sin(turn), kind: s, group: s.group, up: s.group === 'fish' || s.group === 'mammal' ? 1 + (list.length * .618 % 1) * 1.6 : .45 });
     }
     async function inat(lat, lon, what, pages) {
