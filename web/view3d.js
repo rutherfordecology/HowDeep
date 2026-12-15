@@ -723,17 +723,17 @@
       const close = r.far < LIFE.reach, shows = across ? Math.max(0, Math.min(1, (lim - r.far) / 1.5)) : 1, // through the surface, it grows as you near it
         size = Math.max(.001, shows) * Math.max(bird ? 24 * r.far / pxPerM : 0, (r.open ? .9 : 1.25) * (r.group === 'nudi' ? 1.2 : 1)) * (close && !r.open ? 1.12 + Math.sin(now / 260) * .05 : 1); r.sp.scale.setScalar(size);
       const solidNow = r.far < LIFE.solid + (r.near ? 1 : 0); // a little slack, so it doesn't flick between the two
-      const mk = solidNow ? '' : r.open ? '✓' : !s.res ? ' ' : foundGroups.has(r.group) ? '@' + r.group : '?'; // ? turns to the group's icon once you've found one of it
+      const mk = r.open ? '@' + r.group : solidNow ? '' : !s.res ? ' ' : '?'; // ? until you open it, then the icon of its group (up close, inside the bubble)
       if (solidNow === r.near && mk !== r.mk) { r.mk = mk; r.sp.material.map = face(L.groups[r.group][1], mk); r.sp.material.needsUpdate = true; }
       if (solidNow !== r.near) {
         r.near = solidNow; r.mk = mk; r.sp.material.map = face(L.groups[r.group][1], mk); r.sp.material.needsUpdate = true;
-        if (solidNow) { r.ball = solid(L.groups[r.group][1], r.open, !s.res && !r.open); view.scene.add(r.ball); } else dropSolid(r);
+        if (solidNow) { r.ball = solid(L.groups[r.group][1], r.open, !s.res || r.open); view.scene.add(r.ball); } else dropSolid(r);
       }
       if (r.ball) { // it faces you, swinging from side to side to show it's solid
         r.ball.position.copy(r.sp.position); r.ball.scale.setScalar(size / 1.25);
         r.ball.userData.glyph.rotation.y = Math.atan2(s.x - r.x, s.z - r.z) + Math.sin(now / 900 + r.N) * (r.open ? .25 : .7);
       }
-      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / 20)) * shows * (r.open ? .6 : 1) * (r.near && r.group !== 'nudi' ? .55 : 1);
+      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / 20)) * shows * (r.open ? .6 : 1) * (r.near && r.group !== 'nudi' && !r.open ? .55 : 1);
       if (!s.res && r.far < 60) named.push([r, size, shows]); else dropName(r);
       if (close && !r.open && r.far < nd && onScreen(r) && !hiddenBy(r)) { nd = r.far; near = r; }
     }
