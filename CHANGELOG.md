@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.1
+- Alerts such as "Head up now" show above the aim, so they no longer cover the "E or click: what is it?" prompt below it.
+- The "source" link under a species photo is light and underlined, so it is easy to read on the dark card.
+
 ## 1.22.0
 - More seaweeds than just Ecklonia, chosen from those recorded in the reserve you dive, in proportion to how often each has been seen: bushy Carpophyllum and Sargassum, strap-bladed Lessonia and bull kelp, giant kelp reaching the surface, low red and pink coralline turf, Codium, sea lettuce and seagrass in the shallows. Each grows only at the depths it does. With Sea life off, or nothing recorded, you get a mix most New Zealand reefs have.
 - The grey seabed is a little lighter.
