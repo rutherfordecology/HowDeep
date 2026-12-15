@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.7
+- The seabed is grey to black, as New Zealand rock mostly is, mottled with olive, rust-grey and paler patches, instead of brown.
+- Nearly three times as many particles drift by underwater, a little bigger and easier to see.
+
 ## 1.21.6
 - Seaweed no longer turns bright blue in the distance. Through water it goes dark olive first, then is lost in the water's colour, both underwater and looking down from the surface.
 

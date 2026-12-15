@@ -78,7 +78,7 @@
   }
   // Contours are drawn by the sheet's own shader, so they stay sharp at any zoom; where they'd crowd together they fade out
   const CONT = { uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 }, uT: { value: 0 }, uEye: { value: -1 }, uWetSee: { value: 20 }, uWet: { value: null }, uAer: { value: null }, uAerC: { value: [0, 0] }, uAerS: { value: 3000 }, uAerOn: { value: 0 } }; // uAer: the aerial photo round you while swimming (see aerial) // uWet's colour is made with the first sheet, once THREE is loaded // uEye: m above the sea, looking down into it while swimming; -1 otherwise
-  /* While swimming the seabed is rock coloured, not coloured by depth: browns and greys in patches, darker where it's steep. It's
+  /* While swimming the seabed is rock coloured, not coloured by depth: grey to black, mottled with olive, rust and paler patches, darker where it's steep. It's
      for looks: the LiDAR doesn't say what the bottom is made of. The grain is worked out in the shader, and goes once it's finer than the pixels */
   const ROCK = `
     uniform float uRock, uT;
@@ -104,8 +104,10 @@
     vec3 rock(vec2 p, float px, float steep) {
       mat2 m = mat2(.8, .6, -.6, .8); float big = patches(p / 17.) * .6 + patches(m * p / 6.) * .4;
       float small = mix(.5, patches(m * p / 1.7), 1. - smoothstep(.4, 1.2, px)) * .5 + mix(.5, patches(p / .55), 1. - smoothstep(.12, .4, px)) * .3 + mix(.5, patches(m * p / .16), 1. - smoothstep(.04, .12, px)) * .2;
-      vec3 c = mix(vec3(.40, .34, .27), vec3(.60, .54, .45), smoothstep(.25, .75, big));
-      c = mix(c, vec3(.46, .46, .42), smoothstep(.45, .8, patches(m * p / 11. + 40.)) * .6);
+      vec3 c = mix(vec3(.15, .15, .16), vec3(.36, .36, .37), smoothstep(.25, .75, big)); // NZ rock: greywacke and basalt, near black to mid grey
+      c = mix(c, vec3(.22, .25, .21), smoothstep(.5, .85, patches(m * p / 9. + 40.)) * .55); // mottled: olive-grey with growth
+      c = mix(c, vec3(.29, .23, .22), smoothstep(.55, .9, patches(p / 13. + 80.)) * .4); // a little rust-grey staining
+      c = mix(c, vec3(.48, .47, .45), smoothstep(.6, .9, patches(m * p / 4. + 120.)) * .35); // paler flecks of stone
       return c * (.72 + .56 * small) * mix(1., .72, smoothstep(.4, 1.6, steep));
     }
   `;
@@ -446,17 +448,17 @@
   const MOVES = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'dive', KeyC: 'dive', ShiftLeft: 'fast', ShiftRight: 'fast', KeyQ: 'up' };
   const letGo = () => { held.clear(); stick.x = stick.y = 0; const k = $('v3dStick'); if (k) k.firstChild.style.transform = ''; };
   /* Flecks drifting by underwater: nearly the colour of the sea, so you only just see them. A box of them round you, wrapping as you swim */
-  const FLECK = { n: 900, box: 12 };
+  const FLECK = { n: 2600, box: 12 };
   function flecks(v, s, now, mk) {
     let f = v.flecks;
     if (!f) {
       const P = new Float32Array(FLECK.n * 3), B = new Float32Array(FLECK.n * 3); for (let i = 0; i < B.length; i++) B[i] = Math.random() * FLECK.box;
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
-      f = v.flecks = new THREE.Points(geo, new THREE.PointsMaterial({ size: .012, transparent: true, depthWrite: false }));
+      f = v.flecks = new THREE.Points(geo, new THREE.PointsMaterial({ size: .015, transparent: true, depthWrite: false }));
       f.userData.base = B; f.frustumCulled = false; f.renderOrder = 4; v.scene.add(f);
     }
     f.visible = s.h < 0 && !!v.scene.fog; if (!f.visible) return;
-    f.material.color.copy(v.scene.fog.color).lerp(new THREE.Color(0xffffff), .18); f.material.opacity = .35 + .3 * mk; // more of them to see in murky water
+    f.material.color.copy(v.scene.fog.color).lerp(new THREE.Color(0xffffff), .18); f.material.opacity = .45 + .3 * mk; // more of them to see in murky water
     const B = f.userData.base, P = f.geometry.attributes.position.array, t = now / 1000 % 3600, cam = v.camera.position, W = FLECK.box, h = W / 2;
     const dx = t * .06, dy = -t * .015, dz = t * .03; // a slow current, and sinking a little
     for (let i = 0; i < B.length; i += 3) {
