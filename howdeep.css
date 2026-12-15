@@ -199,9 +199,17 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 @keyframes v3dcard { from { scale: .05; opacity: 0; } } /* out of its bubble */
 .v3d-card.going { transform: translate(22px, -50%) scale(.05); opacity: 0; } /* held still just right of your aim; back into the bubble */
 @media (max-width: 720px) { .v3d-card { transform: translate(-50%, -50%); transform-origin: center; } .v3d-card.going { transform: translate(-50%, -50%) scale(.05); } }
-.v3d-card { border: 3px solid transparent; } /* its edge shows how rare it is */
-.v3d-card[data-tier=uncommon] { border-color: #3fae6a; } .v3d-card[data-tier=scarce] { border-color: #23a6d9; }
-.v3d-card[data-tier=rare] { border-color: #8b5cf6; } .v3d-card[data-tier=very-rare] { border-color: #ffc400; box-shadow: 0 0 22px rgba(255,196,0,.7), 0 6px 30px rgba(0,0,0,.5); }
+/* A collectable card: a frame in its rarity's colour, the photo inset, and a deep-sea panel for its words */
+.v3d-card { --rim: #a9b6bf; --rim2: #5d6b75; padding: 7px; border-radius: 14px; color: #e8f3f8; background: linear-gradient(150deg, var(--rim), var(--rim2) 55%, var(--rim)); }
+.v3d-card[data-tier=uncommon] { --rim: #6fd39a; --rim2: #1f7a46; } .v3d-card[data-tier=scarce] { --rim: #6fd0f5; --rim2: #136b94; }
+.v3d-card[data-tier=rare] { --rim: #c4a8ff; --rim2: #5b2fc0; } .v3d-card[data-tier=very-rare] { --rim: #ffe680; --rim2: #b07a00; box-shadow: 0 0 26px rgba(255,200,0,.75), 0 6px 30px rgba(0,0,0,.5); }
+.v3d-card .spv { border-radius: 8px; overflow: hidden; background: #0b1c26; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
+.v3d-card .spv .cap { color: #9fb8c4; background: #0b1c26; padding-bottom: 5px; }
+.v3d-card .say { margin-top: 6px; border-radius: 8px; background: radial-gradient(120% 90% at 50% 0%, #1d4a62, #0c2533 70%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), inset 0 8px 18px rgba(255,255,255,.05); }
+.v3d-card .say b { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); border-bottom: 1px solid rgba(255,255,255,.22); padding-bottom: 3px; }
+.v3d-card .say em, .v3d-card .tag { color: #a9c6d3; } .v3d-card .tag strong { color: #ffd84d; }
+.v3d-card .say a { color: #8fd8ff; } .v3d-card .say p { color: #cfe2ea; font-size: 12.5px; }
+.v3d-card .pts, .v3d-card .pts.gold { display: inline-block; margin: 5px 0 2px; padding: 1px 9px; border-radius: 10px; font-size: 12px; color: #10232d; background: linear-gradient(var(--rim), var(--rim2)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.45); }
 @media (prefers-reduced-motion: reduce) { .v3d-card { animation: none; transition: none; } }
 /* A nudibranch's medal */
 .v3d-medal { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; overflow: hidden; background: radial-gradient(circle at center, rgba(8,32,46,.97) 35%, rgba(8,32,46,.55)); color: #fff; text-align: center; pointer-events: auto; cursor: pointer; animation: mdout 4.6s both; }
@@ -221,7 +229,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .v3d-card .spv img, .v3d-card .spv .msg { height: 210px; }
 .v3d-card .spv .count { top: 8px; bottom: auto; }
 .v3d-card .v3d-info-x { position: absolute; right: 8px; top: 8px; z-index: 2; width: 30px; height: 30px; padding: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; }
-.v3d-card .say { padding: 8px 12px 12px; font-size: 13px; line-height: 1.4; } .v3d-card .say b { display: block; font-size: 18px; line-height: 1.2; margin-top: 3px; } .v3d-card .say em { color: var(--grey); } .v3d-card .say p { margin-top: 6px; } .v3d-card .tag { font-size: 12px; color: var(--grey); }
+.v3d-card .say { padding: 8px 12px 12px; font-size: 13px; line-height: 1.4; } .v3d-card .say b { display: block; font-size: 18px; line-height: 1.2; margin-top: 3px; } .v3d-card .say p { margin-top: 6px; } .v3d-card .tag { font-size: 12px; }
 .v3d-stick, .v3d-dive { position: absolute; bottom: 22px; display: none; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border-radius: 50%; border: 2px solid rgba(255,255,255,.75); background: rgba(8,32,46,.5); color: #fff; }
 .v3d-stick { left: 20px; width: 116px; height: 116px; }
 .v3d-stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.8); }

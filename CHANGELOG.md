@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.21.1
+- The species card looks like a collectable card: a frame in its rarity's colour (silver common, green uncommon, blue scarce, purple rare, glowing gold very rare), the photo set into it, and its words on a deep-sea blue panel instead of white.
+
 ## 1.21.0
 - Diving is now about collecting species cards: a card for each species in a reserve, with its edge showing how rare it is (green uncommon, blue scarce, purple rare, glowing gold very rare). The panel counts cards collected and rare cards.
 - The card holds still just right of your aim instead of following its bubble, so it no longer jumps side to side as you turn.
