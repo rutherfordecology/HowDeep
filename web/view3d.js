@@ -398,7 +398,8 @@
   }
   function breathe(s, dt, fast) { // the Dive Challenge's breath and rest
     if (s.h < 0) {
-      s.air = Math.max(0, s.air - dt * (fast ? DIVE.hard : 1)); s.owe = Math.min(DIVE.faint, s.owe + dt * DIVE.rest); if (s.owe >= DIVE.faint) s.faint = true; // the card stays with its bubble while you swim, so breath goes on
+      const card = $('v3dCard'); if (caught && !card.hidden && card.style.visibility !== 'hidden' || !document.hasFocus()) return; // time stands still while you read a card, or are away reading more about it
+      s.air = Math.max(0, s.air - dt * (fast ? DIVE.hard : 1)); s.owe = Math.min(DIVE.faint, s.owe + dt * DIVE.rest); if (s.owe >= DIVE.faint) s.faint = true;
       if (s.air < 7 && !s.warned) { s.warned = true; say('Head up now', 2500); }
       if (!s.air && !s.spent) { s.spent = true; s.out = performance.now(); } // out of breath you black out where you are
     } else {
@@ -846,7 +847,7 @@
       const deep = r.depth ? ', ' + r.depth + ' m down' : '';
       box.querySelector('.say').innerHTML = '<span class="tag"><i style="background:' + col + '"></i>' + esc(L.groups[k.group][0]) + (res && !gain ? ' · in your collection' : '') + '</span><b>' + esc(k.common || k.name) + '</b>' + (k.common ? '<em>' + esc(k.name) + '</em>' : '') +
         '<p>Recorded near here ' + (r.when ? esc(r.when) : '(no date)') + (r.who ? ', ' + esc(r.who) : '') + esc(deep) + '. ' + k.n + ' record' + (k.n > 1 ? 's' : '') + ' round here.' + (r.by === 'GBIF' ? '' : ' <a href="' + esc(r.href) + '" target="_blank" rel="noopener">On ' + r.by + '</a>') + '</p>' +
-        (k.inat || k.more ? '<a class="more" href="https://www.inaturalist.org/taxa/' + (k.inat || k.more) + '" target="_blank" rel="noopener">Find out more</a>' : ''); // its species page on iNaturalist; GBIF's has nothing more to tell
+        (k.inat || k.more ? '<a class="more" href="https://www.inaturalist.org/taxa/' + (k.inat || k.more) + (k.about === false ? '' : '#articles-tab') + '" target="_blank" rel="noopener">Find out more</a>' : ''); // its species page on iNaturalist; GBIF's has nothing more to tell
       box.dataset.tier = res && e.tier ? e.tier.toLowerCase().replace(/\s+/g, '-') : ''; // the card's edge shows its rarity
     };
     box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><div class="spv"></div><div class="say"></div>'; words(); box.classList.remove('going'); box.style.visibility = 'hidden'; box.hidden = false; $('v3dHud').classList.add('carded');
@@ -855,6 +856,9 @@
     r.shut = performance.now() + 5000; box.onpointerenter = box.onpointerdown = box.onfocusin = () => { r.shut = Infinity; }; // goes back in its bubble after 5 s, unless you've touched it
     const look = { name: k.name, common: k.common, id: k.id, inat: k.inat, gbifKey: k.gbifKey, obs };
     if (window.spViewer) spViewer(box.querySelector('.spv'), look);
+    if (k.inat && k.about == null) { k.about = true; // "Find out more" opens its About tab, unless that's empty: then the page's top
+      fetch('https://api.inaturalist.org/v1/taxa/' + k.inat).then(q => q.json()).then(j => { const t = j.results && j.results[0]; if (t && !t.wikipedia_summary) { k.about = false; if (caught === r) words(); } }).catch(() => {});
+    }
     if (!k.common && !k.asked) { // known only to GBIF, or by a subspecies: its everyday name from iNaturalist
       k.asked = true;
       fetch('https://api.inaturalist.org/v1/taxa?per_page=5&q=' + encodeURIComponent(k.name)).then(q => q.json()).then(j => { const t = (j.results || []).find(q => q.name === k.name); if (t && !k.more) { k.more = t.id; if (caught === r) words(); } if (t && t.preferred_common_name) { k.common = t.preferred_common_name; finds.named(k.name, k.common); if (caught === r) words(); } }).catch(() => {});

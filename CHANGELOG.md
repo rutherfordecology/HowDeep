@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.4
+- Your breath stops counting down while you read a species card underwater, and while you're away from HowDeep, such as reading more on iNaturalist.
+- "Find out more" opens the species' About tab on iNaturalist, or the top of its page when there's nothing in About.
+
 ## 1.21.3
 - Seaweed fades with the water you look down through from the surface, as the seabed does, so deep weed no longer shows sharp from above. This also fixes swimming, which stopped in 1.21.2 because half of this change was missing.
 
