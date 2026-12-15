@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.23.1
+- Standing or wading you no longer bob and roll in choppy patches as if floating, and the ground's detail is chosen without the bob, so the shoreline no longer shudders between coarse and fine as you stand and look.
+- The tide starts at high.
+- Offshore, where little is on record, kinds recorded nearby are placed where the seabed is as deep as they're usually found: the middle 80% of their records' depths in OBIS. One maybe in each 60 m square, the same each time, none within 80 m of real records. Their card says they weren't recorded at that spot.
+- A pile of 5 or more records at one spot, often a whole dive's list logged where the camera's GPS last worked, is spread over up to 150 m, each to a place as deep as it usually lives (OBIS); its card says so.
+- With sound on, the sea sounds like waves above the water: low surf that swells as each wave breaks and washes back, at uneven gaps. Under the water it's a muffled low roar. The spray hiss is quieter.
+
 ## 1.23.0
 - A tide slider at the left side while swimming, from a low to a high spring tide. Its range is the mean spring range, about, at the nearest standard port (from 1.2 m round Wellington to 3.7 m at Nelson), and each port keeps the tide you set. The sea rises and falls over the seabed and shore, so what you can wade to, and what's ashore, changes with it.
 - The dive music's bass is rounder and an octave higher, 55 to 104 Hz, so it's heard as notes on laptop and phone speakers instead of a buzz; the chords are softer, sine tones in place of triangle. Key changes now step round the circle of fifths.

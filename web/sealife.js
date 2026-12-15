@@ -67,7 +67,7 @@
       s.at.push([E, N]);
       // Records at one spot (a survey's, say) are fanned out, so each can be got at
       const p = Math.round(E / 3) + '/' + Math.round(N / 3), i = piles.get(p) || 0, far = 4 * Math.sqrt(i), turn = i * 2.4; piles.set(p, i + 1);
-      list.push({ ...r, E: E + far * Math.cos(turn), N: N + far * Math.sin(turn), kind: s, group: s.group, up: s.group === 'fish' || s.group === 'mammal' ? 1 + (list.length * .618 % 1) * 1.6 : .45 });
+      list.push({ ...r, pk: p, E: E + far * Math.cos(turn), N: N + far * Math.sin(turn), kind: s, group: s.group, up: s.group === 'fish' || s.group === 'mammal' ? 1 + (list.length * .618 % 1) * 1.6 : .45 });
     }
     async function inat(lat, lon, what, pages) {
       for (let page = 0, below = 0; page < pages; page++) {
@@ -108,6 +108,49 @@
       if (bad.length) waitTo = performance.now() + 3e4; else done.push([E, N]); // one didn't answer: again in a while
       life.state = bad.length === 2 ? 'error' : 'ok'; busy = false;
     }
+    /* Where there's little on record (offshore, mostly), kinds recorded round here are placed where the seabed is as deep as they're
+       usually found: from OBIS, the depths of all their records, the middle 80% of them. One maybe in each square, the same each time,
+       none near real records; a kind OBIS knows too few depths for isn't placed. */
+    const depths = new Map(); let asking = 0; const queue = [];
+    function depthOf(s) { // { lo, hi, n } in metres, null if not known enough, undefined while it's being asked
+      if (depths.has(s.name)) return depths.get(s.name);
+      depths.set(s.name, undefined); queue.push(s); pump(); return undefined;
+    }
+    function pump() {
+      while (asking < 4 && queue.length) {
+        const s = queue.shift(); asking++;
+        json('https://api.obis.org/v3/statistics/env?scientificname=' + encodeURIComponent(s.name)).then(j => {
+          const h = (j && j.depth || []).filter(b => b.records > 0), n = h.reduce((t, b) => t + b.records, 0), all = j && j.depth || [];
+          if (n < 10) { depths.set(s.name, null); return; }
+          let c = 0, lo = null, hi = 0;
+          for (let i = 0; i < all.length; i++) { const b = all[i], w = all[i + 1] ? all[i + 1].from - b.from : 100; c += b.records; if (lo === null && c >= n * .1) lo = b.from; if (c >= n * .9) { hi = b.from + w; break; } }
+          depths.set(s.name, { lo, hi, n });
+        }).catch(() => depths.set(s.name, null)).finally(() => { asking--; pump(); });
+      }
+    }
+    const SQ = 60, FILL = 300, CLEAR = 80, made = new Set(); // a square's side, how far round you, how far from real records
+    function fill(E, N, depthAt) { // depthAt(E, N): the seabed's depth there, m (negative ashore), or null
+      if (busy) return; // the records round here first, so none go near them
+      const pool = [...kinds.values()].filter(s => s.group !== 'bird');
+      if (!pool.length) return;
+      for (const s of pool) depthOf(s);
+      for (let x = Math.floor((E - FILL) / SQ); x * SQ < E + FILL; x++) for (let y = Math.floor((N - FILL) / SQ); y * SQ < N + FILL; y++) {
+        const key = x + '/' + y; if (made.has(key)) continue;
+        const rnd = (k) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); }; // the same for a square every time
+        const cx = (x + .2 + rnd(1) * .6) * SQ, cy = (y + .2 + rnd(2) * .6) * SQ, d = depthAt(cx, cy);
+        if (d == null) continue; // no ground read there yet: later
+        if (pool.some(s => depths.get(s.name) === undefined)) return; // still asking OBIS: once all are in, so a square's choice doesn't change
+        made.add(key);
+        if (d < .5 || rnd(3) > .4 || list.some(r => !r.pulled && Math.hypot(r.E - cx, r.N - cy) < CLEAR)) continue;
+        const fit = pool.filter(s => { const q = depths.get(s.name); return q && d >= q.lo && d <= q.hi; });
+        if (!fit.length) continue;
+        const s = fit[Math.floor(rnd(4) * fit.length)], q = depths.get(s.name);
+        list.push({ id: 'p' + key, pulled: q, lon: 0, lat: 0, E: cx, N: cy, kind: s, group: s.group, when: '', who: '', by: 'OBIS',
+          href: s.inat ? 'https://www.inaturalist.org/taxa/' + s.inat : s.gbifKey ? 'https://www.gbif.org/species/' + s.gbifKey : '',
+          up: s.group === 'fish' || s.group === 'mammal' ? 1 + rnd(5) * 1.6 : .45 });
+      }
+    }
+    life.fill = fill; life.depthOf = depthOf; life.pileOf = (r) => r.pk ? piles.get(r.pk) || 0 : 0;
     return life;
   }
   window.seaLife = seaLife;

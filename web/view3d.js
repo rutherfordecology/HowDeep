@@ -232,7 +232,7 @@
     if (!v || !m || !m.refine || !m.extent || !v.base || $('v3d').hidden) return;
     const b = v.base, ox = m.d.ox, oy = m.d.oy, cov = covered(), e = m.extent, top = m.tileCell || b.cell, now = performance.now();
     const h = v.renderer.domElement.clientHeight || 1, pa = 2 * Math.tan(v.camera.fov * Math.PI / 360) / h;
-    const cam = v.camera.position, camX = cam.x + ox, camY = -cam.z + oy, camH = Math.abs(cam.y);
+    const cam = v.camera.position, camX = cam.x + ox, camY = -cam.z + oy, camH = Math.abs(swim && swim.camY != null ? swim.camY : cam.y); // swimming: without the bob, so the detail doesn't flip back and forth with it
     v.camera.updateMatrixWorld();
     const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(v.camera.projectionMatrix, v.camera.matrixWorldInverse));
     const yl = (b.lo - b.mid) * v3.exag, yh = Math.max(yl + 1, (b.hi - b.mid) * v3.exag);
@@ -521,7 +521,7 @@
   }
   function tideStart() { // swimming: the slider for the nearest port, at the tide you last set there
     tidePort = tideHere(swim.x, swim.z); const R = tidePort[3], i = $('v3dTide').querySelector('input');
-    i.min = -R / 2; i.max = R / 2; i.value = tideBy[tidePort[0]] || 0;
+    i.min = -R / 2; i.max = R / 2; i.value = tidePort[0] in tideBy ? tideBy[tidePort[0]] : R / 2; // high tide to start
     i.oninput = () => { tideBy[tidePort[0]] = +i.value; setTide(+i.value); }; i.onchange = () => i.blur(); // the keys go back to swimming
     setTide(+i.value);
   }
@@ -634,7 +634,7 @@
     const c = v.camera, y = standY(s.h, g) - dip * .9, cp = Math.cos(s.pitch - dip * .7);
     c.position.set(s.x, y, s.z);
     const ch = DiveFX.chop(s.x, s.z), mk = DiveFX.murk(s.x, s.z); s.clear = 1 - .55 * mk; // patches of choppy and murky sea
-    const rock = s.h >= -.3 && !calm.matches ? ch : 0; // bobbing and rolling in the chop, on two uneven swells
+    const rock = s.h >= -.3 && top <= SWIM.eye && !calm.matches ? ch : 0; s.camY = y; // bobbing and rolling in the chop, on two uneven swells: floating, not on your feet
     if (rock) c.position.y += (Math.sin(now / 520) * .3 + Math.sin(now / 310 + 1.3) * .12) * rock;
     v.controls.target.set(s.x - sin * cp * 10, y + Math.sin(s.pitch - dip * .7) * 10, s.z - cos * cp * 10); c.lookAt(v.controls.target);
     if (rock) { c.rotateZ((Math.sin(now / 900) * .1 + Math.sin(now / 470 + .8) * .04) * rock); c.rotateX(Math.sin(now / 700 + 2) * .03 * rock); } // tipping side to side
@@ -754,6 +754,19 @@
   function settle(r) { // where its marker goes, once the ground there is known; r.x is null if there's nowhere
     const x = r.E - model.d.ox, z = -(r.N - model.d.oy), g = ground(x, z); if (!g) return;
     const most = r.group !== 'bird' && r.up > .5 ? -SWIM.min - .2 : LIFE.shore, wet = (a, b) => { const q = ground(a, b); return q && q[0] <= most; };
+    // A pile: often one diver's list for a whole dive, put at the last place the camera's GPS worked (it doesn't under water). Each is
+    // spread over the ground a dive covers, up to PILE m, to a place as deep as it's usually found (OBIS); else it stays in the pile
+    const L = model.life, PILE = 150;
+    if (L && L.pileOf && L.pileOf(r) >= 5 && r.group !== 'bird') {
+      const q = L.depthOf(r.kind); if (q === undefined) return; // still asking: settled later
+      if (q) {
+        const h = (k) => { const v = Math.sin(r.E * 12.9898 + r.N * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); }; // the same place each time
+        for (let i = 0; i < 40; i++) {
+          const a = h(i) * 2 * Math.PI, far = 10 + Math.sqrt(h(i + 50)) * (PILE - 10), px = x + far * Math.cos(a), pz = z + far * Math.sin(a), pg = ground(px, pz);
+          if (pg && -pg[0] >= q.lo && -pg[0] <= q.hi && pg[0] <= most) { r.moved = true; r.x = px; r.z = pz; r.g = pg; return; }
+        }
+      }
+    }
     r.x = null;
     if (wet(x, z)) { r.x = x; r.z = z; r.g = g; return; }
     for (const far of r.group === 'bird' ? [5, 10, 15, 20, 25, 40, 60] : [5, 10, 15, 20, 25]) for (let i = 0; i < 8; i++) { const a = x + far * Math.cos(i * Math.PI / 4), b = z + far * Math.sin(i * Math.PI / 4); if (wet(a, b)) { r.x = a; r.z = b; r.g = ground(a, b); return; } }
@@ -775,6 +788,7 @@
     if (!(now - s.look < 2000)) { // what's round here, and places for the new ones
       s.look = now;
       const go = Math.hypot(s.vx, s.vz), far = go > 1 ? 250 / go : 0, q = toLonLat(s.x + s.vx * far + model.d.ox, -(s.z + s.vz * far) + model.d.oy); L.near(q[1], q[0]); // looked up ahead of you, so it's there when you are
+      if (L.fill) L.fill(s.x + model.d.ox, -s.z + model.d.oy, (E, N) => { const g = ground(E - model.d.ox, -(N - model.d.oy)); return g ? -g[0] : null; }); // where little's on record, kinds from round here at their usual depths
       const at = s.res || fenceAt(s.x, s.z); if (!s.res && at && at !== L.place) say('You’re in ' + at.short + ' Marine Reserve. Start a dive in it for its Dive Challenge', 5000);
       L.place = at;
       for (const r of L.list) if (r.x === undefined) settle(r);
@@ -879,7 +893,8 @@
     const words = () => {
       const deep = r.depth ? ', ' + r.depth + ' m down' : '';
       box.querySelector('.say').innerHTML = '<span class="tag"><i style="background:' + col + '"></i>' + esc(L.groups[k.group][0]) + (res && !gain ? ' · in your collection' : '') + '</span><b>' + esc(k.common || k.name) + '</b>' + (k.common ? '<em>' + esc(k.name) + '</em>' : '') +
-        '<p>Recorded near here ' + (r.when ? esc(r.when) : '(no date)') + (r.who ? ', ' + esc(r.who) : '') + esc(deep) + '. ' + k.n + ' record' + (k.n > 1 ? 's' : '') + ' round here.' + (r.by === 'GBIF' ? '' : ' <a href="' + esc(r.href) + '" target="_blank" rel="noopener">On ' + r.by + '</a>') + '</p>' +
+        (r.pulled ? '<p>Not recorded at this spot: it\'s been recorded round here, and most of its records worldwide are ' + r.pulled.lo + '–' + r.pulled.hi + ' m down (OBIS), as deep as the seabed is here.</p>' :
+        '<p>Recorded near here ' + (r.when ? esc(r.when) : '(no date)') + (r.who ? ', ' + esc(r.who) : '') + esc(deep) + '. ' + k.n + ' record' + (k.n > 1 ? 's' : '') + ' round here.' + (r.moved ? ' Logged with others at one spot for a dive, so shown within ' + 150 + ' m of it, where it\'s as deep as it usually lives.' : '') + (r.by === 'GBIF' ? '' : ' <a href="' + esc(r.href) + '" target="_blank" rel="noopener">On ' + r.by + '</a>') + '</p>') +
         (k.inat || k.more ? '<a class="more" href="https://www.inaturalist.org/taxa/' + (k.inat || k.more) + (k.about === false ? '#map-tab' : '#articles-tab') + '" target="_blank" rel="noopener">Find out more</a>' : ''); // its species page on iNaturalist; GBIF's has nothing more to tell
       box.dataset.tier = res && e.tier ? e.tier.toLowerCase().replace(/\s+/g, '-') : ''; // the card's edge shows its rarity
     };
