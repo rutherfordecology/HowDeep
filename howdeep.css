@@ -261,15 +261,19 @@ select.toofine, select option:disabled { color: var(--grey); }
 .tip { position: fixed; z-index: 1200; width: max-content; max-width: 260px; padding: 8px 11px; background: #111; color: #fff; font: 400 13px/1.4 var(--font); box-shadow: 0 2px 10px rgba(0,0,0,.35); pointer-events: none; }
 .tip[hidden] { display: none; }
 /* 1.20.0: group icons, music button, splash */
-.v3d-life em.ic { font-style: normal; display: inline-block; width: 16px; margin-right: 3px; text-align: center; } .v3d-life em.ic.new { animation: v3dic .9s ease-out; } .v3d-life span.full u { color: #ffd400; }
+.v3d-life em.ic { font-style: normal; display: inline-block; width: 16px; margin-right: 3px; text-align: center; vertical-align: -2px; } .v3d-life em.ic svg { display: block; } .v3d-pop b svg { vertical-align: -5px; }
+@media (pointer: coarse) { .v3d-music { right: 48px; bottom: 256px; } } .v3d-life em.ic.new { animation: v3dic .9s ease-out; } .v3d-life span.full u { color: #ffd400; }
 @keyframes v3dic { 0% { transform: scale(0); } 60% { transform: scale(1.8); } 100% { transform: scale(1); } }
-.v3d-music { position: absolute; right: 19px; bottom: 70px; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: rgba(8,32,46,.6); color: #fff; font-size: 20px; cursor: pointer; pointer-events: auto; }
+.v3d-music { position: absolute; right: 33px; bottom: 162px; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: rgba(8,32,46,.6); color: #fff; font-size: 20px; cursor: pointer; pointer-events: auto; }
 .v3d-music.on { background: #ffd23f; color: #17242c; border-color: #ffd23f; }
 .v3d-splash { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
 .v3d-splash i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; animation: var(--t) ease-in var(--d) both; }
 .v3d-splash.in i { bottom: -30px; border: 2px solid rgba(255,255,255,.75); background: rgba(255,255,255,.12); animation-name: v3dbub; }
-.v3d-splash.out i { top: -20px; height: calc(var(--s) * 1.6); background: rgba(200,235,250,.45); animation-name: v3ddrip; }
+.v3d-splash.out i { width: calc(var(--s) * .55); height: calc(var(--s) * 2.6); border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%; background: linear-gradient(rgba(220,242,250,0), rgba(220,242,250,.6) 70%, rgba(255,255,255,.85)); box-shadow: 0 0 3px rgba(255,255,255,.4); animation-timing-function: linear; animation-name: v3ddrip; }
 .v3d-splash.out::before { content: ''; position: absolute; inset: 0; background: rgba(255,255,255,.35); animation: v3dflash .5s ease-out both; }
 @keyframes v3dbub { to { transform: translate(20px, -110vh); opacity: .2; } }
-@keyframes v3ddrip { 0% { opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(80vh); opacity: 0; } }
+@keyframes v3ddrip { 0% { opacity: 0; transform: none; } 8% { opacity: 1; } 30% { transform: translate(1px, 6vh); } 42% { transform: translate(-1px, 7vh); } 100% { transform: translate(2px, 75vh); opacity: 0; } }
 @keyframes v3dflash { to { opacity: 0; } }
+/* 1.20.1: a dive mask round the view: the edges blurred and darker, shaped like a mask's glass with the nose pocket below */
+.v3d-mask { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, rgba(6,22,30,.15) 55%, rgba(6,22,30,.7)); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='60' viewBox='0 0 100 60' preserveAspectRatio='none'%3E%3Cfilter id='f' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='2.2'/%3E%3C/filter%3E%3Cpath filter='url(%23f)' fill-rule='evenodd' d='M-10 -10H110V70H-10Z M7 29C7 9 20 4 50 4C80 4 93 9 93 29C93 48 83 56 68 56C60 56 57 46 50 46C43 46 40 56 32 56C17 56 7 48 7 29Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='60' viewBox='0 0 100 60' preserveAspectRatio='none'%3E%3Cfilter id='f' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='2.2'/%3E%3C/filter%3E%3Cpath filter='url(%23f)' fill-rule='evenodd' d='M-10 -10H110V70H-10Z M7 29C7 9 20 4 50 4C80 4 93 9 93 29C93 48 83 56 68 56C60 56 57 46 50 46C43 46 40 56 32 56C17 56 7 48 7 29Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.v3d-hud.ashore .v3d-mask, .ashore > .v3d-mask { display: none; }

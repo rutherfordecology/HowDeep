@@ -44,7 +44,7 @@
       '<label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>' +
       '<label class="v3d-lifeon" id="v3dLifeL" title="Markers where sea life has been recorded, to swim to and open"><input type="checkbox" id="v3dLifeOn"> Sea life</label><label><input type="checkbox" id="v3dDark"> Dark</label><button class="btn ghost" type="button" id="v3dSwim" title="Swim at the surface and dive to the seabed">Swim</button><button class="btn" type="button" id="v3dClose">Close</button></div>' +
       '<div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div id="v3dLod" hidden style="position:absolute;left:10px;top:10px;background:rgba(255,255,255,.85);color:#123;font-size:12px;padding:3px 7px;border-radius:3px;pointer-events:none"></div><div class="v3d-info" id="v3dInfo" hidden></div>' +
-      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-depth" id="v3dDepth"></div><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Q</b> (hold) up · <b>Shift</b> faster · <b>[ ]</b> weights · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>wheel</b> or <b>M</b> map zoom · <b>Esc</b> frees the mouse, then stops</div>' +
+      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-mask" aria-hidden="true"></div><div class="v3d-depth" id="v3dDepth"></div><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Q</b> (hold) up · <b>Shift</b> faster · <b>[ ]</b> weights · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>wheel</b> or <b>M</b> map zoom · <b>Esc</b> frees the mouse, then stops</div>' +
       '<button class="v3d-mini" type="button" id="v3dMini" aria-label="Map of where you are: change how far it shows" title="Change how far the map shows (mouse wheel, or M)"><canvas></canvas><span id="v3dMiniSay"></span></button>' +
       '<div class="v3d-stick" id="v3dStick" aria-label="Swim"><i></i></div><button class="v3d-dive" type="button" id="v3dDive">Dive</button><button class="v3d-dive v3d-up" type="button" id="v3dUp">Up</button>' +
       '<div class="v3d-dim" id="v3dDim"></div><div class="v3d-air" id="v3dAir" hidden><b></b><span></span></div>' +
@@ -359,7 +359,7 @@
   /* ---------- Swim: the camera at the sea surface, as in a game; down while the dive key is held, back up when it's let go ---------- */
   // Metres and seconds. eye: above the sea at the surface; clear: above the seabed; min: the shallowest water to swim in; see: how far you see underwater
   const SWIM = { eye: .35, clear: .8, min: .5, speed: 5, fast: 15, dive: 4, diveFast: 10, see: 70,
-    tall: 1.6, walk: 3.5, run: 8, steep: 2 }; // where it's too shallow to swim you stand up and walk, ashore too. tall: your eyes above the ground; steep: the most it may rise in a metre
+    tall: 1.5, walk: 3.5, run: 8, steep: 2 }; // where it's too shallow to swim you stand up and walk, ashore too. tall: your eyes above the ground; steep: the most it may rise in a metre
   /* Weights, in kg: more sinks you faster and is harder to come up with. Near the surface you float; deeper, less so (level: the depth
      where what you usually wear neither floats nor sinks), and then you sink.
      A Dive Challenge has breath too: air, seconds of it (quicker when you're swimming fast), and at none you're taken up. Each second under asks for rest seconds at the surface; owing more than giddy
@@ -486,7 +486,8 @@
     swim = { x: here ? t.x : d.X[best], z: here ? t.z : -d.Y[best], h: SWIM.eye, yaw: Math.atan2(-dir.x, -dir.z), pitch: -.12, vx: 0, vz: 0, vh: 0, at: performance.now(), lod: 0, hud: 0, air: DIVE.air, owe: 0, dizzy: 0, faint: false, spent: false, warned: false,
       was: { pos: c.position.clone(), target: v.controls.target.clone(), fov: c.fov, near: c.near } };
     if (at && at.face) swim.yaw = Math.atan2(swim.x - (at.face[0] - d.ox), swim.z + (at.face[1] - d.oy));
-    placeFence(); swim.res = fenceAt(swim.x, swim.z); $('v3dAir').hidden = !swim.res; weigh(0); breathHud(swim); // started in a marine reserve: its challenge, inside its boundary. Anywhere else is just exploring
+    placeFence(); swim.res = fenceAt(swim.x, swim.z); if (swim.res) { finds.clear(swim.res.slug); groupsWere.clear(); foundGroups = new Set(); if (model.life) for (const r of model.life.list) if (r.open) { r.open = false; dropSprite(r); } } // each dive starts from no points; the leaderboard keeps your best
+    $('v3dAir').hidden = !swim.res; weigh(0); breathHud(swim); // started in a marine reserve: its challenge, inside its boundary. Anywhere else is just exploring
     CONT.uRock.value = 1; $('v3dFoot').textContent = (model.foot || '').replace(/^Paler[^.]*\. /, ''); v.controls.enabled = false; c.fov = 70; c.near = .1; c.updateProjectionMatrix();
     v.water = waterMesh(); v.water.scale.setScalar(Math.min(4e4, c.far)); v.scene.add(v.water); if (v.sea) v.sea.visible = false;
     v.weed = DiveFX.weed(THREE); v.scene.add(v.weed);
@@ -541,11 +542,12 @@
     if (s.h <= floor) { s.h = floor; s.vh = Math.max(0, s.vh); }
     if (s.h >= top) { s.h = top; s.vh = Math.min(0, s.vh); }
     if (s.res) breathe(s, dt, fast && (len > .1 || down || up));
-    const c = v.camera, y = standY(s.h, g), cp = Math.cos(s.pitch);
+    const bk = s.bend ? (now - s.bend) / 1200 : 1, dip = bk < 1 && !calm.matches ? Math.sin(Math.PI * bk) : 0; // bending down and up again
+    const c = v.camera, y = standY(s.h, g) - dip * .9, cp = Math.cos(s.pitch - dip * .7);
     c.position.set(s.x, y, s.z);
     const ch = DiveFX.chop(s.x, s.z), mk = DiveFX.murk(s.x, s.z); s.clear = 1 - .55 * mk; // patches of choppy and murky sea
     if (s.h >= -.3 && !calm.matches) c.position.y += Math.sin(now / 650) * .18 * ch; // bobbing in the chop
-    v.controls.target.set(s.x - sin * cp * 10, y + Math.sin(s.pitch) * 10, s.z - cos * cp * 10); c.lookAt(v.controls.target);
+    v.controls.target.set(s.x - sin * cp * 10, y + Math.sin(s.pitch - dip * .7) * 10, s.z - cos * cp * 10); c.lookAt(v.controls.target);
     if (s.dizzy && !calm.matches) { c.rotateZ(Math.sin(now / 900) * .16 * s.dizzy); c.rotateY(Math.sin(now / 1300) * .07 * s.dizzy); }
     // Underwater: blue closing in, darker with depth; above, a surface you can see
     if (s.h < 0) {
@@ -559,7 +561,7 @@
     if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
     lifeStep(now); miniMap(); v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag);
     if (now - s.hud > 100) {
-      s.hud = now; breathHud(s);
+      s.hud = now; breathHud(s); $('v3dHud').classList.toggle('ashore', !!g && g[0] >= 0); // no mask on dry land
       $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : !g || g[0] + SWIM.tall <= SWIM.eye ? 'At the surface' : g[0] < 0 ? 'Wading' : 'On the shore') + '</b>' + (g && g[0] >= 0 ? ' · ground ' + g[0].toFixed(1) + ' m above the sea' : g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here') + (model.tide ? ' · high tide, +' + model.tide + ' m' : '');
       const sea = s.h < 0 ? (mk > .5 ? 'murky water' : '') : ch > .5 ? 'choppy here' : ''; if (sea) $('v3dDepth').insertAdjacentText('beforeend', ' · ' + sea);
     }
@@ -613,7 +615,8 @@
     g.fillStyle = glow; g.fillRect(0, 0, 128, 128);
     if (mark) { // with none, just the glow, for round the 3D one
       g.beginPath(); g.arc(64, 64, 33, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke();
-      g.fillStyle = '#0b2a3a'; g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mark, 64, 67);
+      if (mark[0] === '@') DiveFX.drawIcon(g, mark.slice(1), 64, 64, 42, '#0b2a3a'); // a group you've found one of: its icon
+      else { g.fillStyle = '#0b2a3a'; g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mark, 64, 67); }
     }
     const t = new THREE.CanvasTexture(c); faces.set(k, t); return t;
   }
@@ -702,8 +705,10 @@
       const close = r.far < LIFE.reach, shows = across ? Math.max(0, Math.min(1, (lim - r.far) / 1.5)) : 1, // through the surface, it grows as you near it
         size = Math.max(.001, shows) * Math.max(bird ? 24 * r.far / pxPerM : 0, (r.open ? .9 : 1.25) * (r.group === 'nudi' ? 1.2 : 1)) * (close && !r.open ? 1.12 + Math.sin(now / 260) * .05 : 1); r.sp.scale.setScalar(size);
       const solidNow = r.far < LIFE.solid + (r.near ? 1 : 0); // a little slack, so it doesn't flick between the two
+      const mk = solidNow ? '' : r.open ? '✓' : !s.res ? ' ' : foundGroups.has(r.group) ? '@' + r.group : '?'; // ? turns to the group's icon once you've found one of it
+      if (solidNow === r.near && mk !== r.mk) { r.mk = mk; r.sp.material.map = face(L.groups[r.group][1], mk); r.sp.material.needsUpdate = true; }
       if (solidNow !== r.near) {
-        r.near = solidNow; r.sp.material.map = face(L.groups[r.group][1], solidNow ? '' : r.open ? '✓' : s.res ? '?' : ' '); r.sp.material.needsUpdate = true;
+        r.near = solidNow; r.mk = mk; r.sp.material.map = face(L.groups[r.group][1], mk); r.sp.material.needsUpdate = true;
         if (solidNow) { r.ball = solid(L.groups[r.group][1], r.open, !s.res && !r.open); view.scene.add(r.ball); } else dropSolid(r);
       }
       if (r.ball) { // it faces you, swinging from side to side to show it's solid
@@ -774,6 +779,7 @@
   function open(r, L) {
     const k = r.kind, res = swim.res, f = finds.add(k, r.href, res && res.slug), gain = f.here, // a kind you have already still counts once in each reserve
        e = f.entry, box = $('v3dCard'), relock = document.pointerLockElement === view.renderer.domElement;
+    if (swim) { const gg = ground(swim.x, swim.z); if (gg && swim.h >= -.3 && swim.h - gg[0] < SWIM.tall + .3) swim.bend = performance.now(); } // standing: bend down to pick it up
     r.open = true; dropSprite(r); caught = r; r.relock = relock; letGo();
     if (relock) document.exitPointerLock(); // the mouse, for the card
     const obs = r.ph ? [{ id: r.inat, ph: r.ph }, ...k.obs.filter(o => o.id !== r.inat)] : k.obs, col = L.groups[k.group][1];
@@ -793,10 +799,11 @@
     }
     score(L);
     const won = k.group === 'nudi' && (res ? gain : f.fresh); if (won) medal(e, finds.in(res && res.slug).filter(q => q.group === 'nudi').length);
-    if (res) finds.rate(e).catch(er => console.warn('points', er)).then(() => { if (caught === r) words(); if (gain && e.pts != null && swim && !(won && medalPts(e))) pop(e); if (swim && model && model.life === L) score(L); });
+    if (res) finds.rate(e).catch(er => console.warn('points', er)).then(() => { if (caught === r) words(); if (gain && e.pts != null && swim) DiveFX.chime(e.pts); if (gain && e.pts != null && swim && !(won && medalPts(e))) pop(e); if (swim && model && model.life === L) score(L); });
   }
   function uncatch() { if (!caught) return; caught = null; $('v3dCard').hidden = true; $('v3dCard').innerHTML = ''; $('v3dHud').classList.remove('carded'); }
   const groupsWere = new Map(); // finds in each group last time, to see one fill up
+  let foundGroups = new Set(); // groups you've found one of, in this reserve
   function score(L) { // how many kinds of each group you've found, of those with a marker
     const kinds = new Map(); for (const r of L.list) if (r.x != null && !outOf(r)) kinds.set(r.kind.name, r.kind.group);
     const all = [...kinds], res = swim.res, mine = finds.in(res && res.slug), has = new Set(mine.map(f => f.name)), got = (l) => l.filter(([n]) => has.has(n)).length, box = $('v3dLife');
@@ -805,9 +812,10 @@
       Object.entries(L.groups).map(([g, [name, col, icon, few]]) => { // a group's icon once you've found one of it; all of it in a reserve, a cheer
         const l = all.filter(q => q[1] === g); if (!l.length) return '';
         const n = got(l), key = (res ? res.slug : '') + ':' + g, was = groupsWere.get(key), full = !!res && n === l.length; groupsWere.set(key, n);
-        if (full && was != null && was < n) setTimeout(() => { if (swim) flash('<small>Group complete!</small><b>' + icon + '</b> All the ' + few + ' here<small>Every kind recorded in this reserve</small>', 'gold', 4200); }, 3000);
-        return '<span' + (full ? ' class="full"' : '') + '>' + (n ? '<em class="ic' + (was === 0 ? ' new' : '') + '" title="' + esc(name) + '">' + icon + '</em>' : '<i style="background:' + col + '"></i>') + '<u>' + name + '</u> ' + (res ? n + '/' : '') + l.length + (full ? ' ✓' : '') + '</span>'; }).join('');
+        if (full && was != null && was < n) setTimeout(() => { if (swim) flash('<small>Group complete!</small><b>' + DiveFX.svg(icon, 34) + '</b> All the ' + few + ' here<small>Every kind recorded in this reserve</small>', 'gold', 4200); }, 3000);
+        return '<span' + (full ? ' class="full"' : '') + '>' + (n ? '<em class="ic' + (was === 0 ? ' new' : '') + '" title="' + esc(name) + '" style="color:' + col + '">' + DiveFX.svg(icon, 14) + '</em>' : '<i style="background:' + col + '"></i>') + '<u>' + name + '</u> ' + (res ? n + '/' : '') + l.length + (full ? ' ✓' : '') + '</span>'; }).join('');
     if (res) finds.catchUp();
+    foundGroups = new Set(mine.map(f => f.group));
     const nud = mine.filter(f => f.group === 'nudi').length, medals = nud ? '<span class="medals" title="Nudibranch medals">' + medalArt.replace(/mdG/g, 'mdS') + '<b>' + nud + '</b> nudibranch medal' + (nud > 1 ? 's' : '') + '</span>' : '';
     const pts = res ? finds.total(res.slug) : 0, more = !res && !mine.length ? '' : '<div class="mine"><b>' + (res ? pts.toLocaleString('en-NZ') + ' point' + (pts === 1 ? '' : 's') : 'You’ve seen ' + mine.length + ' kind' + (mine.length > 1 ? 's' : '')) + '</b>' + medals + '<ol>' +
       mine.map(f => '<li title="' + esc(f.name + (f.tier ? ': ' + f.tier.toLowerCase() : '') + (f.n != null ? ', ' + f.n.toLocaleString('en-NZ') + ' records in New Zealand' : '')) + '"><i style="background:' + (L.groups[f.group] || ['', '#fff'])[1] + '"></i><a href="' + esc(f.href) + '" target="_blank" rel="noopener">' + esc(f.common || f.name) + '</a>' + (res ? '<u>' + (f.pts == null ? '…' : f.pts) + '</u>' : '') + '</li>').join('') +

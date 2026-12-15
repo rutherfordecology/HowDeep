@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20.1
+- Once you've found one of a group, its markers show the group's icon in place of a ?. The icons are line drawings in the style of Occurd's, in the list too.
+- Each Dive Challenge starts from 0 points. The leaderboard keeps your best.
+- The music has a fuller bass, and a new find rings a bell: the more points, the higher it rings.
+- The ♪ button sits above the breath gauge, out of its way.
+- You see through a dive mask: its edges blurred and darker, with the nose pocket below. Coming up, drops stream down it.
+- Wading and ashore, your eyes are 1.5 m above the ground, and you bend down to pick up what you open.
+
 ## 1.20.0
 - Once you find one of a group, such as fish or seaweeds, its icon shows by it in the list. Find every kind of a group in a reserve for a cheer.
 - Seaweed sways on the seabed, in beds with sand between.
