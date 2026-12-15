@@ -77,7 +77,7 @@
     contours(); key();
   }
   // Contours are drawn by the sheet's own shader, so they stay sharp at any zoom; where they'd crowd together they fade out
-  const CONT = { uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 }, uT: { value: 0 }, uEye: { value: -1 }, uWetSee: { value: 20 }, uWet: { value: new THREE.Color() } }; // uEye: m above the sea, looking down into it while swimming; -1 otherwise
+  const CONT = { uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 }, uT: { value: 0 }, uEye: { value: -1 }, uWetSee: { value: 20 }, uWet: { value: null } }; // uWet's colour is made with the first sheet, once THREE is loaded // uEye: m above the sea, looking down into it while swimming; -1 otherwise
   /* While swimming the seabed is rock coloured, not coloured by depth: browns and greys in patches, darker where it's steep. It's
      for looks: the LiDAR doesn't say what the bottom is made of. The grain is worked out in the shader, and goes once it's finer than the pixels */
   const ROCK = `
@@ -112,7 +112,7 @@
   function contours() { if (view && view.base) CONT.uStep.value = v3.cont < 0 ? tidy(view.base.deep / 10) : v3.cont; $('v3dCont').value = v3.cont; }
   function sheetMaterial() {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    m.extensions = { derivatives: true };
+    m.extensions = { derivatives: true }; if (!CONT.uWet.value) CONT.uWet.value = new THREE.Color();
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, CONT);
       s.vertexShader = 'uniform float uMid; varying float vH, vD; varying vec2 vXZ, vTilt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = position.y + uMid; vXZ = position.xz; vTilt = -normal.xz / (abs(normal.y) < .1 ? .1 : normal.y); vD = length((modelViewMatrix * vec4(transformed, 1.)).xyz);');
