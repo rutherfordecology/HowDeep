@@ -45,12 +45,14 @@ window.DiveFX = (() => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
     return g;
   }
-  function weed(THREE) {
+  function weed(THREE, wet) { // wet: the seabed's { uEye, uWetSee, uWet }, so the weed fades the same seen from above the surface
     const N = 300, CELL = 3.5, R = 42, geo = kelpShape(THREE);
-    const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: true, vertexColors: true }), uT = { value: 0 };
+    const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: true, vertexColors: true }), uT = { value: 0 }, uSea = { value: 0 };
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uT = uT;
-      sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' +
+      Object.assign(sh.uniforms, wet, { uT, uSea });
+      sh.fragmentShader = 'uniform float uEye, uWetSee, uSea; uniform vec3 uWet; varying vec3 vWP;\n' + sh.fragmentShader.replace('#include <fog_fragment>', '#include <fog_fragment>\n' +
+        'if (uEye > 0. && vWP.y < uSea) { float d = uSea - vWP.y, under = length(cameraPosition - vWP) * d / (max(.01, cameraPosition.y - uSea) + d); gl_FragColor.rgb = mix(gl_FragColor.rgb, uWet, clamp(under / uWetSee, 0., 1.)); }');
+      sh.vertexShader = 'uniform float uT; varying vec3 vWP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' +
         'float ph = instanceMatrix[3].x * .37 + instanceMatrix[3].z * .23, y = position.y, k = smoothstep(.15, 1., y);\n' + // stiff at the base
         'float sw = sin(uT * .9 + ph) * .5 + .5;\n' + // the surge, to and fro
         'transformed.x += (sin(uT * 1.6 + ph - y * 6.) * .09 + (sw - .5) * .35) * k;\n' + // a wave up the plant, snaking, on the surge
@@ -59,7 +61,7 @@ window.DiveFX = (() => {
     };
     const mesh = new THREE.InstancedMesh(geo, mat, N), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
     const COLS = [0x8a6420, 0x7a561c, 0x9a7428, 0x6e4c18, 0xa07a30]; // Ecklonia's golden browns
-    mesh.count = 0; mesh.frustumCulled = false; let at = null;
+    mesh.count = 0; mesh.frustumCulled = false; mesh.userData.sea = uSea; let at = null;
     mesh.userData.step = (x, z, t, ground, baseY, exag) => {
       uT.value = t;
       if (at && Math.hypot(x - at[0], z - at[1]) < 8) return;

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.21.3
+- Seaweed fades with the water you look down through from the surface, as the seabed does, so deep weed no longer shows sharp from above. This also fixes swimming, which stopped in 1.21.2 because half of this change was missing.
+
 ## 1.21.2
 - The species card sits beside its bubble again, so it's out of the way of your aim. It keeps to the side it came out on, and stays on screen, instead of flipping sides as you turn.
 
