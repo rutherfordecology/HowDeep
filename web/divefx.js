@@ -21,18 +21,44 @@ window.DiveFX = (() => {
   const drawIcon = (g, k, x, y, size, col) => { g.save(); g.translate(x - size / 2, y - size / 2); g.scale(size / 24, size / 24); g.strokeStyle = col; g.lineWidth = 2.4; g.lineCap = g.lineJoin = 'round'; for (const d of ICONS[k] || []) g.stroke(new Path2D(d)); g.restore(); };
   const hash = (i, j, k) => { const h = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return h - Math.floor(h); };
 
-  /* Seaweed: strands that sway, in beds with bare sand between, on the seabed around you; moved along as you swim */
+  /* Kelp, Ecklonia radiata: a stiff stalk, then a flat frond with side blades along it, in sections that bend in a wave travelling up
+     the plant, so the tips snake about more than the base. One plant is 1 tall (y 0 to 1) and set to size and place per copy */
+  function kelpShape(THREE) {
+    const P = [], C = [], I = [];
+    const strip = (pts, wid, side, shade) => { // a ribbon through pts, wid wide at each, across side(i)
+      const o = P.length / 3;
+      pts.forEach((c, i) => { const [sx, sy, sz] = side(i), w = wid[i] / 2, sh = shade(i / (pts.length - 1));
+        P.push(c[0] - sx * w, c[1] - sy * w, c[2] - sz * w, c[0] + sx * w, c[1] + sy * w, c[2] + sz * w); C.push(sh, sh * .96, sh * .9, sh, sh * .96, sh * .9); });
+      for (let i = 0; i < pts.length - 1; i++) { const v = o + i * 2; I.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
+    };
+    const range = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+    // the stalk: two narrow ribbons crossed, dark
+    const stalk = range(5, t => [0, t * .42, 0]), sw = range(5, t => .03 - t * .01);
+    strip(stalk, sw, () => [1, 0, 0], t => .45 + t * .1); strip(stalk, sw, () => [0, 0, 1], t => .45 + t * .1);
+    // the middle of the frond, wavy along its edges
+    strip(range(12, t => [0, .4 + t * .6, Math.sin(t * 28) * .012]), range(12, t => .03 + .1 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.1)), .6)), () => [1, 0, 0], t => .7 + t * .3);
+    // side blades, in pairs, longest midway, angled up and a little out of the frond's plane
+    for (let j = 0; j < 7; j++) for (const sd of [-1, 1]) {
+      const y0 = .5 + j * .068, L = .26 * (1 - Math.abs(j - 2.5) / 5.5), dx = sd, dy = .45, n = Math.hypot(dx, dy), ux = dx / n, uy = dy / n, zt = (j % 2 ? .06 : -.06) * sd;
+      strip(range(5, t => [sd * .035 + ux * L * t, y0 + uy * L * t, zt * t + Math.sin(t * 14 + j) * .01]), range(5, t => .012 + .05 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), .5)), () => [-uy, ux, 0], t => .8 + t * .35);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+    return g;
+  }
   function weed(THREE) {
-    const N = 360, CELL = 3.5, R = 42, geo = new THREE.PlaneGeometry(.24, 1, 1, 6); geo.translate(0, .5, 0);
-    const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: true }), uT = { value: 0 };
+    const N = 300, CELL = 3.5, R = 42, geo = kelpShape(THREE);
+    const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: true, vertexColors: true }), uT = { value: 0 };
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uT = uT;
       sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' +
-        'float ph = instanceMatrix[3].x * .37 + instanceMatrix[3].z * .23, k = position.y * position.y;\n' +
-        'transformed.x += sin(uT * 1.1 + ph) * .5 * k; transformed.z += cos(uT * .8 + ph * 1.3) * .35 * k;');
+        'float ph = instanceMatrix[3].x * .37 + instanceMatrix[3].z * .23, y = position.y, k = smoothstep(.15, 1., y);\n' + // stiff at the base
+        'float sw = sin(uT * .9 + ph) * .5 + .5;\n' + // the surge, to and fro
+        'transformed.x += (sin(uT * 1.6 + ph - y * 6.) * .09 + (sw - .5) * .35) * k;\n' + // a wave up the plant, snaking, on the surge
+        'transformed.z += cos(uT * 1.3 + ph * 1.7 - y * 5.) * .07 * k;\n' +
+        'transformed.y -= abs(sw - .5) * .18 * k * k;'); // bowing as it leans
     };
     const mesh = new THREE.InstancedMesh(geo, mat, N), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
-    const COLS = [0x5d6b2a, 0x7a5a24, 0x3f7a3a, 0x8a6d2c, 0x2f5e3a];
+    const COLS = [0x8a6420, 0x7a561c, 0x9a7428, 0x6e4c18, 0xa07a30]; // Ecklonia's golden browns
     mesh.count = 0; mesh.frustumCulled = false; let at = null;
     mesh.userData.step = (x, z, t, ground, baseY, exag) => {
       uT.value = t;
@@ -48,8 +74,8 @@ window.DiveFX = (() => {
         for (let k = 0; k < many && n < N; k++) {
           const wx = cx + (hash(i, j, 2 + k) - .5) * CELL, wz = cz + (hash(i, j, 7 + k) - .5) * CELL, g = ground(wx, wz);
           if (!g || g[0] > -1.2) continue; // only under water, and not in the shallows
-          const tall = Math.min(.6 + hash(i, j, 12 + k) * 2, -g[0] - .5);
-          p.set(wx, baseY(g[0], g), wz); q.setFromAxisAngle(up, hash(i, j, 17 + k) * 6.28); sc.set(1, tall * exag, 1);
+          const tall = Math.min(.7 + hash(i, j, 12 + k) * .9, -g[0] - .5); // up to about 1.6 m
+          p.set(wx, baseY(g[0], g), wz); q.setFromAxisAngle(up, hash(i, j, 17 + k) * 6.28); sc.set(tall, tall * exag, tall);
           mesh.setMatrixAt(n, m.compose(p, q, sc)); mesh.setColorAt(n, col.setHex(COLS[Math.floor(hash(i, j, 22 + k) * COLS.length)])); n++;
         }
       }
@@ -68,7 +94,9 @@ window.DiveFX = (() => {
   }
 
   /* Music: a slow, calm loop made as it plays (Web Audio): soft chords and a few bell notes, with an echo */
-  let ac = null, out = null, low = null, timer = 0, bar = 0;
+  let ac = null, out = null, low = null, lp = null, wet = false, timer = 0, bar = 0;
+  const TOP = (w) => w ? 800 : 9000; // muffled under the water, bright out of it
+  function under(w) { wet = w; if (lp) lp.frequency.setTargetAtTime(TOP(w), ac.currentTime, .12); }
   const CHORDS = [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 61]], BELLS = [62, 64, 66, 69, 71, 74, 76, 78];
   function tone(m, t, len, vol, type) {
     const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = 440 * 2 ** ((m - 69) / 12);
@@ -102,12 +130,12 @@ window.DiveFX = (() => {
     try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     ac.resume();
     if (!out) {
-      out = ac.createGain(); const lp = ac.createBiquadFilter(), dl = ac.createDelay(), fb = ac.createGain();
-      lp.type = 'lowpass'; lp.frequency.value = 1600; dl.delayTime.value = .45; fb.gain.value = .35;
+      out = ac.createGain(); lp = ac.createBiquadFilter(); const dl = ac.createDelay(), fb = ac.createGain();
+      lp.type = 'lowpass'; lp.frequency.value = TOP(wet); dl.delayTime.value = .45; fb.gain.value = .35;
       out.connect(lp); lp.connect(ac.destination); low = ac.createGain(); low.connect(ac.destination); lp.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(ac.destination);
     }
     for (const n of [out, low]) { n.gain.cancelScheduledValues(ac.currentTime); n.gain.setTargetAtTime(.8, ac.currentTime, .5); }
     bars(); timer = setInterval(bars, 4800);
   }
-  return { murk, chop, CHOP, weed, splash, music, chime, svg, drawIcon, playing: () => !!timer };
+  return { murk, chop, CHOP, weed, splash, music, under, chime, svg, drawIcon, playing: () => !!timer };
 })();

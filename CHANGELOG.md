@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.20.2
+- The seaweed is now kelp, Ecklonia radiata: a stiff stalk and a frond with side blades, in golden browns, snaking in the surge.
+- The music is bright out of the water and muffled under it.
+- The dive mask's edge is sharper, and black in the corners.
+
 ## 1.20.1
 - Once you've found one of a group, its markers show the group's icon in place of a ?. The icons are line drawings in the style of Occurd's, in the list too.
 - Each Dive Challenge starts from 0 points. The leaderboard keeps your best.
