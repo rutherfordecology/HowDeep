@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.20.5
+- No dive mask round the view, and no water in it. Bubbles and drips cover the whole view again.
+- The light on the seabed is gentler and random, bent by noise, with brighter and fainter patches drifting about.
+
 ## 1.20.4
 - The light on the seabed is softer and less regular: more ripples at odd angles, wobbling, with patches brighter and fainter.
 
