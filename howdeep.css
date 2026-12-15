@@ -195,9 +195,11 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 @keyframes v3dpop { 0% { opacity: 0; transform: translateX(-50%) scale(.6); } 8% { opacity: 1; transform: translateX(-50%) scale(1.12); } 14%, 82% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; transform: translateX(-50%) translateY(-14px); } }
 @media (prefers-reduced-motion: reduce) { .v3d-pop { animation: none; } }
 .v3d-ask .t { display: none; } .carded .v3d-aim { display: none; }
-.v3d-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 320px; max-width: calc(100% - 20px); max-height: calc(100% - 20px); overflow: auto; background: var(--bg); color: var(--text); border-radius: 8px; box-shadow: 0 6px 30px rgba(0,0,0,.5); pointer-events: auto; animation: v3dcard .28s ease-out; z-index: 3; }
-@keyframes v3dcard { from { transform: translate(-50%, -50%) scale(.6) rotateY(80deg); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .v3d-card { animation: none; } }
+.v3d-card { position: absolute; left: 50%; top: 50%; transform: translate(22px, -50%); transform-origin: left center; transition: transform .26s ease-in, opacity .26s; width: 320px; max-width: calc(100% - 20px); max-height: calc(100% - 20px); overflow: auto; background: var(--bg); color: var(--text); border-radius: 8px; box-shadow: 0 6px 30px rgba(0,0,0,.5); pointer-events: auto; animation: v3dcard .28s ease-out; z-index: 3; }
+@keyframes v3dcard { from { scale: .05; opacity: 0; } } /* out of its bubble */
+.v3d-card.left { transform: translate(calc(-100% - 22px), -50%); transform-origin: right center; } /* beside its bubble, on the side with room */
+.v3d-card.going { transform: translate(22px, -50%) scale(.05); opacity: 0; } .v3d-card.left.going { transform: translate(calc(-100% - 22px), -50%) scale(.05); } /* back into the bubble */
+@media (prefers-reduced-motion: reduce) { .v3d-card { animation: none; transition: none; } }
 /* A nudibranch's medal */
 .v3d-medal { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; overflow: hidden; background: radial-gradient(circle at center, rgba(8,32,46,.97) 35%, rgba(8,32,46,.55)); color: #fff; text-align: center; pointer-events: auto; cursor: pointer; animation: mdout 4.6s both; }
 .v3d-medal[hidden] { display: none; }
