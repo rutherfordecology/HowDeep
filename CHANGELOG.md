@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.23.8
+- Choose another reserve, in the middle of the 3D view's bar (in line with the others on a narrower screen): back to the map with all the marine reserves shown, to pick the next.
+- The sound sliders tuck away by themselves: a moment after you let go of one, or when the mouse leaves them, or after 5 seconds if they're left alone. The note opens them again.
+
 ## 1.23.7
 - The conditions change as you dive, and differently each dive. Visibility drifts between about 4 m and 25 m over several minutes; the sky between bright sun and overcast as clouds come and go. In sun the light dances on the seabed and the water is bright; overcast it's flat, dimmer and the sky is grey. The bar at the top says which, with the viz in metres under water. The murky and choppy patches are still there on top.
 

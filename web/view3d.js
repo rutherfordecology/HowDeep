@@ -35,7 +35,7 @@
     const el = document.createElement('div');
     el.className = 'v3d'; el.id = 'v3d'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'The seabed in 3D');
     el.innerHTML = '<div class="v3d-bar"><div class="brand"><div class="brand-name"><a href="./" target="_blank" rel="noopener" style="color:inherit;text-decoration:none" title="HowDeep web, in a new tab">HowDeep <small style="opacity:.85">web</small></a></div><a class="brand-by" href="https://www.rutherfordecology.co.nz/" target="_blank" rel="noopener" style="text-decoration:none">by <strong>Rutherford</strong>&nbsp;<em>ecology</em></a></div>' +
-      '<b id="v3dTitle">The seabed in 3D</b>' +
+      '<b id="v3dTitle">The seabed in 3D</b><button class="btn v3d-other" type="button" id="v3dOther">Choose another reserve</button>' +
       '<span class="v3d-help" style="font-size:12.5px;opacity:.8">Left-click and drag to rotate. Right-click and drag to move. Scroll to zoom.</span>' +
       '<button class="btn ghost" type="button" id="v3dAbout" aria-haspopup="dialog">About</button><span class="v3d-model-opts"><span class="seg" role="group" aria-label="Draw as"><button type="button" data-draw="sheet" title="A solid surface, shaded as if lit from the north-west">Sheet</button><button type="button" data-draw="points" title="One point for each reading">Points</button></span>' +
       '<label>Height × <input type="range" id="v3dExag" min="1" max="10" step="0.1" value="1"><span id="v3dExagVal">1.0×</span></label>' +
@@ -57,9 +57,11 @@
     $('v3dMusic').onclick = () => { // opens the sliders; the first time, the sound starts too
       const p = $('v3dSound'), b = $('v3dMusic'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); b.blur();
       if (!p.hidden && !DiveFX.playing()) { if (+sl('m').value === 0 && +sl('f').value === 0) sl('m').value = sl('f').value = 70; DiveFX.volumes(+sl('m').value, +sl('f').value); }
-      soundOn();
+      soundOn(); if (!p.hidden) soundAway(5000); // left alone, they go after a while
     };
-    $('v3dSound').querySelectorAll('input').forEach(i => { i.oninput = () => { DiveFX.volumes(+sl('m').value, +sl('f').value); soundOn(); }; i.onchange = () => i.blur(); }); // the keys go back to swimming
+    let soundT = 0; const soundAway = (ms) => { clearTimeout(soundT); soundT = setTimeout(() => { $('v3dSound').hidden = true; $('v3dMusic').setAttribute('aria-expanded', false); }, ms); }; // once they're set, the sliders go
+    $('v3dSound').onpointerenter = () => clearTimeout(soundT); $('v3dSound').onpointerleave = () => soundAway(1200);
+    $('v3dSound').querySelectorAll('input').forEach(i => { i.oninput = () => { clearTimeout(soundT); DiveFX.volumes(+sl('m').value, +sl('f').value); soundOn(); }; i.onchange = () => { i.blur(); soundAway(1500); }; }); // the keys go back to swimming
     $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
     $('v3dClose').onclick = close3d;
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('v3d').hidden) { if (document.querySelector('dialog[open]')) return; if (caught) uncatch(); else if (!swim) close3d(); } }); // swimming, Esc only frees the mouse (the browser does that); leaving is Go to 3D model
@@ -70,6 +72,7 @@
     $('v3dCont').onchange = (e) => { v3.cont = +e.target.value; try { localStorage.setItem('howdeep.web.cont3d', v3.cont); } catch (er) {} contours(); };
     $('v3dLifeOn').checked = LIFE.on; // its toggle stays hidden: sea life is always on
     $('v3dLifeOn').onchange = (e) => { LIFE.on = e.target.checked; try { localStorage.setItem('howdeep.web.life', LIFE.on ? '1' : '0'); } catch (er) {} if (swim) { swim.look = undefined; if (!LIFE.on) dropLife(); } };
+    $('v3dOther').onclick = () => { $('v3dClose').click(); if (window.showAllReserves) window.showAllReserves(); else location.href = '?reserves=1'; }; // back to the map, with all the reserves to pick from
     $('v3dAbout').onclick = () => { const a = document.getElementById('about'); if (a && a.showModal) a.showModal(); };
     $('v3dDark').onchange = (e) => { v3.dark = e.target.checked; try { localStorage.setItem('howdeep.web.dark', v3.dark ? '1' : '0'); } catch (er) {} background(); };
     el.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { v3.draw = b.dataset.draw; try { localStorage.setItem('howdeep.web.draw', v3.draw); } catch (e) {} show(); });

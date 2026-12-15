@@ -313,3 +313,7 @@ select.toofine, select option:disabled { color: var(--grey); }
 .v3d-sound { position: absolute; right: 82px; bottom: 150px; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 6px; background: rgba(8,32,46,.8); color: #fff; font-size: 13px; pointer-events: auto; }
 .v3d-sound[hidden] { display: none; } .v3d-sound label { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .v3d-sound input { width: 110px; accent-color: #ffd23f; }
 @media (pointer: coarse) { .v3d-sound { right: 97px; bottom: 244px; } }
+
+/* Choose another reserve: in the middle of the 3D view's bar, or in line where it's narrow */
+.v3d-bar { position: relative; } .v3d-other { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; }
+@media (max-width: 1100px) { .v3d-other { position: static; transform: none; } }
