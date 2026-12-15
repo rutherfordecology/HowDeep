@@ -386,7 +386,7 @@
   /* ---------- Swim: the camera at the sea surface, as in a game; down while the dive key is held, back up when it's let go ---------- */
   // Metres and seconds. eye: above the sea at the surface; clear: above the seabed; min: the shallowest water to swim in; see: how far you see underwater
   const SWIM = { eye: .35, clear: .8, min: .5, speed: 5, fast: 15, dive: 4, diveFast: 10, see: 20,
-    tall: 1.5, walk: 3.5, run: 8, steep: 2 }; // where it's too shallow to swim you stand up and walk, ashore too. tall: your eyes above the ground; steep: the most it may rise in a metre
+    tall: 2, wade: .8, walk: 3.5, run: 8, steep: 2 }; // where it's too shallow to swim you stand up and walk, ashore too. tall: your eyes above the ground; wade: the deepest water you stand in; steep: the most it may rise in a metre
   /* Weights, in kg: more sinks you faster and is harder to come up with. Near the surface you float; deeper, less so (level: the depth
      where what you usually wear neither floats nor sinks), and then you sink.
      A Dive Challenge has breath too: air, seconds of it (quicker when you're swimming fast), and at none you're taken up. Each second under asks for rest seconds at the surface; owing more than giddy
@@ -577,7 +577,7 @@
     const v = view, s = swim, b = v.base, now = performance.now(), dt = Math.min(.1, (now - s.at) / 1000); s.at = now;
     const on = (k) => held.has(k) ? 1 : 0, fast = on('fast') || Math.hypot(stick.x, stick.y) > .95;
     let f = on('f') - on('b') - stick.y, r = on('r') - on('l') + stick.x; if (s.out) f = r = 0; const len = Math.hypot(f, r); if (len > 1) { f /= len; r /= len; }
-    const g1 = ground(s.x, s.z), foot = g1 ? Math.max(0, Math.min(1, (g1[0] + SWIM.tall - SWIM.eye) / .75)) : 0; // 0 swimming to 1 walking, by how shallow it is
+    const g1 = ground(s.x, s.z), foot = g1 ? Math.max(0, Math.min(1, (g1[0] + SWIM.wade) / .5)) : 0; // 0 swimming to 1 walking, by how shallow it is
     const sp = (fast ? SWIM.fast : SWIM.speed) * (1 - foot) + (fast ? SWIM.run : SWIM.walk) * foot, sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), ease = 1 - Math.exp(-dt * 6);
     s.vx += ((-sin * f + cos * r) * sp - s.vx) * ease; s.vz += ((-cos * f - sin * r) * sp - s.vz) * ease;
     // Stay on the map: its edge and steep banks stop you, and you slide along them
@@ -591,7 +591,7 @@
     };
     const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
     if (free(nx, nz)) { s.x = nx; s.z = nz; } else if (free(nx, s.z)) { s.x = nx; s.vz = 0; } else if (free(s.x, nz)) { s.z = nz; s.vx = 0; } else s.vx = s.vz = 0;
-    const g = ground(s.x, s.z), top = Math.max(SWIM.eye, g ? g[0] + SWIM.tall : 0), floor = Math.min(top, g ? g[0] + SWIM.clear : b.lo), vd = on('fast') ? s.res ? DIVE.fast : SWIM.diveFast : SWIM.dive, lift = floats(s.h), no = on('dive') && !(g && g[0] > -SWIM.clear) && cantDive(s); // too shallow to go under, it only crouches
+    const g = ground(s.x, s.z), top = g && g[0] > -SWIM.wade ? Math.max(SWIM.eye, g[0] + SWIM.tall) : SWIM.eye, floor = Math.min(top, g ? g[0] + SWIM.clear : b.lo), vd = on('fast') ? s.res ? DIVE.fast : SWIM.diveFast : SWIM.dive, lift = floats(s.h), no = on('dive') && !(g && g[0] > -SWIM.clear) && cantDive(s); // too shallow to go under, it only crouches
     if (no && now - (s.said || -1e4) > 1500) { s.said = now; say(no); }
     const down = on('dive') && !no && !s.spent, up = on('up');
     // Blacked out you don't float up, you hang or sink; at the surface you stay up without trying
@@ -626,7 +626,7 @@
     lifeStep(now); cardStep(now); miniMap(); v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag, model.life && model.life.kinds);
     if (now - s.hud > 100) {
       s.hud = now; breathHud(s); $('v3dHud').classList.toggle('ashore', !!g && g[0] >= 0); // no mask on dry land
-      $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : !g || g[0] + SWIM.tall <= SWIM.eye ? 'At the surface' : g[0] < 0 ? 'Wading' : 'On the shore') + '</b>' + (g && g[0] >= 0 ? ' · ground ' + g[0].toFixed(1) + ' m above the sea' : g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here') + (model.tide ? ' · high tide, +' + model.tide + ' m' : '');
+      $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : !g || g[0] <= -SWIM.wade ? 'At the surface' : g[0] < 0 ? 'Wading' : 'On the shore') + '</b>' + (g && g[0] >= 0 ? ' · ground ' + g[0].toFixed(1) + ' m above the sea' : g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here') + (model.tide ? ' · high tide, +' + model.tide + ' m' : '');
       const sea = s.h < 0 ? (mk > .5 ? 'murky water' : '') : ch > .5 ? 'choppy here' : ''; if (sea) $('v3dDepth').insertAdjacentText('beforeend', ' · ' + sea);
     }
   }

@@ -115,10 +115,11 @@ window.DiveFX = (() => {
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, wet, { uT, uSea });
       // Through water the weed goes dark olive first, then is lost in the water's colour: fading its dark brown straight to the water's
-      // bright blue made blue plants, bluer than the sand round them. The same underwater (the fog) and looking down from the surface
-      sh.fragmentShader = 'uniform float uEye, uWetSee, uSea; uniform vec3 uWet; varying vec3 vWP;\nvec3 lost(vec3 c, vec3 w, float f) { return mix(mix(c, vec3(.15, .23, .19), smoothstep(0., .55, f)), w, smoothstep(.4, 1., f)); }\n' +
+      // bright blue made blue plants, bluer than the sand round them. Looking down from the surface (lostTop) it stays a darker olive longer,
+      // as weed beds look from a boat: dark patches, not blue ones
+      sh.fragmentShader = 'uniform float uEye, uWetSee, uSea; uniform vec3 uWet; varying vec3 vWP;\nvec3 lost(vec3 c, vec3 w, float f) { return mix(mix(c, vec3(.15, .23, .19), smoothstep(0., .55, f)), w, smoothstep(.4, 1., f)); }\nvec3 lostTop(vec3 c, vec3 w, float f) { return mix(mix(c, vec3(.12, .15, .08), smoothstep(0., .6, f)), w, smoothstep(.55, 1., f) * .9); }\n' +
         sh.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\ngl_FragColor.rgb = lost(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth));\n#endif\n' +
-        'if (uEye > 0. && vWP.y < uSea) { float d = uSea - vWP.y, under = length(cameraPosition - vWP) * d / (max(.01, cameraPosition.y - uSea) + d); gl_FragColor.rgb = lost(gl_FragColor.rgb, uWet, clamp(under / uWetSee, 0., 1.)); }');
+        'if (uEye > 0. && vWP.y < uSea) { float d = uSea - vWP.y, under = length(cameraPosition - vWP) * d / (max(.01, cameraPosition.y - uSea) + d); gl_FragColor.rgb = lostTop(gl_FragColor.rgb, uWet, clamp(under / uWetSee, 0., 1.)); }');
       sh.vertexShader = 'uniform float uT; varying vec3 vWP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' +
         'float ph = instanceMatrix[3].x * .37 + instanceMatrix[3].z * .23, y = position.y, k = smoothstep(.15, 1., y);\n' + // stiff at the base
         'float sw = sin(uT * .9 + ph) * .5 + .5;\n' + // the surge, to and fro

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.2
+- Wading and walking ashore, your eyes are 2 m above the ground, up from 1.5 m, and you only stand up where the water is 0.8 m deep or less. Wading you now look out from 1.2 to 2 m above the sea instead of from just above it, and the markers look smaller from up there.
+- Seaweed seen from the surface stays dark olive, as weed beds look from a boat, instead of turning blue.
+
 ## 1.22.1
 - Alerts such as "Head up now" show above the aim, so they no longer cover the "E or click: what is it?" prompt below it.
 - The "source" link under a species photo is light and underlined, so it is easy to read on the dark card.
