@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.29.2
+- Swimming forward is finning: you surge with each kick, one leg then the other, with a slight sway from side to side. Quicker kicks with Shift. Not when walking, nor if your device asks for less motion.
+
 ## 1.29.1
 - The Night dive switch in Settings works: it was greyed out, as the settings were made before the dive's renderer had started.
 

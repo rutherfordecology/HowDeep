@@ -722,7 +722,11 @@
     let f = on('f') - on('b') - stick.y, r = on('r') - on('l') + stick.x; if (s.out) f = r = 0; const len = Math.hypot(f, r); if (len > 1) { f /= len; r /= len; }
     const g1 = ground(s.x, s.z), foot = g1 ? Math.max(0, Math.min(1, (g1[0] + SWIM.wade) / .5)) : 0; // 0 swimming to 1 walking, by how shallow it is
     const sp = (fast ? SWIM.fast : SWIM.speed) * (1 - foot) + (fast ? SWIM.run : SWIM.walk) * foot, sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), ease = 1 - Math.exp(-dt * 6);
-    s.vx += ((-sin * f + cos * r) * sp - s.vx) * ease; s.vz += ((-cos * f - sin * r) * sp - s.vz) * ease;
+    // Finning: going forward comes in kicks, one leg then the other, a surge with each and a slight sway from side to side
+    const kicking = (1 - foot) * Math.max(0, Math.min(1, f)); s.kickA = (s.kickA || 0) + (kicking - (s.kickA || 0)) * ease;
+    if (kicking) s.kph = ((s.kph || 0) + dt * Math.PI * (fast ? 3.2 : 2)) % (2 * Math.PI);
+    const thrust = calm.matches ? 1 : 1 + s.kickA * (.7 * Math.abs(Math.sin(s.kph || 0)) - .45); // averages 1, so no faster or slower overall
+    s.vx += ((-sin * f + cos * r) * sp * thrust - s.vx) * ease; s.vz += ((-cos * f - sin * r) * sp * thrust - s.vz) * ease;
     // Stay on the map: its edge and steep banks stop you, and you slide along them
     const e = model.extent, o = model.d, X0 = e ? e[0] - o.ox : b.x0, X1 = e ? e[2] - o.ox : b.x1, Y0 = e ? e[1] - o.oy : b.y0, Y1 = e ? e[3] - o.oy : b.y1;
     const free = (x, z) => { if (s.res && !inFence(s.res, x, z)) { if (now - (s.told || -1e4) > 4000) { s.told = now; say('This is the edge of the reserve'); } return false; } if (x < X0 || x > X1 || -z < Y0 || -z > Y1) return false; const g = ground(x, z);
@@ -760,6 +764,7 @@
     if (HD) HD.env({ t: now / 1000 % 3600, seaY: (SEA - b.mid) * v3.exag, h: eh, sun, see: SWIM.see * s.clear, mk, chop: ch, x: s.x, z: s.z });
     v.controls.target.set(s.x - sin * cp * 10, y + Math.sin(s.pitch - dip * .7) * 10, s.z - cos * cp * 10); c.lookAt(v.controls.target);
     if (HD) HD.torch(night.on && night.torch, (aim || (aim = new THREE.Vector3())).subVectors(v.controls.target, c.position).normalize());
+    if (s.kickA > .01 && !calm.matches) { const w = Math.sin(s.kph || 0) * s.kickA; c.rotateY(w * .012); c.rotateZ(w * .008); } // the sway of each kick
     if (rock) { c.rotateZ((Math.sin(now / 900) * .1 + Math.sin(now / 470 + .8) * .04) * rock); c.rotateX(Math.sin(now / 700 + 2) * .03 * rock); } // tipping side to side
     if (s.dizzy && !calm.matches) { c.rotateZ(Math.sin(now / 900) * .16 * s.dizzy); c.rotateY(Math.sin(now / 1300) * .07 * s.dizzy); }
     // Underwater: blue closing in, darker with depth; above, a surface you can see, and the seabed through it fading the same way
