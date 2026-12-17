@@ -7,10 +7,10 @@ window.DiveFX = (() => {
   /* The conditions, drifting as you dive, different each time: viz from 0 (bad, about 5 m) to 1 (clear, about 40 m), changing over
      several minutes; sun from 0 (overcast) to 1 (bright sun), as clouds come and go, a little quicker. Uneven, from sums of slow waves */
   const W0 = Math.random() * 1000;
-  function weather() {
+  function weather(cloud = 0) { // cloud: how much more overcast a place is than most
     const t = performance.now() / 1000 + W0;
     return { viz: sm(.05, .75, .5 + .3 * Math.sin(t / 60) + .15 * Math.sin(t / 23 + 1.7) + .05 * Math.sin(t / 9)),
-      sun: sm(.2, .8, .5 + .3 * Math.sin(t / 37 + 2.4) + .18 * Math.sin(t / 14 + .6) + .05 * Math.sin(t / 5)) };
+      sun: (1 - cloud) * sm(.2, .8, .5 + .3 * Math.sin(t / 37 + 2.4) + .18 * Math.sin(t / 14 + .6) + .05 * Math.sin(t / 5)) };
   }
   const chop = (x, z) => sm(.25, .8, .5 + .3 * Math.sin(x * .0062 - .7) * Math.sin(z * .0057 + 2.2) + .2 * Math.sin((x - z) * .0039 + .5));
   const CHOP = 'float chop(vec2 p) { return smoothstep(.25, .8, .5 + .3 * sin(p.x * .0062 - .7) * sin(p.y * .0057 + 2.2) + .2 * sin((p.x - p.y) * .0039 + .5)); }';

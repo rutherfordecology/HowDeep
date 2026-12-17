@@ -267,10 +267,12 @@ window.ReefGL = (() => {
 
     /* ---------- flecks in the water, kept round you by the graphics card; the nearest out of focus ---------- */
     const FN = 3000, BOX = 11, fp = new Float32Array(FN * 3).map(() => Math.random() * BOX), fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3));
-    const fleckU = { ...U, uPx: { value: 1 }, uMurk: { value: 0 } };
+    const fleckU = { ...U, uPx: { value: 1 }, uMurk: { value: 0 }, uRise: { value: 0 } };
     const flecks = new THREE.Points(fg, mk({
-      vertexShader: 'uniform float uT, uPx, uSea, uMurk; varying float vA; varying vec3 vP; void main() { vec3 b = position; float id = fract(b.x * 7.13 + b.y * 3.7); b += vec3(uT * .06 + sin(uT * .5 + b.z * 9.) * .12, -uT * .02 + sin(uT * .31 + b.x * 5.) * .06, uT * .03 + cos(uT * .4 + b.y * 8.) * .12); vec3 h = vec3(' + (BOX / 2).toFixed(2) + '); vP = cameraPosition - h + mod(b - cameraPosition, ' + BOX.toFixed(1) + '); vec4 m = viewMatrix * vec4(vP, 1.); float z = max(-m.z, .05), s = (.0035 + .006 * id * id) * uPx / z, blur = uPx * .004 * max(0., .9 - z) / z; gl_PointSize = clamp(s + blur, 1.2, 46.); vA = (.25 + .5 * uMurk + .35 * id) * min(1., s * s / 1.44) * (s / (s + blur)) * (s / (s + blur)) * smoothstep(' + (BOX / 2).toFixed(2) + ', 2., z) * smoothstep(.08, .35, z) * step(vP.y, uSea - .05); gl_Position = projectionMatrix * m; }',
-      fragmentShader: COMMON + 'varying float vA; varying vec3 vP; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = dot(q, q); if (r > 1. || vA < .004) discard; vec3 tv = vP - cameraPosition; gl_FragColor = vec4((sunAt(vP) * .3 + skyAt(vP) * .5 + uScat * .4 + vec3(.9, .85, .8) * beam(normalize(tv)) / (1. + dot(tv, tv) * .3)), vA * smoothstep(1., .3, r)); }' }, { transparent: true, depthWrite: false }));
+      vertexShader: 'uniform float uT, uPx, uSea, uMurk, uRise; varying float vA, vB; varying vec3 vP; void main() { vec3 b = position; float id = fract(b.x * 7.13 + b.y * 3.7); b += vec3(uT * .06 + sin(uT * .5 + b.z * 9.) * .12, -uT * .02 + sin(uT * .31 + b.x * 5.) * .06, uT * .03 + cos(uT * .4 + b.y * 8.) * .12);' +
+        ' float bub = step(.45, fract(id * 13.7)) * uRise; vB = bub; b += bub * vec3(sin(uT * 1.1 + id * 40.) * .09 + sin(uT * 2.3 + id * 17.) * .03, uT * (.12 + .2 * fract(id * 5.3)), cos(uT * .9 + id * 31.) * .09);' + // tiny bubbles: up, swirling as they go
+        ' vec3 h = vec3(' + (BOX / 2).toFixed(2) + '); vP = cameraPosition - h + mod(b - cameraPosition, ' + BOX.toFixed(1) + '); vec4 m = viewMatrix * vec4(vP, 1.); float z = max(-m.z, .05), s = (.0035 + .006 * id * id) * (1. + bub * .3) * uPx / z, blur = uPx * .004 * max(0., .9 - z) / z; gl_PointSize = clamp(s + blur, 1.2, 46.); vA = (.25 + .5 * uMurk + .35 * id + .35 * bub) * min(1., s * s / 1.44) * (s / (s + blur)) * (s / (s + blur)) * smoothstep(' + (BOX / 2).toFixed(2) + ', 2., z) * smoothstep(.08, .35, z) * step(vP.y, uSea - .05); gl_Position = projectionMatrix * m; }',
+      fragmentShader: COMMON + 'varying float vA, vB; varying vec3 vP; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = dot(q, q); if (r > 1. || vA < .004) discard; vec3 tv = vP - cameraPosition; gl_FragColor = vec4((sunAt(vP) * .3 + skyAt(vP) * .5 + uScat * .4 + vec3(.9, .85, .8) * beam(normalize(tv)) / (1. + dot(tv, tv) * .3) + vB * (skyAt(vP) * .9 + sunAt(vP) * .25)), vA * smoothstep(1., .3, r)); }' }, { transparent: true, depthWrite: false }));
     flecks.material.uniforms = fleckU; flecks.frustumCulled = false; flecks.renderOrder = 4;
 
     /* ---------- the picture ---------- */
@@ -414,7 +416,7 @@ window.ReefGL = (() => {
       torch(on, dir) { U.uTorch.value = on ? 1 : 0; if (dir) U.uTorchD.value.copy(dir); },
       /* A place's own look: green 0 to 1, how green its water is even on a clear day; ocean 0 to 1, how deep a blue; rock and sand,
          [dark, light] colours each, linear */
-      look({ green = 0, ocean = 0, rock, sand } = {}) { tone = { green, ocean }; if (rock) { U.uRockD.value.set(...rock[0]); U.uRockL.value.set(...rock[1]); } if (sand) { U.uSandD.value.set(...sand[0]); U.uSandL.value.set(...sand[1]); } },
+      look({ green = 0, ocean = 0, rock, sand, bubbles = 0 } = {}) { tone = { green, ocean }; fleckU.uRise.value = bubbles; if (rock) { U.uRockD.value.set(...rock[0]); U.uRockL.value.set(...rock[1]); } if (sand) { U.uSandD.value.set(...sand[0]); U.uSandL.value.set(...sand[1]); } },
       /* Open water's colour on screen, looking level from d metres down: what far markers fade into */
       fog(col, d) { const e = last.uniforms.uExp.value, s = U.uScat.value, k = U.uKd.value; col.setRGB(...['x', 'y', 'z'].map(a => film(s[a] * Math.exp(-k[a] * d) * 1.02 * e))); return col; },
       /* A splash: bubbles rising past you as you go under (down), drops on the mask as you come up */

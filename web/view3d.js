@@ -754,7 +754,7 @@
     const bk = s.bend ? (now - s.bend) / 1200 : 1, dip = bk < 1 && !calm.matches ? Math.sin(Math.PI * bk) : 0; // bending down and up again
     const c = v.camera, y = standY(s.h, g) - dip * .9, cp = Math.cos(s.pitch - dip * .7);
     c.position.set(s.x, y, s.z);
-    const ch = DiveFX.chop(s.x, s.z), pm = DiveFX.murk(s.x, s.z), wx = s.wx = DiveFX.weather(), mk = Math.max(pm, 1 - wx.viz), sun = .15 + .85 * wx.sun; // patches of choppy and murky sea, and the day's viz and sun
+    const ch = DiveFX.chop(s.x, s.z), pm = DiveFX.murk(s.x, s.z), wx = s.wx = DiveFX.weather(look.cloud), mk = Math.max(pm, 1 - wx.viz), sun = .15 + .85 * wx.sun; // patches of choppy and murky sea, and the day's viz and sun
     s.clear = Math.min(2.4, Math.max(.2, (.25 + 1.75 * Math.pow(wx.viz, 1.4)) * (1 - .3 * pm) * look.see)); // a place's own water: see LOOKS // how far you see, times SWIM.see: about 5 to 40 m, mostly 15 to 30
     CONT.uSun.value = sun; const L = v.scene.userData; if (L.hemi) { L.hemi.intensity = .4 + .4 * sun; L.sun.intensity = .2 + .6 * sun; } // bright sun: light dancing on the seabed; overcast: flat and dim
     const rock = s.h >= -.3 && top <= SWIM.eye && !calm.matches ? ch : 0; s.camY = y; // bobbing and rolling in the chop, on two uneven swells: floating, not on your feet
@@ -1149,7 +1149,7 @@
   /* The ground's colours from the aerial photos: one picture, 1024 px over 3 km round you (3 m a pixel, about the photos' own at zoom 15: low-res, but enough for hills and paddocks),
      drawn again when you've gone a quarter of the way to its edge, or as its photos come in. Where a photo hasn't come, it's see-through */
   /* Each diveable reserve's own water and seabed, from what's known of it: see, how far you see against the usual; green, how green
-     its water stays (river silt, plankton); ocean, how deep a blue; rock and sand, [dark, light] in linear colour. The shore's rock
+     its water stays (river silt, plankton); ocean, how deep a blue; cloud, how much more often it's overcast; bubbles, tiny bubbles rising through the water; rock and sand, [dark, light] in linear colour. The shore's rock
      colour is then nudged from the aerial photo (shoreTone). Matched on the reserve's slug */
   const LOOKS = [
     ['whangarei', { see: .55, green: .7, rock: [[.04, .042, .04], [.16, .16, .15]], sand: [[.13, .12, .10], [.22, .20, .16]] }], // a harbour: tide and silt
@@ -1162,8 +1162,8 @@
     ['tonga', { see: 1.1, green: .3, ocean: .15, rock: [[.09, .08, .07], [.30, .26, .22]], sand: [[.30, .22, .12], [.48, .37, .22]] }], // granite and golden sand
     ['horoirangi', { see: .7, green: .5, rock: [[.035, .04, .035], [.15, .155, .14]], sand: [[.14, .13, .11], [.24, .22, .19]] }], // dark boulders, river silt
     ['taputeranga', { see: .9, green: .35, rock: [[.04, .045, .045], [.17, .175, .17]], sand: [[.17, .16, .14], [.29, .27, .24]] }], // Wellington greywacke
-    ['orau', { see: .75, green: .5, rock: [[.03, .03, .03], [.14, .135, .13]], sand: [[.22, .18, .12], [.36, .30, .21]] }], // Otago: basalt, cold green water
-    ['okaihae', { see: .7, green: .55, rock: [[.04, .04, .035], [.16, .15, .14]], sand: [[.20, .17, .12], [.33, .28, .20]] }]];
+    ['orau', { see: 1.25, green: .15, ocean: .45, cloud: .45, bubbles: 1, rock: [[.03, .03, .03], [.14, .135, .13]], sand: [[.22, .18, .12], [.36, .30, .21]] }], // Otago, off Dunedin: little silt, so clear and blue, but often overcast; tiny bubbles rising in the swell; basalt
+    ['okaihae', { see: 1.2, green: .2, ocean: .4, cloud: .45, bubbles: 1, rock: [[.04, .04, .035], [.16, .15, .14]], sand: [[.20, .17, .12], [.33, .28, .20]] }]];
   const PLAIN = { see: 1, green: 0, ocean: 0, rock: [[.045, .047, .05], [.19, .19, .188]], sand: [[.20, .185, .155], [.34, .32, .275]] };
   let look = PLAIN;
   function setLook(res) { const f = res && LOOKS.find(([k]) => res.slug.includes(k)); look = { ...PLAIN, ...(f ? f[1] : {}) }; look.toned = false; if (HD && HD.look) HD.look(look); }

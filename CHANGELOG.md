@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.29.8
+- Off Dunedin (Ōrau and Ōkaihae) the water is clearer and bluer, as there's little silt, but the sky is more often overcast, and tiny bubbles rise through the water: white specks swirling upward.
+
 ## 1.29.7
 - The sea sounds as it did before 1.29.3, without the slaps and glugs, but less regular: waves come in sets of bigger ones and lulls of smaller, each its own size, length and brightness, now and then one coming in on the last one's wash, or a pause.
 
