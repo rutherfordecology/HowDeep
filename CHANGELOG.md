@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.29.7
+- The sea sounds as it did before 1.29.3, without the slaps and glugs, but less regular: waves come in sets of bigger ones and lulls of smaller, each its own size, length and brightness, now and then one coming in on the last one's wash, or a pause.
+
 ## 1.29.6
 - Music and the sea are on when a dive starts (music 35%, sea 70%). Turned down or off in Settings, they stay that way for later dives until the page is closed.
 

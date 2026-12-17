@@ -217,7 +217,7 @@ window.DiveFX = (() => {
   }
 
   /* Music: a slow, calm loop made as it plays (Web Audio): soft chords and a few bell notes, with an echo */
-  let noiseSrc = null, ac = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0, turn = 1, surf = null, surfF = null, surfMix = null, deep = null, waveT = 0, musicG = null, fxG = null;
+  let ac = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0, turn = 1, surf = null, surfF = null, surfMix = null, deep = null, waveT = 0, musicG = null, fxG = null;
   const vol = { m: 70, f: 70 }, gainOf = (v) => (v / 70) ** 2; // 0 to 100 on the sliders, 70 as it was
   const TOP = (w) => w ? 1400 : 9000; // the treble gone the moment you're under; depth() takes it lower as you go down
   const AIR = (w) => w ? -6 : 7, HISS = (w) => timer && !w ? 1 : 0; // out of the water: brighter, and a little hiss of spray over the waves
@@ -257,26 +257,17 @@ window.DiveFX = (() => {
     const f = Math.max(160, 1400 * 2 ** (-d / 5)); if (lastF && Math.abs(f - lastF) / f < .03) return; lastF = f;
     const t = ac.currentTime; lp.frequency.setTargetAtTime(f, t, .25); shelf.gain.setTargetAtTime(-6 - Math.min(18, d), t, .25);
   }
-  function wave() { // one wave: up as it breaks, brighter the bigger it is, then the wash; the next after an uneven gap
+  /* One wave: up as it breaks, brighter the bigger it is, then the wash; the next after an uneven gap. Uneven in sets, as the sea is:
+     a few bigger ones together, then a lull of small ones, and now and then a short pause or two close on each other */
+  let setLeft = 0, setBig = 1;
+  function wave() {
     if (!timer) return;
-    const t = ac.currentTime + .05, big = .6 + Math.random() * .4, rise = 1 + Math.random(), wash = 3 + Math.random() * 2.5, g = surf.gain, f = surfF.frequency;
-    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(.3 * big, t + rise); g.setTargetAtTime(.08, t + rise, wash / 3);
-    f.cancelScheduledValues(t); f.setValueAtTime(f.value, t); f.exponentialRampToValueAtTime(480 + 420 * big, t + rise); f.setTargetAtTime(320, t + rise, wash / 2.5);
-    waveT = setTimeout(wave, (rise + wash + Math.random() * 2.5) * 1000);
-  }
-  /* Water slopping round you: a low slap of water on water, now and then two close together, and sometimes a hollow glug as it
-     drains off a rock. Each a short burst of the noise through a narrow filter, at its own pitch, so it doesn't repeat */
-  let slopT = 0;
-  function slop() {
-    if (!timer) return;
-    const hit = (at, glug) => {
-      const bp = ac.createBiquadFilter(), g = ac.createGain(), hz = glug ? 500 + Math.random() * 500 : 170 + Math.random() * 380, len = glug ? .18 + Math.random() * .15 : .25 + Math.random() * .45, loud = (glug ? .5 : .9) * (.5 + Math.random() * .5);
-      bp.type = 'bandpass'; bp.Q.value = glug ? 9 : 1.6 + Math.random() * 2; bp.frequency.setValueAtTime(hz, at); bp.frequency.exponentialRampToValueAtTime(hz * (glug ? .45 : .75), at + len);
-      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + (glug ? .015 : .03 + Math.random() * .05)); g.gain.setTargetAtTime(0, at + .06, len / 3);
-      noiseSrc.connect(bp); bp.connect(g); g.connect(surfMix); setTimeout(() => { bp.disconnect(); g.disconnect(); }, (at - ac.currentTime + len * 3 + .5) * 1000);
-    };
-    const t = ac.currentTime + .05; hit(t, false); if (Math.random() < .3) hit(t + .12 + Math.random() * .2, false); if (Math.random() < .18) hit(t + .3 + Math.random() * .5, true);
-    slopT = setTimeout(slop, (.45 + Math.random() * 1.8) * 1000);
+    if (setLeft-- <= 0) { setLeft = 2 + Math.floor(Math.random() * 5); setBig = Math.random() < .4 ? .85 + Math.random() * .3 : .45 + Math.random() * .3; } // a set of bigger ones, or a lull
+    const t = ac.currentTime + .05, big = Math.min(1.1, setBig * (.7 + Math.random() * .5)), rise = .7 + Math.random() * 1.6 * big, wash = 2.2 + Math.random() * 3.5 * big, g = surf.gain, f = surfF.frequency;
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(.45 * big, t + rise); g.setTargetAtTime(.06 + Math.random() * .04, t + rise, wash / 3);
+    f.cancelScheduledValues(t); f.setValueAtTime(f.value, t); f.exponentialRampToValueAtTime((700 + 1100 * big) * (.85 + Math.random() * .3), t + rise); f.setTargetAtTime(380 + Math.random() * 140, t + rise, wash / 2.5);
+    const gap = Math.random() < .15 ? -wash * .5 : Math.random() < .15 ? 2 + Math.random() * 4 : Math.random() * 2.5; // sometimes the next comes in on this one's wash; sometimes a pause
+    waveT = setTimeout(wave, Math.max(1.2, rise + wash + gap) * 1000);
   }
   function volumes(m, f) { // the sliders, 0 to 100: either above 0 and it plays, both at 0 and it stops
     if (m != null) vol.m = m; if (f != null) vol.f = f;
@@ -285,7 +276,7 @@ window.DiveFX = (() => {
     return { ...vol };
   }
   function music(on) {
-    if (!on) { clearInterval(timer); clearTimeout(waveT); clearTimeout(slopT); timer = 0; if (out) { surfMix.gain.setTargetAtTime(0, ac.currentTime, .3); deep.gain.setTargetAtTime(0, ac.currentTime, .3); out.gain.setTargetAtTime(0, ac.currentTime, .3); low.gain.setTargetAtTime(0, ac.currentTime, .3); hiss.gain.setTargetAtTime(0, ac.currentTime, .3); } return; }
+    if (!on) { clearInterval(timer); clearTimeout(waveT); timer = 0; if (out) { surfMix.gain.setTargetAtTime(0, ac.currentTime, .3); deep.gain.setTargetAtTime(0, ac.currentTime, .3); out.gain.setTargetAtTime(0, ac.currentTime, .3); low.gain.setTargetAtTime(0, ac.currentTime, .3); hiss.gain.setTargetAtTime(0, ac.currentTime, .3); } return; }
     if (timer) return;
     try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     ac.resume();
@@ -295,11 +286,11 @@ window.DiveFX = (() => {
       lp.type = 'lowpass'; lp.frequency.value = TOP(wet); shelf.type = 'highshelf'; shelf.frequency.value = 3000; shelf.gain.value = AIR(wet); dl.delayTime.value = .45; fb.gain.value = .35;
       out.connect(mix); out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(mix); low.connect(mix); mix.connect(lp); lp.connect(shelf); musicG = ac.createGain(); fxG = ac.createGain(); musicG.gain.value = gainOf(vol.m); fxG.gain.value = gainOf(vol.f); shelf.connect(musicG); musicG.connect(ac.destination); fxG.connect(ac.destination); // music and the sea, each with its own slider
       const n = ac.createBuffer(1, ac.sampleRate * 6, ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      const src = noiseSrc = ac.createBufferSource(), hp = ac.createBiquadFilter(), sway = ac.createOscillator(), sg = ac.createGain(); src.buffer = n; src.loop = true; hp.type = 'highpass'; hp.frequency.value = 4500;
-      const hw = ac.createGain(); hw.gain.value = .0035; hiss = ac.createGain(); hiss.gain.value = 0; sway.frequency.value = .15; sg.gain.value = .0025; sway.connect(sg); sg.connect(hw.gain); // rising and falling, like waves; hiss switches it on and off, so none gets through under the water
+      const src = ac.createBufferSource(), hp = ac.createBiquadFilter(), sway = ac.createOscillator(), sg = ac.createGain(); src.buffer = n; src.loop = true; hp.type = 'highpass'; hp.frequency.value = 4500;
+      const hw = ac.createGain(); hw.gain.value = .008; hiss = ac.createGain(); hiss.gain.value = 0; sway.frequency.value = .15; sg.gain.value = .006; sway.connect(sg); sg.connect(hw.gain); // rising and falling, like waves; hiss switches it on and off, so none gets through under the water
       src.connect(hp); hp.connect(hw); hw.connect(hiss); hiss.connect(fxG); src.start(); sway.start();
       // The waves: the same noise, low, swelling as each one breaks and dying away as it washes back
-      surfF = ac.createBiquadFilter(); surfF.type = 'lowpass'; surfF.frequency.value = 320; surfF.Q.value = .3; surf = ac.createGain(); surf.gain.value = .08; surfMix = ac.createGain(); surfMix.gain.value = 0;
+      surfF = ac.createBiquadFilter(); surfF.type = 'lowpass'; surfF.frequency.value = 450; surfF.Q.value = .3; surf = ac.createGain(); surf.gain.value = .08; surfMix = ac.createGain(); surfMix.gain.value = 0;
       src.connect(surfF); surfF.connect(surf); surf.connect(surfMix); surfMix.connect(fxG);
       // Under the water: a low roar, rising and falling slowly
       const ul = ac.createBiquadFilter(), rollG = ac.createGain(), roll = ac.createOscillator(), rd = ac.createGain(); ul.type = 'lowpass'; ul.frequency.value = 180; ul.Q.value = .4;
@@ -307,7 +298,7 @@ window.DiveFX = (() => {
       src.connect(ul); ul.connect(rollG); rollG.connect(deep); deep.connect(fxG); roll.start();
     }
     for (const n of [out, low]) { n.gain.cancelScheduledValues(ac.currentTime); n.gain.setTargetAtTime(.8, ac.currentTime, .5); }
-    bars(); timer = setInterval(bars, 4800); under(wet); wave(); slop();
+    bars(); timer = setInterval(bars, 4800); under(wet); wave();
   }
   return { murk, weather, chop, CHOP, weed, stones, splash, music, volumes, under, depth, chime, svg, drawIcon, playing: () => !!timer };
 })();
