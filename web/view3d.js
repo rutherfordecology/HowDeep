@@ -583,11 +583,12 @@
     return Math.max(moon, Math.max(0, Math.min(1, (cos - .88) / .07)) * Math.pow(1 - r.far / reach, .7));
   }
   const keepOwn = () => { try { localStorage.setItem('howdeep.hd.q', gfx); localStorage.setItem('howdeep.hd.own', JSON.stringify(own)); } catch (e) {} };
+  const store3 = (k, d) => { try { return localStorage.getItem('howdeep.' + k) || d; } catch (e) { return d; } };
   function settingsBox() { // made with the dive's view
     document.body.insertAdjacentHTML('beforeend', '<dialog id="gfxSet" aria-labelledby="gfxSetH"><h2 id="gfxSetH">Settings</h2><button type="button" class="x" aria-label="Close">✕</button>' +
       '<div id="v3dTide"><label for="gsT"><span>Tide</span> <b></b></label><input type="range" id="gsT" step="0.05"><small></small></div>' +
       '<h3>Dive</h3><label>Night dive (N) <input type="checkbox" id="gsN"></label><small id="gsNs"></small>' +
-      '<h3>Sound</h3><label for="gsM">Music <output id="gsMv">Off</output></label><input type="range" id="gsM" min="0" max="100" step="5" value="0"><label for="gsF2">Sea <output id="gsF2v">Off</output></label><input type="range" id="gsF2" min="0" max="100" step="5" value="0">' +
+      '<h3>Sound</h3><label>Music style <select id="gsMs">' + Object.entries(DiveFX.STYLES).map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label><label for="gsM">Music <output id="gsMv">Off</output></label><input type="range" id="gsM" min="0" max="100" step="5" value="0"><label for="gsF2">Sea <output id="gsF2v">Off</output></label><input type="range" id="gsF2" min="0" max="100" step="5" value="0">' +
       '<h3>Graphics</h3>' +
       '<label>Quality <select id="gsQ">' + [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['original', 'Original look']].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label>' +
       '<label for="gsR">Resolution <output id="gsRv"></output></label><input type="range" id="gsR" min="25" max="105" step="5">' +
@@ -597,6 +598,7 @@
     box = $('gfxSet'); box.querySelector('.x').onclick = () => box.close(); box.onclick = (e) => { if (e.target === box) { const r = box.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) box.close(); } };
     for (const t of ['keydown', 'keyup']) box.addEventListener(t, e => e.stopPropagation()); // not for swimming
     $('gsN').onchange = (e) => setNight(e.target.checked);
+    $('gsMs').value = DiveFX.setStyle(store3('music.style', 'swell')); $('gsMs').onchange = () => { DiveFX.setStyle($('gsMs').value); try { localStorage.setItem('howdeep.music.style', $('gsMs').value); } catch (e) {} }; // the next bar is in the new style
     for (const i of [$('gsM'), $('gsF2')]) i.oninput = () => { $(i.id + 'v').textContent = +i.value ? i.value + '%' : 'Off'; sound.m = +$('gsM').value; sound.f = +$('gsF2').value; DiveFX.volumes(sound.m, sound.f); }; // both at 0 and it stops
     const tune = (o) => { Object.assign(own, o); keepOwn(); if (HD) { HD.tune(own); if (swim && view.more !== HD.weedMore) plant(); } fill(); };
     $('gsQ').onchange = (e) => { gfx = e.target.value; keepOwn(); if (swim) { undress(); dress(); swim.redo = true; } fill(); };

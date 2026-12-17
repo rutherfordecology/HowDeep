@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.33.0
+- Three kinds of music, chosen in Settings: Slow Swell (the calm chords and bells), Pixel Reef (8-bit: square-wave tunes, a bouncing bass and noise ticks) and Tide Pulse (a steady arpeggio up and down through a filter that opens and closes like a tide, over a soft pad). The choice is kept for next time.
+
 ## 1.32.0
 - The rock on the seabed is less of a tiling of even blocks: many block edges have no crack, cracks vary in width, and edges bend more. Each reserve has its own rock: boulders at Tonga Island, Tapuae and Horoirangi, beds of sandstone at Goat Island and of papa at Te Tapuwae o Rongokako, close-jointed, pitted basalt off Dunedin, shattered greywacke at Taputeranga and Tāwharanui, smooth pitted ignimbrite at Cathedral Cove.
 

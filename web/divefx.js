@@ -217,17 +217,21 @@ window.DiveFX = (() => {
   }
 
   /* Music: a slow, calm loop made as it plays (Web Audio): soft chords and a few bell notes, with an echo */
-  let ac = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0, turn = 1, surf = null, surfF = null, surfMix = null, deep = null, waveT = 0, musicG = null, fxG = null;
+  let ac = null, noiseB = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0, turn = 1, surf = null, surfF = null, surfMix = null, deep = null, waveT = 0, musicG = null, fxG = null;
   const vol = { m: 50, f: 50 }, gainOf = (v, k) => (v * k / 70) ** 2; // 0 to 100 on the sliders; 50 plays the music as 40 used to, the sea as 30 did
   const MK = .8, FK = .6;
   const TOP = (w) => w ? 1400 : 9000; // the treble gone the moment you're under; depth() takes it lower as you go down
   const AIR = (w) => w ? -6 : 7, HISS = (w) => timer && !w ? 1 : 0; // out of the water: brighter, and a little hiss of spray over the waves
   function under(w) { wet = w; if (!lp) return; const t = ac.currentTime; lp.frequency.setTargetAtTime(TOP(w), t, w ? .02 : .12); lastF = 0; shelf.gain.setTargetAtTime(AIR(w), t, .12); hiss.gain.setTargetAtTime(HISS(w), t, .25); surfMix.gain.setTargetAtTime(timer && !w ? 1 : 0, t, .15); deep.gain.setTargetAtTime(timer && w ? .55 : 0, t, .2); } // waves above, a muffled roar below
   const CHORDS = [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 61]], BELLS = [62, 64, 66, 69, 71, 74, 76, 78];
-  function tone(m, t, len, vol, type) {
+  function tone(m, t, len, vol, type, to = out, att) { // att: how long it takes to swell, else up to a third of it
     const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = 440 * 2 ** ((m - 69) / 12);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(1.4, len * .3)); g.gain.exponentialRampToValueAtTime(.0004, t + len);
-    o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .1);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (att != null ? att : Math.min(1.4, len * .3))); g.gain.exponentialRampToValueAtTime(.0004, t + len);
+    o.connect(g); g.connect(to); o.start(t); o.stop(t + len + .1);
+  }
+  function tick(t, len, vol) { // a short burst of noise: the 8-bit hi-hat
+    const s = ac.createBufferSource(), g = ac.createGain(), hp = ac.createBiquadFilter(); s.buffer = noiseB; hp.type = 'highpass'; hp.frequency.value = 6000;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0004, t + len); s.connect(hp); hp.connect(g); g.connect(low); s.start(t, Math.random() * 4); s.stop(t + len + .05);
   }
   function bass(m, t, len) { // round: a sine, a soft triangle and a quiet sine an octave up so small speakers carry it, through a gentle low filter, straight out (no echo)
     while (m < 33) m += 12; while (m > 44) m -= 12; // kept between 55 and 104 Hz, whatever the key
@@ -245,9 +249,34 @@ window.DiveFX = (() => {
     const step = Math.min(10, Math.round(Math.log2(Math.max(1, pts)) * 1.5)), m = 69 + key + [0, 2, 5, 7, 9][step % 5] + 12 * Math.floor(step / 5), t = ac.currentTime + .02;
     tone(m, t, 2.4, .09, 'sine'); tone(m + 12, t, 1.8, .045, 'sine'); tone(m + 19, t, 1.3, .03, 'sine'); tone(m + 24, t, .9, .02, 'sine');
   }
+  /* Three kinds of music, each a bar of 4.8 s on the same chords and key changes:
+     Slow Swell: soft chords and a few bell notes, with an echo. Calm.
+     Pixel Reef: an old game console: square-wave tunes, a bouncing triangle bass and noise ticks, dry. Chirpy.
+     Tide Pulse: a steady run of chord notes, up and down two octaves, through a filter that opens and closes like a tide; a soft pad under it. Driving. */
+  const STYLES = { swell: 'Slow Swell', pixel: 'Pixel Reef', pulse: 'Tide Pulse' };
+  let style = 'swell', tune = 0, arpF = null;
+  const PENTA = [0, 2, 4, 7, 9];
+  function pixelBar(t, ch) {
+    const step = .3, root = ch[0];
+    for (let i = 0; i < 16; i++) { // eighths at 100 a minute
+      const at = t + i * step;
+      tone((i % 2 ? root : root - 12) - 12, at, step * .9, .07, 'triangle', low, .005); // the bass, jumping octaves
+      if (i % 2) tick(at, .05, .05 + (i % 4 === 3 ? .03 : 0));
+      if (Math.random() < .72) { tune = Math.max(0, Math.min(9, tune + [-2, -1, -1, 1, 1, 2, 0][Math.floor(Math.random() * 7)])); // the tune wanders a step or two
+        const m = ch[0] + 12 + PENTA[tune % 5] + 12 * Math.floor(tune / 5); tone(m, at, step * (Math.random() < .25 ? 1.8 : .8), .022, 'square', low, .004); }
+    }
+    if (bar % 4 === 0) for (let j = 0; j < 4; j++) tone(ch[j % 3 + 1] + 24, t + 4.2 + j * .06, .1, .012, 'square', low, .002); // a quick chirp up at the end of a phrase
+  }
+  function pulseBar(t, ch) {
+    const notes = [...ch, ...ch.map(m => m + 12), ch[0] + 24], seq = [...notes, ...notes.slice(1, -1).reverse()], step = 4.8 / 24;
+    for (let i = 0; i < 24; i++) tone(seq[i % seq.length], t + i * step, step * 1.6, i % 4 ? .028 : .04, 'sawtooth', arpF, .006);
+    for (const m of ch) tone(m - 12, t, 5.2, .016, 'triangle', out, 1.2); // the pad
+    bass(ch[0] - 12, t, 4.9);
+  }
   function bars() {
     if (bar && bar % 16 === 0 && Math.random() < .6) { if (Math.random() < .2) turn = -turn; key = ((key + 7 * turn) % 12 + 17) % 12 - 5; } // now and then, a step round the circle of fifths (mostly on the same way round), kept within -5..6 so it doesn't drift up or down
     const t = ac.currentTime + .05, ch = CHORDS[bar++ % CHORDS.length].map(m => m + key);
+    if (style === 'pixel') return pixelBar(t, ch); if (style === 'pulse') return pulseBar(t, ch);
     bass(ch[0] - 12, t, 4.9);
     for (const m of ch) { tone(m - 12, t, 5.6, .035, 'sine'); tone(m, t, 5.4, .02, 'sine'); tone(m + 12, t, 4.6, .006, 'sine'); }
     for (let i = 0; i < 4; i++) if (Math.random() < .55) tone(BELLS[Math.floor(Math.random() * BELLS.length)] + key, t + i * 1.2 + Math.random() * .2, 1.8, .05, 'sine');
@@ -286,7 +315,8 @@ window.DiveFX = (() => {
       out = ac.createGain(); low = ac.createGain(); lp = ac.createBiquadFilter(); shelf = ac.createBiquadFilter(); const mix = ac.createGain(), dl = ac.createDelay(), fb = ac.createGain();
       lp.type = 'lowpass'; lp.frequency.value = TOP(wet); shelf.type = 'highshelf'; shelf.frequency.value = 3000; shelf.gain.value = AIR(wet); dl.delayTime.value = .45; fb.gain.value = .35;
       out.connect(mix); out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(mix); low.connect(mix); mix.connect(lp); lp.connect(shelf); musicG = ac.createGain(); fxG = ac.createGain(); musicG.gain.value = gainOf(vol.m, MK); fxG.gain.value = gainOf(vol.f, FK); shelf.connect(musicG); musicG.connect(ac.destination); fxG.connect(ac.destination); // music and the sea, each with its own slider
-      const n = ac.createBuffer(1, ac.sampleRate * 6, ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const n = noiseB = ac.createBuffer(1, ac.sampleRate * 6, ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      arpF = ac.createBiquadFilter(); arpF.type = 'lowpass'; arpF.frequency.value = 1200; arpF.Q.value = 6; arpF.connect(out); const tideL = ac.createOscillator(), tideG = ac.createGain(); tideL.frequency.value = 1 / 19.2; tideG.gain.value = 900; tideL.connect(tideG); tideG.connect(arpF.frequency); tideL.start(); // Tide Pulse's filter, opening and closing over four bars
       const src = ac.createBufferSource(), hp = ac.createBiquadFilter(), sway = ac.createOscillator(), sg = ac.createGain(); src.buffer = n; src.loop = true; hp.type = 'highpass'; hp.frequency.value = 4500;
       const hw = ac.createGain(); hw.gain.value = .008; hiss = ac.createGain(); hiss.gain.value = 0; sway.frequency.value = .15; sg.gain.value = .006; sway.connect(sg); sg.connect(hw.gain); // rising and falling, like waves; hiss switches it on and off, so none gets through under the water
       src.connect(hp); hp.connect(hw); hw.connect(hiss); hiss.connect(fxG); src.start(); sway.start();
@@ -301,5 +331,6 @@ window.DiveFX = (() => {
     for (const n of [out, low]) { n.gain.cancelScheduledValues(ac.currentTime); n.gain.setTargetAtTime(.8, ac.currentTime, .5); }
     bars(); timer = setInterval(bars, 4800); under(wet); wave();
   }
-  return { murk, weather, chop, CHOP, weed, stones, splash, music, volumes, under, depth, chime, svg, drawIcon, playing: () => !!timer };
+  function setStyle(k) { if (STYLES[k]) style = k; return style; }
+  return { murk, weather, chop, CHOP, weed, stones, splash, music, volumes, under, depth, chime, svg, drawIcon, STYLES, setStyle, playing: () => !!timer };
 })();
