@@ -208,8 +208,8 @@ window.ReefGL = (() => {
           vec3 bump = mix(n1 * .85 + n2 * .7 + n3 * .55 * near, vec3(s1.r - .5, 0., s1.g - .5) * 1.3 + vec3(s2.r - .5, 0., s2.g - .5) * .9, sand); vec3 n = normalize(N + bump * fade);
           float dry = smoothstep(.05, -.35, d), rough = mix(.62, .9, max(sand, dry)), ao = mix(.45, 1., smoothstep(.1, .55, hgt)); ao = mix(ao, 1., sand * .8);
           if (dry > 0.) { // ashore: coloured from the aerial photo, or grass past it, with a beach between
-            vec3 land = mix(vec3(.30, .26, .19), vec3(.085, .135, .038) * (.7 + .9 * m2 * r2.b + .3 * r1.b), smoothstep(-.9, -2.6, d + (m1 - .5) * 1.5)); float lev = smoothstep(.55, .78, N.y), flat = smoothstep(.82, .94, N.y); // plants up to about 50°, steeper is bare cliff; the photo, looked down on, only where it's gentle (else it smears down the slope) land = mix(c * 1.2, land, lev);
-            if (uAerOn > 0.) { vec2 t = (P.xz - uAerC) / uAerS + .5; vec4 a = texture2D(uAer, vec2(t.x, 1. - t.y)); land = mix(land, pow(a.rgb, vec3(2.2)) * 1.25 * (.8 + .4 * r1.b), a.a * flat * smoothstep(0., .06, min(min(t.x, t.y), min(1. - t.x, 1. - t.y))) * .9); }
+            vec3 land = mix(vec3(.30, .26, .19), vec3(.085, .135, .038) * (.7 + .9 * m2 * r2.b + .3 * r1.b), smoothstep(-.9, -2.6, d + (m1 - .5) * 1.5)); float lev = smoothstep(.55, .78, N.y), gentle = smoothstep(.82, .94, N.y); // plants up to about 50°, steeper is bare cliff; the photo, looked down on, only where it's gentle (else it smears down the slope) land = mix(c * 1.2, land, lev);
+            if (uAerOn > 0.) { vec2 t = (P.xz - uAerC) / uAerS + .5; vec4 a = texture2D(uAer, vec2(t.x, 1. - t.y)); land = mix(land, pow(a.rgb, vec3(2.2)) * 1.25 * (.8 + .4 * r1.b), a.a * gentle * smoothstep(0., .06, min(min(t.x, t.y), min(1. - t.x, 1. - t.y))) * .9); }
             c = mix(c, land, dry);
           }
           c *= mix(1., .55, smoothstep(.0, -.12, d) * (1. - smoothstep(-.25, -.6, d))); // wet above the waterline

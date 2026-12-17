@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.35.2
+- E or a click opens the next one again, card up or not (since 1.35.0 the first press only closed the card). Cards go by themselves as you swim on; the card just says F to find out more.
+
+## 1.35.1
+- Te Tapuwae o Rongokako's seabed no longer looks like big flat hexagons, hard to see in its murky water: its rock's blocks are smaller, with bent edges, more broken cracks and more relief, and the water a little clearer. Ōrau's and Ōkaihae's block edges bend more too.
+
 ## 1.35.0
 - Opening a card no longer lets go of the mouse: you keep steering. F opens the species' page, E or a click closes the card, and Esc frees the mouse to use the card (its photos and links). The card says so.
 
