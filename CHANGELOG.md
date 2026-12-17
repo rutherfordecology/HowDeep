@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.23.12
+- Floating in the chop, when a swell dips your eye under the surface you now see underwater, instead of the whole sky turning teal as if the air were murky water; bobbing up out of it just under shows the air again.
+
 ## 1.23.11
 - No more holes in a reserve's seabed: gaps the LiDAR closes round (kelp, surf, murk), and places where the offshore grid reads land close to an island such as Tuhua, are filled in from the readings round them. They're paler, like the offshore grid, and tapping one says it's filled in.
 

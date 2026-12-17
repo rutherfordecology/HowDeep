@@ -468,7 +468,7 @@
       f = v.flecks = new THREE.Points(geo, new THREE.PointsMaterial({ size: .015, transparent: true, depthWrite: false }));
       f.userData.base = B; f.frustumCulled = false; f.renderOrder = 4; v.scene.add(f);
     }
-    f.visible = s.h < 0 && !!v.scene.fog; if (!f.visible) return;
+    f.visible = !!v.scene.fog; if (!f.visible) return;
     f.material.color.copy(v.scene.fog.color).lerp(new THREE.Color(0xffffff), .18); f.material.opacity = .5 + .3 * mk; // more of them to see in murky water
     const B = f.userData.base, P = f.geometry.attributes.position.array, t = now / 1000 % 3600, cam = v.camera.position, W = FLECK.box, h = W / 2;
     const dx = t * .06, dy = -t * .015, dz = t * .03; // a slow current, and sinking a little
@@ -658,15 +658,16 @@
     CONT.uSun.value = sun; const L = v.scene.userData; if (L.hemi) { L.hemi.intensity = .4 + .4 * sun; L.sun.intensity = .2 + .6 * sun; } // bright sun: light dancing on the seabed; overcast: flat and dim
     const rock = s.h >= -.3 && top <= SWIM.eye && !calm.matches ? ch : 0; s.camY = y; // bobbing and rolling in the chop, on two uneven swells: floating, not on your feet
     if (rock) c.position.y += (Math.sin(now / 520) * .3 + Math.sin(now / 310 + 1.3) * .12) * rock;
+    const surf = (SEA - b.mid) * v3.exag, eh = s.eh = c.position.y - surf; // the eye's own height from the surface over it: drawn above or under by that, so a bob under shows the water
     v.controls.target.set(s.x - sin * cp * 10, y + Math.sin(s.pitch - dip * .7) * 10, s.z - cos * cp * 10); c.lookAt(v.controls.target);
     if (rock) { c.rotateZ((Math.sin(now / 900) * .1 + Math.sin(now / 470 + .8) * .04) * rock); c.rotateX(Math.sin(now / 700 + 2) * .03 * rock); } // tipping side to side
     if (s.dizzy && !calm.matches) { c.rotateZ(Math.sin(now / 900) * .16 * s.dizzy); c.rotateY(Math.sin(now / 1300) * .07 * s.dizzy); }
     // Underwater: blue closing in, darker with depth; above, a surface you can see, and the seabed through it fading the same way
-    aerial(s); CONT.uEye.value = s.h < 0 ? -1 : Math.max(.3, s.h + SWIM.eye); CONT.uWetSee.value = SWIM.see * s.clear;
+    aerial(s); CONT.uEye.value = eh < 0 ? -1 : Math.max(.3, eh + SWIM.eye); CONT.uWetSee.value = SWIM.see * s.clear;
     CONT.uWet.value.setHex(0x3f9dba).lerp(new THREE.Color(0x4f7d68), .45 * mk).multiplyScalar(.8);
-    if (s.h < 0) {
+    if (eh < 0) {
       if (!v.scene.fog) v.scene.fog = new THREE.Fog(0, 1, SWIM.see);
-      v.scene.fog.color.setHex(0x3f9dba).lerp(new THREE.Color(0x0c3348), Math.min(1, -s.h / 30)).lerp(new THREE.Color(0x4f7d68), .45 * mk).multiplyScalar(.6 + .4 * sun); v.scene.fog.far = SWIM.see * s.clear; v.scene.fog.near = v.scene.fog.far * .1; // the nearest few metres crisp
+      v.scene.fog.color.setHex(0x3f9dba).lerp(new THREE.Color(0x0c3348), Math.min(1, -eh / 30)).lerp(new THREE.Color(0x4f7d68), .45 * mk).multiplyScalar(.6 + .4 * sun); v.scene.fog.far = SWIM.see * s.clear; v.scene.fog.near = v.scene.fog.far * .1; // the nearest few metres crisp
       v.renderer.setClearColor(v.scene.fog.color);
     } else { v.scene.fog = null; v.renderer.setClearColor(new THREE.Color(0xa9b3b9).lerp(new THREE.Color(0xc4dfec), wx.sun)); } // the sky: grey when it's overcast
     flecks(v, s, now, mk);
@@ -674,7 +675,7 @@
      if (wet !== s.wet) DiveFX.under(!!wet); if (wet) DiveFX.depth(Math.max(0, -s.h)); if (s.wet != null && wet !== s.wet && !calm.matches) DiveFX.splash($('v3dHud'), wet); s.wet = wet; // a splash, going in and coming out
     background();
     const u = v.water.material.uniforms; v.water.position.set(s.x, (SEA - b.mid) * v3.exag, s.z); v.weed.userData.sea.value = v.water.position.y;
-    u.uT.value = now / 1000 % 3600; CONT.uT.value = u.uT.value; /* the seabed's light keeps time with the surface */ u.uUnder.value = s.h < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear;
+    u.uT.value = now / 1000 % 3600; CONT.uT.value = u.uT.value; /* the seabed's light keeps time with the surface */ u.uUnder.value = eh < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear;
     if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
     lifeStep(now); cardStep(now); miniMap(); v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag, model.life && model.life.kinds);
     if (now - s.hud > 100) {
