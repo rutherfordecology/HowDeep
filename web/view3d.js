@@ -1157,13 +1157,13 @@
   /* The ground's colours from the aerial photos: one picture, 1024 px over 3 km round you (3 m a pixel, about the photos' own at zoom 15: low-res, but enough for hills and paddocks),
      drawn again when you've gone a quarter of the way to its edge, or as its photos come in. Where a photo hasn't come, it's see-through */
   /* Each diveable reserve's own water and seabed, from what's known of it: see, how far you see against the usual; green, how green
-     its water stays (river silt, plankton); ocean, how deep a blue; cloud, how much more often it's overcast; bubbles, tiny bubbles rising through the water; rock and sand, [dark, light] in linear colour; stone, the rock's own pattern (engine.js STONE). The shore's rock
+     its water stays (river silt, plankton); ocean, how deep a blue; cloud, how much more often it's overcast; bubbles, tiny bubbles rising through the water; rock and sand, [dark, light] in linear colour (own: the rock's colour isn't nudged from the aerial photo); stone, the rock's own pattern (engine.js STONE). The shore's rock
      colour is then nudged from the aerial photo (shoreTone). Matched on the reserve's slug */
   const LOOKS = [
     ['whangarei', { stone: { cn: 8, cn2: 17, warp: .07, ck: .18, brk: .5, seed: .53 }, see: .55, green: .7, rock: [[.04, .042, .04], [.16, .16, .15]], sand: [[.13, .12, .10], [.22, .20, .16]] }], // a harbour: tide and silt
     ['okakari', { stone: { cn: 4, ck: .1, brk: .8, warp: .15, layer: .25, ln: 14, seed: .61 }, see: .85, green: .4, rock: [[.06, .055, .045], [.22, .20, .17]], sand: [[.22, .20, .17], [.36, .33, .28]] }], // Goat Island: Waitematā sandstone
     ['tawharanui', { stone: { cn: 9, cn2: 19, warp: .06, ck: .18, brk: .55, seed: .67 }, see: .95, green: .35, rock: [[.04, .045, .045], [.17, .175, .17]], sand: [[.26, .23, .19], [.42, .38, .32]] }], // greywacke, pale sand
-    ['hei', { stone: { cn: 3, ck: .08, brk: .9, warp: .2, pit: .25, layer: .08, ln: 5, seed: .71 }, see: 1.05, green: .25, ocean: .25, rock: [[.10, .095, .08], [.32, .30, .26]], sand: [[.30, .28, .24], [.48, .45, .39]] }], // Cathedral Cove: pale ignimbrite, white sand
+    ['hei', { stone: { cn: 3, ck: .08, brk: .9, warp: .2, pit: .25, layer: .08, ln: 5, seed: .71 }, see: 1.05, green: .25, ocean: .25, rock: [[.26, .23, .17], [.66, .60, .47]], own: true, sand: [[.34, .30, .23], [.55, .49, .38]] }], // Cathedral Cove: pale ignimbrite, white sand
     ['tuhua', { stone: { cn: 6, warp: .1, ck: .15, brk: .5, seed: .79 }, see: 1.6, green: 0, ocean: 1, rock: [[.025, .025, .028], [.14, .13, .125]], sand: [[.20, .20, .19], [.36, .35, .33]] }], // off shore, no rivers: clear and blue; obsidian and rhyolite
     ['rongokako', { stone: { cn: 5, warp: .02, ck: .18, brk: .4, layer: .2, ln: 10, pit: .04, seed: .83 }, see: .6, green: .65, rock: [[.10, .10, .09], [.26, .26, .23]], sand: [[.15, .14, .12], [.25, .23, .20]] }], // pale papa mudstone, river silt
     ['tapuae', { stone: { cn: 4, bould: .3, ck: .25, brk: .1, warp: .1, seed: .89 }, see: .7, green: .5, rock: [[.035, .035, .035], [.15, .145, .14]], sand: [[.04, .04, .042], [.09, .09, .095]] }], // andesite boulders, black ironsand
@@ -1182,7 +1182,7 @@
   function setLook(res) { const p = part(res), f = p && LOOKS.find(([k]) => p.includes(k)); look = { ...PLAIN, ...(f ? f[1] : {}) }; look.toned = false; if (HD && HD.look) HD.look(look); }
   /* The shore's rock in the aerial photo, a few metres above the sea, leaving out green (plants): its colour, half and half with the table's */
   function shoreTone() {
-    if (look.toned || !AER.cv || !AER.at) return; look.toned = true;
+    if (look.toned || look.own || !AER.cv || !AER.at) return; look.toned = true; // own: its rock colour is known, kept as it is
     let px; try { px = AER.cv.getContext('2d').getImageData(0, 0, AER.W, AER.W).data; } catch (e) { return; }
     const sum = [0, 0, 0]; let n = 0;
     for (let j = 0; j < AER.W; j += 16) for (let i = 0; i < AER.W; i += 16) {

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.34.6
+- Cathedral Cove's cliffs and rock are the pale cream of its ignimbrite, and its sand a warmer gold; its rock colour is no longer darkened from the aerial photo.
+
 ## 1.34.5
 - Less work still at the edges of the view: the full-quality oval is a little smaller, sunbeams fall to one or two samples at the edges, and the shade in hollows to one, none at the very edges.
 
