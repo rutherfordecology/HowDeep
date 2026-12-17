@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.28.2
+- The game's map has no depth shading (the big blue square round New Zealand) until you open a reserve: then it's only inside that reserve. Exploring outside the reserves still shows it everywhere.
+
 ## 1.28.1
 - Offline is only in Explore outside the reserves now, not on the game's start panel.
 
