@@ -307,19 +307,20 @@ window.ReefGL = (() => {
       #endif
       void main() {
         float z = texture2D(uD, vUv).r; vec3 p = viewAt(vUv, z), vd = normalize(p), dir = normalize(mat3(uViewI) * vd); float L = z >= 1. ? 1e4 : length(p), ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), ao = 1.;
+        vec2 eg = (vUv - .5) * 2.; float side = smoothstep(.35, 1.1, length(eg * vec2(1., .8))); // toward the edges of the view, fewer samples: you look at the middle
         #if AO > 0
           if (z < 1. && L < 45.) {
             vec3 ex = viewAt(vUv + vec2(uPx.x, 0.), texture2D(uD, vUv + vec2(uPx.x, 0.)).r) - p, wx = p - viewAt(vUv - vec2(uPx.x, 0.), texture2D(uD, vUv - vec2(uPx.x, 0.)).r), ny = viewAt(vUv + vec2(0., uPx.y), texture2D(uD, vUv + vec2(0., uPx.y)).r) - p, sy = p - viewAt(vUv - vec2(0., uPx.y), texture2D(uD, vUv - vec2(0., uPx.y)).r);
-            vec3 n = normalize(cross(abs(ex.z) < abs(wx.z) ? ex : wx, abs(ny.z) < abs(sy.z) ? ny : sy)); float rad = .75, o = 0., sr = min(.12, rad / -p.z * .6);
-            for (int i = 0; i < AO; i++) { float f = (float(i) + .5) / float(AO), a = float(i) * 2.4 + ig * 6.2832; vec2 q = vUv + vec2(cos(a), sin(a) * uPx.y / uPx.x) * sr * sqrt(f); vec3 e = viewAt(q, texture2D(uD, q).r) - p; float l2 = dot(e, e); o += max(0., dot(e, n) - .02 + p.z * .0015) / (l2 + .05) * max(0., 1. - l2 / (rad * rad * 2.2)); }
-            ao = mix(1., max(0., 1. - o * 1.15 / float(AO)), exp(-L / 22.));
+            vec3 n = normalize(cross(abs(ex.z) < abs(wx.z) ? ex : wx, abs(ny.z) < abs(sy.z) ? ny : sy)); float rad = .75, o = 0., sr = min(.12, rad / -p.z * .6); int na = int(ceil(float(AO) * mix(1., .4, side)));
+            for (int i = 0; i < AO; i++) { if (i >= na) break; float f = (float(i) + .5) / float(na), a = float(i) * 2.4 + ig * 6.2832; vec2 q = vUv + vec2(cos(a), sin(a) * uPx.y / uPx.x) * sr * sqrt(f); vec3 e = viewAt(q, texture2D(uD, q).r) - p; float l2 = dot(e, e); o += max(0., dot(e, n) - .02 + p.z * .0015) / (l2 + .05) * max(0., 1. - l2 / (rad * rad * 2.2)); }
+            ao = mix(1., max(0., 1. - o * 1.15 / float(na)), exp(-L / 22.));
           }
         #endif
         vec3 sum = vec3(0.);
         if (uUnder > .5 && uOver < .98) {
           #if RAYS > 0
-          float far = min(L, min(uSee * .9, 26.)); if (dir.y > 0.) far = min(far, (uSea - uCam.y) / dir.y); float st = far / float(RAYS), g = dot(dir, uSunW), ph = .22 + .9 * pow(max(g, 0.), 3.) + 1.4 * pow(max(g, 0.), 22.);
-          for (int i = 0; i < RAYS; i++) { float t = (float(i) + ig) * st; vec3 q = uCam + dir * t; float d = uSea - q.y; vec2 u = q.xz + uSunW.xz / uSunW.y * d;
+          float far = min(L, min(uSee * .9, 26.)); if (dir.y > 0.) far = min(far, (uSea - uCam.y) / dir.y); int nr = int(ceil(float(RAYS) * mix(1., .4, side))); float st = far / float(nr), g = dot(dir, uSunW), ph = .22 + .9 * pow(max(g, 0.), 3.) + 1.4 * pow(max(g, 0.), 22.);
+          for (int i = 0; i < RAYS; i++) { if (i >= nr) break; float t = (float(i) + ig) * st; vec3 q = uCam + dir * t; float d = uSea - q.y; vec2 u = q.xz + uSunW.xz / uSunW.y * d;
             float c = texture2DLodEXT(uCaus, u / 19., 3.1).r * .6 + texture2DLodEXT(uCaus, mat2(.8, .6, -.6, .8) * u / 41., 2.6).r * .4; c = pow(max(0., c - .62), 1.7) * 1.5;
             #ifdef SHADOWS
               vec3 h = (uShadM * vec4(q, 1.)).xyz; if (abs(h.x - .5) < .49 && abs(h.y - .5) < .49) c *= step(h.z, texture2D(uShad, h.xy).r + .001);
@@ -388,12 +389,11 @@ window.ReefGL = (() => {
     /* Auto: starts at medium. Too slow, it gives up sharpness, then a whole step of quality, until it keeps up; with room, it goes up to high */
     const ORDER = ['low', 'medium', 'high'], SC = [1, .85, .72]; let step = 5, tAt = 0, slow = 0, n = 0, roomy = 0, wait = 0, worst = 99; // worst: the step that was too slow, not tried again
     /* Auto quality: by the typical frame (the median of 50), so a stutter while the seabed loads doesn't count. Two slow spells in a row
-       before it steps down; up again after six quick ones. A step that was too slow isn't tried again for 20 s */
+       before it steps down; up again after six quick ones. A step that was too slow isn't tried again this dive: each change of step builds its shaders again, a jolt */
     const dts = []; let slowRuns = 0, worstAt = 0;
     function pace(now) {
       const dt = now - tAt; tAt = now; if (!auto || dt > 400 || dt <= 0) return; if (wait-- > 0) return; // not while it settles, or after a pause
       dts.push(dt); if (dts.length < 50) return; const ms = dts.sort((a, b) => a - b)[25]; dts.length = 0;
-      if (worst < 99 && now - worstAt > 2e4) worst = 99;
       const by = own.res ? 3 : 1; // with the resolution fixed, only whole steps of quality change anything
       if (ms > 23 && step > 0) { roomy = 0; if (++slowRuns >= 2) { slowRuns = 0; worst = step; worstAt = now; step = Math.max(0, step - by); go(); } }
       else { slowRuns = 0; if (ms < 17.6 && step + by < Math.min(9, worst)) { if (++roomy >= 6) { roomy = 0; step += by; go(); } } else roomy = 0; }

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.33.1
+- Smoother: the sunbeams and the shade in hollows take fewer samples toward the edges of the view (down to 40% in the corners), where you're not looking. Auto quality no longer tries a step again that was too slow, every 20 s: each change of step rebuilt the shaders, a jolt.
+
 ## 1.33.0
 - Three kinds of music, chosen in Settings: Slow Swell (the calm chords and bells), Pixel Reef (8-bit: square-wave tunes, a bouncing bass and noise ticks) and Tide Pulse (a steady arpeggio up and down through a filter that opens and closes like a tide, over a soft pad). The choice is kept for next time.
 
