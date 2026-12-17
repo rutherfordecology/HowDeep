@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.34.5
+- Less work still at the edges of the view: the full-quality oval is a little smaller, sunbeams fall to one or two samples at the edges, and the shade in hollows to one, none at the very edges.
+
+## 1.34.4
+- Fixed: sea life showed as plain grey squares (1.34.3). A marker made again kept its old mark, so it never got its picture.
+
 ## 1.34.3
 - An orb fades into its 3D bubble over the last 4 m before it's in reach (14 m to 10 m), instead of switching at once.
 

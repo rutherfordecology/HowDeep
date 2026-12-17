@@ -961,7 +961,7 @@
       r.h = bird ? Math.max(0, g[0]) + .5 + Math.sin(now / 800 + r.E) * .07 // bobbing on the water
         : Math.max(g[0] + .4, Math.min(-.4, free && r.depth && -r.depth > g[0] + .4 ? -r.depth : g[0] + r.up + (free ? Math.sin(now / 900 + r.E) * .15 : 0)));
       r.far = Math.hypot(d2, r.h - s.h); if (across && r.far > lim) { dropSprite(r); continue; }
-      if (!r.sp) { r.sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: null, transparent: true, depthWrite: false })); r.sp.renderOrder = 6; view.scene.add(r.sp); r.near = null; }
+      if (!r.sp) { r.sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: null, transparent: true, depthWrite: false })); r.sp.renderOrder = 6; view.scene.add(r.sp); r.near = null; r.mk = null; } // a new picture: set its face below
       r.sp.position.set(r.x, standY(r.h, g), r.z);
       const close = r.far < LIFE.reach, shows = across ? Math.max(0, Math.min(1, (lim - r.far) / 1.5)) : 1, // through the surface, it grows as you near it
         size = Math.max(.001, shows) * Math.max(bird ? 24 * r.far / pxPerM : 0, (r.open ? .9 : 1.25) * (r.group === 'nudi' ? 1.2 : 1)) * (close && !r.open ? 1.12 + Math.sin(now / 260) * .05 : 1); r.sp.scale.setScalar(size);
