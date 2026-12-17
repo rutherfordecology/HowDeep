@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.27.0
+- Bonus points in the Dive Challenge: 4 new finds in a row from one group (4 fish, 4 seaweeds) is +5, and 4 in a row from 4 different groups is +5. Each reserve keeps its own run, and it starts again after a bonus. Bonuses count in your dive's points but not yet on the leaderboards.
+
 ## 1.26.0
 - Bubbles and drips are out of focus now, as things that close to your eyes would be: soft blurred blobs, bubbles a touch brighter round the edge and stand out a bit more, in sizes from tiny to big, drips a touch darker, with no hard rims or sharp lenses.
 - Every diveable reserve has its own look: how clear and how blue or green its water is, and the colour of its rock and sand. Tuhua is clear deep blue over dark obsidian; Whangārei Harbour and Te Tapuwae o Rongokako green and silty; Tapuae black ironsand; Tonga Island golden granite sand; Cathedral Cove pale rock and white sand. The shore rock's colour is also taken from the aerial photo.

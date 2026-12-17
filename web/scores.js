@@ -37,7 +37,7 @@
     box.querySelector('.none').hidden = j.scores.length > 0;
   }
   function mine() { // your line: the form if you've found anything
-    const pts = finds.total(at), got = finds.in(at).filter(f => f.pts != null), n = got.length, on = me.on[at], board = at;
+    const pts = finds.total(at) - finds.bonus(at), got = finds.in(at).filter(f => f.pts != null), n = got.length, on = me.on[at], board = at;
     box.querySelector('.mine').innerHTML = n ? '<form><input maxlength="24" placeholder="Your name" aria-label="Your name" autocomplete="off" value="' + esc(me.name || '') + '"><button class="btn">' + (on ? 'Update my score' : 'Add my score') + '</button></form><p>You have ' + num(pts) + ' point' + (pts === 1 ? '' : 's') + ' from ' + num(n) + ' kind' + (n === 1 ? '' : 's') + ' here. Everyone can see your name and score, so a nickname is fine.' + (on ? ' <button type="button" class="off">Take me off</button>' : '') + '</p>'
       : '<p>Take this reserve’s Dive Challenge first: dive in it, swim up to a marker and open it.' + (on ? ' <button type="button" class="off">Take me off</button>' : '') + '</p>';
     const form = box.querySelector('form'), off = box.querySelector('.off');

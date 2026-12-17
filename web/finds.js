@@ -6,7 +6,8 @@
    finds.rate(entry)      works out its points, a promise; finds.catchUp() does any still to do
    finds.in(reserve), finds.total(reserve) (with none, all of them), finds.clear(reserve)
    Points are for how seldom a species is recorded in New Zealand (GBIF, which has iNaturalist's checked sightings too). A find
-   only named to a genus or higher gets the least, as there's no telling how rare it is. Nudibranchs are worth double. */
+   only named to a genus or higher gets the least, as there's no telling how rare it is. Nudibranchs are worth double.
+   Bonus points: 4 new finds in a row of one group, or of 4 different groups (finds.bonus(reserve); add gives back bonus { kind, pts, group }). */
 (() => {
   const KEY = 'howdeep.web.finds', NZ = 6803; // iNaturalist's number for New Zealand
   const TIERS = [[50, 'Very rare', 10], [150, 'Rare', 7], [500, 'Scarce', 4], [1500, 'Uncommon', 2], [Infinity, 'Common', 1]]; // fewer records than this
@@ -36,17 +37,30 @@
     if (busy || performance.now() < next) return; busy = true;
     try { for (const f of list.filter(q => q.pts == null && (q.at || []).length)) await rate(f); } catch (e) { next = performance.now() + 3e4; } finally { busy = false; }
   }
+  // Bonuses: 4 new finds in a row from one group (4 fish), or from 4 different groups. Each reserve keeps its own run; a bonus starts a new one.
+  const CKEY = 'howdeep.web.combos', BONUS = { same: 5, mixed: 5 };
+  let combos = {}; try { combos = JSON.parse(localStorage.getItem(CKEY)) || {}; } catch (e) {}
+  const saveC = () => { try { localStorage.setItem(CKEY, JSON.stringify(combos)); } catch (e) {} };
+  function combo(slug, group) {
+    const c = combos[slug] = combos[slug] || { run: [], bonus: 0 }; c.run.push(group); c.run = c.run.slice(-4);
+    let won = null;
+    if (c.run.length === 4) { const n = new Set(c.run).size; if (n === 1) won = { kind: 'same', group, pts: BONUS.same }; else if (n === 4) won = { kind: 'mixed', pts: BONUS.mixed }; }
+    if (won) { c.bonus += won.pts; c.run = []; }
+    won = won || { kind: null, pts: 0 }; won.run = c.run.length; saveC(); return won;
+  }
   window.finds = {
     get list() { return list; }, has: (name) => list.some(f => f.name === name), rate, catchUp,
     in: (slug) => slug ? list.filter(f => (f.at || []).includes(slug)) : list,
     add(k, href, slug) {
       const old = list.find(f => f.name === k.name), here = !!slug && !(old && (old.at || []).includes(slug));
-      if (old) { if (here) { (old.at = old.at || []).push(slug); save(); } return { entry: old, fresh: false, here }; }
+      const bonus = here ? combo(slug, k.group) : null;
+      if (old) { if (here) { (old.at = old.at || []).push(slug); save(); } return { entry: old, fresh: false, here, bonus }; }
       const f = { name: k.name, common: k.common || '', group: k.group, when: new Date().toISOString().slice(0, 10), href, inat: k.inat || 0, gbifKey: k.gbifKey || 0, n: null, pts: null, tier: '', at: slug ? [slug] : [], s: 2 };
-      list.unshift(f); save(); return { entry: f, fresh: true, here };
+      list.unshift(f); save(); return { entry: f, fresh: true, here, bonus };
     },
+    bonus: (slug) => slug ? (combos[slug] || {}).bonus || 0 : Object.values(combos).reduce((t, c) => t + (c.bonus || 0), 0),
     named(name, common) { const f = list.find(q => q.name === name); if (f && !f.common) { f.common = common; save(); } },
-    total: (slug) => window.finds.in(slug).reduce((t, f) => t + (f.pts || 0), 0),
-    clear(slug) { for (const f of list) f.at = (f.at || []).filter(a => a !== slug); save(); } // that reserve's challenge again; they stay on the list of what you've seen
+    total: (slug) => window.finds.in(slug).reduce((t, f) => t + (f.pts || 0), 0) + window.finds.bonus(slug),
+    clear(slug) { for (const f of list) f.at = (f.at || []).filter(a => a !== slug); delete combos[slug]; saveC(); save(); } // that reserve's challenge again; they stay on the list of what you've seen
   };
 })();

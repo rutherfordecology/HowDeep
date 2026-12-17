@@ -1016,6 +1016,10 @@
     };
     box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><div class="spv"></div><div class="say"></div>'; words(); box.classList.remove('going'); box.style.visibility = 'hidden'; box.hidden = false; $('v3dHud').classList.add('carded');
     r.at = performance.now(); if (res && gain && swim) beside(r, 'New card!', 'new', true);
+    const bo = f.bonus; if (res && bo && bo.pts && swim) setTimeout(() => { // 4 in a row of one group, or 4 different: bonus points
+      const say = bo.kind === 'same' ? '4 ' + esc(L.groups[bo.group][3]) + ' in a row!' : '4 different kinds!';
+      beside(r, '<b>+' + bo.pts + '</b> bonus<small>' + say + '</small>', 'gold', true); DiveFX.chime(bo.pts * 2);
+    }, 1300);
     box.querySelector('.v3d-info-x').onclick = () => { uncatch(); if (r.relock) lockMouse(); }; // back to looking round with the mouse
     r.shut = performance.now() + 5000; box.onpointerenter = box.onpointerdown = box.onfocusin = () => { r.shut = Infinity; }; // goes back in its bubble after 5 s, unless you've touched it
     const look = { name: k.name, common: k.common, id: k.id, inat: k.inat, gbifKey: k.gbifKey, obs };
