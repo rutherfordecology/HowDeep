@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.30.1
+- Species cards no longer explain where the record came from (dates, counts, moved records, OBIS depths): just who saw it, with a link to the record.
+
+## 1.30.0
+- Clicking a marine reserve on the map takes you straight into its Dive Challenge. Reserves without LiDAR still open their panel, as does clicking one while exploring.
+
 ## 1.29.9
 - Cliffs no longer show a repeating pattern: steep faces get their own big light and dark patches, rock layers and streaks running down, and the fine pattern is warped by them.
 

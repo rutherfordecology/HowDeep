@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=1.29.9">
+<link rel="stylesheet" href="howdeep.css?v=1.30.1">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -216,20 +216,20 @@ body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-data.js?v=1.29.9"></script>
-<script src="depth-core.js?v=1.29.9"></script>
-<script src="web/photos.js?v=1.29.9"></script>
-<script src="web/reserves/reserves.js?v=1.29.9"></script>
-<script src="web/place3d.js?v=1.29.9"></script>
-<script src="web/species.js?v=1.29.9"></script>
-<script src="web/sealife.js?v=1.29.9"></script>
-<script src="web/finds.js?v=1.29.9"></script>
-<script src="web/scores.js?v=1.29.9"></script>
-<script src="web/divefx.js?v=1.29.9"></script>
-<script src="web/engine.js?v=1.29.9"></script>
-<script src="web/view3d.js?v=1.29.9"></script>
+<script src="depth-data.js?v=1.30.1"></script>
+<script src="depth-core.js?v=1.30.1"></script>
+<script src="web/photos.js?v=1.30.1"></script>
+<script src="web/reserves/reserves.js?v=1.30.1"></script>
+<script src="web/place3d.js?v=1.30.1"></script>
+<script src="web/species.js?v=1.30.1"></script>
+<script src="web/sealife.js?v=1.30.1"></script>
+<script src="web/finds.js?v=1.30.1"></script>
+<script src="web/scores.js?v=1.30.1"></script>
+<script src="web/divefx.js?v=1.30.1"></script>
+<script src="web/engine.js?v=1.30.1"></script>
+<script src="web/view3d.js?v=1.30.1"></script>
 <script>
-const VERSION = '1.29.9';
+const VERSION = '1.30.1';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
@@ -657,11 +657,13 @@ async function selectReserve(r, opts = {}) {
     if (opts.fit !== false) { const b = L.latLngBounds(full.rings.flat().map(([x, y]) => [y, east(x)])); map.fitBounds(b, mapPad(200)); }
   } catch (e) { $('areaBox').innerHTML = '<p class="note err">Couldn’t get the reserve’s boundary from DOC (' + esc(e.message) + '). Try again.</p>'; }
 }
+/* In the game, clicking a reserve you can dive in goes straight into its Dive Challenge; the others open their panel */
+const pickReserve = (r) => game && r.lidar === true ? quickDive(r, $('mrBar')) : selectReserve(r);
 async function drawReserves() {
   if (mrDrawn) { mrDrawn.layer.remove(); mrDrawn.key.remove(); mrDrawn = null; }
   for (const b of $('mrSeg').children) b.classList.toggle('on', (b.dataset.v === '1') === mrShown);
   if (!mrShown || !MR.length) return;
-  mrDrawn = await mrDrawAll(map, MR, { pane: 'mr', lidarLayer: false, keyAt: 'bottomright', onPick: selectReserve });
+  mrDrawn = await mrDrawAll(map, MR, { pane: 'mr', lidarLayer: false, keyAt: 'bottomright', onPick: pickReserve });
   shade(area && area.sh.kind === 'reserve' && area.sh.r.slug);
   const k = mrDrawn.key.getContainer(), keyShow = () => { k.style.display = map.getZoom() < 9 ? '' : 'none'; };
   map.on('zoomend', keyShow); keyShow();

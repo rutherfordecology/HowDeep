@@ -1038,10 +1038,8 @@
     r.open = true; dropSprite(r); caught = r; r.h0 = swim ? swim.h : 0; r.relock = relock; r.side = null; r.held = false; letGo(); if (relock) document.exitPointerLock(); // the mouse is freed to use the card (its photos, its link); you can still swim on with it up
     const obs = r.ph ? [{ id: r.inat, ph: r.ph }, ...k.obs.filter(o => o.id !== r.inat)] : k.obs, col = L.groups[k.group][1];
     const words = () => {
-      const deep = r.depth ? ', ' + r.depth + ' m down' : '';
       box.querySelector('.say').innerHTML = '<span class="tag"><i style="background:' + col + '"></i>' + esc(L.groups[k.group][0]) + (res && !gain ? ' · in your collection' : '') + '</span><b>' + esc(k.common || k.name) + '</b>' + (k.common ? '<em>' + esc(k.name) + '</em>' : '') +
-        (r.pulled ? '<p>Not recorded at this spot: it\'s been recorded round here, and most of its records worldwide are ' + r.pulled.lo + '–' + r.pulled.hi + ' m down (OBIS), as deep as the seabed is here.</p>' :
-        '<p>Recorded near here ' + (r.when ? esc(r.when) : '(no date)') + (r.who ? ', ' + esc(r.who) : '') + esc(deep) + '. ' + k.n + ' record' + (k.n > 1 ? 's' : '') + ' round here.' + (r.moved ? ' Logged with others at one spot for a dive, so shown within ' + r.moved + ' m of it, where it\'s as deep as it usually lives.' : '') + (r.by === 'GBIF' ? '' : ' <a href="' + esc(r.href) + '" target="_blank" rel="noopener">On ' + r.by + '</a>') + '</p>') +
+        (!r.pulled && (r.who || r.by !== 'GBIF') ? '<p class="cred">' + (r.who ? 'Seen here by ' + esc(r.who) : '') + (r.by === 'GBIF' ? '' : (r.who ? ' · ' : '') + '<a href="' + esc(r.href) + '" target="_blank" rel="noopener">' + r.by + '</a>') + '</p>' : '') + // just whose it is: the photos are theirs
         (k.inat || k.more ? '<a class="more" href="https://www.inaturalist.org/taxa/' + (k.inat || k.more) + (k.about === false ? '#map-tab' : '#articles-tab') + '" target="_blank" rel="noopener">Find out more</a>' : ''); // its species page on iNaturalist; GBIF's has nothing more to tell
       box.dataset.tier = res && e.tier ? e.tier.toLowerCase().replace(/\s+/g, '-') : ''; // the card's edge shows its rarity
     };
