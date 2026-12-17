@@ -750,7 +750,7 @@
     } else { v.scene.fog = null; v.renderer.setClearColor(new THREE.Color(0xa9b3b9).lerp(new THREE.Color(0xc4dfec), wx.sun)); } // the sky: grey when it's overcast
     if (!HD) flecks(v, s, now, mk);
     const wet = s.h < -.15 ? true : s.h > 0 ? false : s.wet;
-     if (wet !== s.wet) DiveFX.under(!!wet); if (wet) DiveFX.depth(Math.max(0, -s.h)); if (s.wet != null && wet !== s.wet && !calm.matches) DiveFX.splash($('v3dHud'), wet); s.wet = wet; // a splash, going in and coming out
+     if (wet !== s.wet) DiveFX.under(!!wet); if (wet) DiveFX.depth(Math.max(0, -s.h)); if (s.wet != null && wet !== s.wet && !calm.matches) (HD && HD.splash ? HD.splash(wet) : DiveFX.splash($('v3dHud'), wet)); s.wet = wet; // a splash, going in and coming out
     background();
     if (HD) { if (v.more !== HD.weedMore) plant(); v.stones.userData.step(s.x, s.z, ground, standY); topLayer(); }
     else { const u = v.water.material.uniforms; v.water.position.set(s.x, (SEA - b.mid) * v3.exag, s.z); v.weed.userData.sea.value = v.water.position.y;

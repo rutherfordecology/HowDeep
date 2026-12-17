@@ -295,7 +295,7 @@ select.toofine, select option:disabled { color: var(--grey); }
 .v3d-music.on { background: #ffd23f; color: #17242c; border-color: #ffd23f; }
 .v3d-splash { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
 .v3d-splash i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; animation: var(--t) ease-in var(--d) both; }
-.v3d-splash.in i { bottom: -30px; border: 2px solid rgba(255,255,255,.75); background: rgba(255,255,255,.12); animation-name: v3dbub; }
+.v3d-splash.in i { bottom: -30px; background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.95) 0 9%, rgba(255,255,255,0) 16%), radial-gradient(circle, rgba(200,235,245,0) 58%, rgba(215,240,250,.55) 80%, rgba(255,255,255,.9) 92%, rgba(255,255,255,0) 100%); backdrop-filter: blur(1.5px) brightness(1.15); animation-name: v3dbub; } /* the original look: glassy, a bright rim and a glint, the view a little bent behind */
 .v3d-splash.out i { width: calc(var(--s) * .55); height: calc(var(--s) * 2.6); border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%; background: linear-gradient(rgba(220,242,250,0), rgba(220,242,250,.6) 70%, rgba(255,255,255,.85)); box-shadow: 0 0 3px rgba(255,255,255,.4); animation-timing-function: linear; animation-name: v3ddrip; }
 .v3d-splash.out::before { content: ''; position: absolute; inset: 0; background: rgba(255,255,255,.35); animation: v3dflash .5s ease-out both; }
 @keyframes v3dbub { to { transform: translate(20px, -110vh); opacity: .2; } }

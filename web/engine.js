@@ -297,9 +297,24 @@ window.ReefGL = (() => {
     const up = pass(downU, 'uniform sampler2D uS; uniform vec2 uPx; void main() { vec3 s = texture2D(uS, vUv).rgb * .25; s += (texture2D(uS, vUv + vec2(uPx.x, 0.)).rgb + texture2D(uS, vUv - vec2(uPx.x, 0.)).rgb + texture2D(uS, vUv + vec2(0., uPx.y)).rgb + texture2D(uS, vUv - vec2(0., uPx.y)).rgb) * .125; s += (texture2D(uS, vUv + uPx).rgb + texture2D(uS, vUv - uPx).rgb + texture2D(uS, vUv + vec2(uPx.x, -uPx.y)).rgb + texture2D(uS, vUv - vec2(uPx.x, -uPx.y)).rgb) * .0625; gl_FragColor = vec4(s * .85, 1.); }', { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
     const FILM = 'vec3 film(vec3 x) { x *= .82; return pow(clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.), vec3(.4545)); }';
     const film = (x) => { x *= .82; return Math.pow(Math.max(0, Math.min(1, (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14))), .4545); };
-    const last = pass({ ...cam, uS: S, uD: D, uH: half, uB: bloomU, uSlope: U.uSlope, uSea: U.uSea, uExp: { value: 1 }, uUnder: beams.uniforms.uUnder }, 'uniform sampler2D uS, uD, uH, uB, uSlope; uniform float uExp, uUnder, uSea;\n' + WORLD + FILM + `
+    /* Bubbles going under and drops on the mask coming up: each a little lens over the picture. x, y on screen (0 to 1), z its size (a drop's
+       is negative), w how much it shows. A bubble is air in water: it spreads what's behind it outwards and has a silver rim; a drop is water
+       in air: it shows what's behind it small and upside down, with a dark edge */
+    const DROPS = 28, dropU = { value: Array.from({ length: DROPS }, () => new THREE.Vector4()) }, aspU = { value: 1 }, flashU = { value: 0 };
+    const last = pass({ ...cam, uS: S, uD: D, uH: half, uB: bloomU, uSlope: U.uSlope, uSea: U.uSea, uExp: { value: 1 }, uUnder: beams.uniforms.uUnder, uDrops: dropU, uAsp: aspU, uFlash: flashU }, 'uniform sampler2D uS, uD, uH, uB, uSlope; uniform float uExp, uUnder, uSea, uAsp, uFlash; uniform vec4 uDrops[' + DROPS + '];\n' + WORLD + FILM + `
       void main() {
-        vec2 uv = vUv; float z = texture2D(uD, uv).r;
+        vec2 uv = vUv; float z = texture2D(uD, uv).r; float rim = 0., dark = 0., glint = 0.;
+        for (int i = 0; i < ${DROPS}; i++) {
+          vec4 d = uDrops[i]; if (d.w <= 0.) continue;
+          bool drip = d.z < 0.; float r = abs(d.z); vec2 q = (vUv - d.xy) * vec2(uAsp, 1.);
+          if (drip) { q.y /= 2.3; q.x /= mix(.75, 1.15, smoothstep(r, -r, q.y)); } // long, fuller at the bottom
+          float f = length(q) / r; if (f >= 1.) continue;
+          vec2 n = q / r; float h = sqrt(1. - f * f);
+          if (drip) { uv = mix(uv, d.xy - q * vec2(1. / uAsp, 1.) * .55, d.w); dark += smoothstep(.7, 1., f) * d.w; } // shrunk and turned over
+          else { uv += n * (1. - h) * r * .9 / vec2(uAsp, 1.) * d.w; rim += pow(f, 6.) * d.w; } // spread outwards, bright where the light can't get out
+          glint += smoothstep(.3, .0, length(n - vec2(-.38, .42))) * d.w;
+        }
+        uv = clamp(uv, .001, .999);
         if (uUnder < .5) { // the seabed wavers, seen through the surface
           vec3 p = viewAt(uv, z), w = (uViewI * vec4(p, 1.)).xyz, dir = normalize(w - uCam); if (w.y < uSea && dir.y < -.01) { float t = (uCam.y - uSea) / -dir.y; vec2 q = (uCam + dir * t).xz; vec2 o = texture2D(uSlope, q / 8.).xy * min(.028, .05 * (uSea - w.y) / (t + 2.)); vec2 u2 = clamp(uv + o, .001, .999); if ((uViewI * vec4(viewAt(u2, texture2D(uD, u2).r), 1.)).y < uSea) uv = u2; }
         }
@@ -307,6 +322,7 @@ window.ReefGL = (() => {
         vec2 e = vUv - .5; c *= uExp * (1. - dot(e, e) * .42); c = film(c);
         float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.1);
         c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.; // no bands in the blue
+        c = c * (1. - .45 * dark) + rim * vec3(.75, .88, .95) * .7 + glint * .85 + uFlash * vec3(.9, .96, 1.);
         gl_FragColor = vec4(c, 1.); gl_FragDepthEXT = z;
       }`, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth }); last.extensions = { fragDepth: true };
 
@@ -336,6 +352,15 @@ window.ReefGL = (() => {
     }
     function go() { const name = ORDER[Math.floor(step / 3)]; scale = SC[2 - step % 3]; if (!tier || tier.name !== name) apply(name); wait = 40; }
 
+    let drops = [], flashAt = -1e9;
+    function stepDrops(now) {
+      const cv = renderer.domElement; aspU.value = (cv.clientWidth || 1) / (cv.clientHeight || 1); flashU.value = Math.max(0, .3 * (1 - (now - flashAt) / 500));
+      drops = drops.filter(d => now < d.at + d.life);
+      dropU.value.forEach((v, i) => { const d = drops[i]; if (!d) { v.w = 0; return; } const t = (now - d.at) / 1000;
+        if (t < 0) { v.w = 0; return; }
+        if (d.up) { const y = -.08 + t * d.v; v.set(d.x + Math.sin(t * 9 + d.ph) * .012, y, d.r * (1 + .12 * Math.sin(t * 13 + d.ph)), Math.min(1, t * 6) * (1 - Math.max(0, (y - .75) / .4))); }
+        else { const go = t < .45 ? t * .2 : .09 + Math.pow(t - .45, 1.6) * d.v; v.set(d.x + Math.sin(t * 2 + d.ph) * .004, d.y - go, -d.r, Math.min(1, t * 8) * Math.max(0, 1 - t / (d.life / 1000))); } }); // a drop clings, then runs
+    }
     const mood = { green: new V3(.075, .20, .17), blue: new V3(.032, .205, .36) };
     const E = { OVER, CAST, ground, stone, weed, sky, sea, flecks, U, weedMore: 1, get quality() { return (auto ? 'auto: ' : '') + tier.name + (scale < 1 && !own.res ? ' ' + Math.round(scale * 100) + '%' : ''); },
       set(q) { auto = q === 'auto' || !TIERS[q]; if (auto) { step = 5; worst = 99; tier = null; go(); } else { scale = 1; apply(q); } },
@@ -354,8 +379,14 @@ window.ReefGL = (() => {
       },
       /* Open water's colour on screen, looking level from d metres down: what far markers fade into */
       fog(col, d) { const e = last.uniforms.uExp.value, s = U.uScat.value, k = U.uKd.value; col.setRGB(...['x', 'y', 'z'].map(a => film(s[a] * Math.exp(-k[a] * d) * 1.02 * e))); return col; },
+      /* A splash: bubbles rising past you as you go under (down), drops on the mask as you come up */
+      splash(down) {
+        const now = performance.now(); if (!down) flashAt = now;
+        drops = Array.from({ length: down ? DROPS : 16 }, () => down ? { up: true, x: Math.random(), r: .012 + Math.random() * .035, v: .9 + Math.random() * .8, at: now + Math.random() * 350, life: 1800, ph: Math.random() * 6 }
+          : { up: false, x: Math.random(), y: .55 + Math.random() * .45, r: .008 + Math.random() * .014, v: .18 + Math.random() * .25, at: now + Math.random() * 900, life: 2600 + Math.random() * 1800, ph: Math.random() * 6 });
+      },
       render(scene, camera) {
-        pace(performance.now()); fit(); const R = renderer, ac = R.autoClear, mask = camera.layers.mask, fog = scene.fog, bg = scene.background; R.autoClear = true;
+        pace(performance.now()); stepDrops(performance.now()); fit(); const R = renderer, ac = R.autoClear, mask = camera.layers.mask, fog = scene.fog, bg = scene.background; R.autoClear = true;
         draw(slopeM, slopeT); R.setRenderTarget(causT); const cc = new THREE.Color(); R.getClearColor(cc); const ca = R.getClearAlpha(); R.setClearColor(0x000000, 0); R.render(causS, flat);
         if (shadT) { // round you, a little ahead; in steps of its own pixels, so it doesn't crawl
           const f = camera.getWorldDirection(new V3()), L = camera.position.y < U.uSea.value ? U.uSunW.value : U.uSun.value, px = 2 * REACH / tier.shadow, c = camera.position.clone().addScaledVector(new V3(f.x, 0, f.z).normalize(), REACH * .55); c.y = Math.min(c.y, U.uSea.value) - 4;

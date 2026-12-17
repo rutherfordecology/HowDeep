@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.25.1
+- Bubbles and drips are water now, not white circles. Going under, bubbles rise past you, clear in the middle with a silver rim and a glint, bending the view behind them; coming up, drops cling to the mask and run down, each showing the view behind small and upside down, as real drops do. (In the original look the bubbles are glassier too.)
+
 ## 1.25.0
 - The new dive renderer is now the one everyone gets (it was a separate HD version, web-hd): light lost by colour with depth and distance, sunbeams, Snell's window overhead, caustics from the real surface, shadows, rock and sand up close, bloom and a film curve. The cog sets the quality (Auto, Low to Ultra, or the Original look); browsers that can't run it get the original look.
 
