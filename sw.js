@@ -11,7 +11,7 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 async function prime() { // both pages and what they load, so either opens offline after one visit to either
   const c = await caches.open(SHELL);
   await c.add(new URL('depth-worker.js', self.registration.scope)).catch(() => {}); // the pages start it from script
-  for (const page of ['./', 'web/']) {
+  for (const page of ['./', 'map.html']) {
     try {
       const url = new URL(page, self.registration.scope), res = await fetch(url, { cache: 'no-cache' });
       if (!res.ok) continue;

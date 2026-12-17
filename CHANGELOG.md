@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.24.0
+- HowDeep is a game first. The front page is now the map of New Zealand's marine reserves: the 12 you can dive (with coastal LiDAR) have their names in bold yellow labels, which never overlap (crowded ones show as you zoom in); the rest are faded grey, named when you point at one. Pick one for its Dive Challenge.
+- Exploring is the way out of it: **Explore outside the reserves** (the bar at the top, or the button in the panel) brings back the depth anywhere, areas, profiles, layers and the 3D model. **Dive the marine reserves** goes back.
+- Moved: the game and explorer page from /web/ to the front page (/web/ links still work and come here); the phone depth tool from the front page to map.html.
+
 ## 1.23.12
 - Floating in the chop, when a swell dips your eye under the surface you now see underwater, instead of the whole sky turning teal as if the air were murky water; bobbing up out of it just under shows the air again.
 

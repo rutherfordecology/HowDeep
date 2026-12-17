@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b3a53">
+<title>HowDeep · Rutherford Ecology</title>
+<meta name="description" content="The seabed round New Zealand's coast from LINZ's coastal LiDAR: check the depth at your own points, relief, contours, and a side-on profile along any line.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
+<link rel="stylesheet" href="howdeep.css?v=1.24.0">
+</head>
+<body>
+<div id="map"></div>
+<div class="brand">
+  <div class="brand-name">HowDeep<small id="ver"></small></div>
+  <button class="brand-by" id="reBtn" type="button" aria-haspopup="dialog">by <strong>Rutherford</strong> <em>ecology</em><span data-icon="chevron-down" data-icon-size="13"></span></button>
+</div>
+
+<div class="panel" id="panel">
+  <div class="btns row3">
+    <button class="btn" type="button" id="profBtn">Draw a profile</button>
+    <button class="btn ghost" type="button" id="shareBtn" title="Share this view: where the map is, which way it's turned, the depth you tapped and the profile">Share</button>
+  </div>
+  <div class="scroll">
+    <div id="spot"><p class="hint"><span class="long">Click the sea for its depth, or put in your points. Draw a profile to see the seabed side on.</span><span class="short">Tap the sea for its depth.</span></p></div>
+    <div id="profile" hidden>
+      <div class="big"><b id="pDeep"></b><span id="pWhat"></span></div>
+      <svg id="chart" role="img" aria-label="Seabed profile"></svg>
+      <div class="readout" id="pRead"></div>
+      <div class="btns"><button class="btn ghost" type="button" id="pCsv">Profile CSV</button><button class="btn ghost" type="button" id="pClear">Clear</button></div>
+    </div>
+  </div>
+  <details id="pointsBox" hidden>
+    <summary>My points (<span id="pointsN">0</span>)</summary>
+    <div id="pointsList"></div>
+    <div class="btns"><button class="btn ghost" type="button" id="ptCsv">CSV</button><button class="btn ghost" type="button" id="ptGpx">GPX</button><button class="btn ghost" type="button" id="ptClear">Remove all</button></div>
+    <p class="msg">Kept in this browser only.</p>
+  </details>
+  <details class="fold" id="fold">
+  <summary>Your points <span>type, paste or open a file</span></summary>
+  <form id="coForm">
+    <textarea id="coText" rows="2" aria-label="Coordinates" placeholder="Type or paste points, one a line:&#10;38 38.45 S 178 10.08 E"></textarea>
+    <div class="btns">
+      <button class="btn" type="submit">Check depth</button>
+      <button class="btn ghost" type="button" id="fileBtn" title="GPX, KML, CSV or text">Open file</button>
+      <select id="gridSel" aria-label="Which grid seven-figure numbers are in" title="Only matters for seven-figure grid numbers"><option value="EPSG:2193">NZTM</option><option value="EPSG:27200">NZMG</option></select>
+    </div>
+    <input type="file" id="file" accept=".gpx,.kml,.csv,.txt" hidden>
+    <p class="msg" id="coMsg" role="status"></p>
+  </form>
+  </details>
+  <div class="navline">
+  <p class="nav"><strong>Not for navigation.</strong> <span class="long">Depths are below NZVD2016, New Zealand’s height datum, about mean sea level (charts use about the lowest tide): add or take off the tide.</span><span class="short">Below NZVD2016, about mean sea level: allow for tide.</span></p>
+  <div class="foot"><button class="bmc" id="aboutBtn" type="button" aria-haspopup="dialog" aria-label="About"><span data-icon="info" data-icon-size="15"></span><span class="lbl">About</span></button><button class="bmc" id="offBtn" type="button" aria-haspopup="dialog" aria-label="Offline"><span data-icon="download" data-icon-size="15"></span><span class="lbl">Offline</span></button><a class="bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener" aria-label="Buy me a coffee"><span data-icon="coffee" data-icon-size="15"></span><span class="lbl">Buy me a coffee</span></a><a class="bmc" id="webLink" href="./" aria-label="Marine reserves" title="HowDeep: dive New Zealand's marine reserves in 3D, and explore the seabed anywhere"><span data-icon="maximize" data-icon-size="15"></span><span class="lbl wl"><span class="long">Marine reserves</span><span class="short">Reserves</span></span></a></div>
+  </div>
+</div>
+
+<details class="layers" id="layers" open>
+  <summary>Layers</summary>
+  <div class="seg" id="baseSeg"><button type="button" data-v="aerial">Aerial</button><button type="button" data-v="map">Map</button></div>
+  <div class="row"><label for="opacity">Seafloor</label><input type="range" id="opacity" min="0" max="100" step="5"><output id="opacityOut"></output></div>
+  <div class="row"><label for="relief">Relief</label><input type="range" id="relief" min="0" max="10" step="1"><output id="reliefOut"></output></div>
+  <div class="row"><label for="scale">Darkest at</label><input type="range" id="scale" min="0" max="23" step="1" title="Far left: set from the water on screen"><output id="scaleOut"></output></div>
+  <div class="row"><label for="contours">Contours</label><select id="contours"><option value="0">Off</option><option value="-1">Auto</option><option value="1">1 m</option><option value="2">2 m</option><option value="5">5 m</option><option value="10">10 m</option><option value="20">20 m</option><option value="50">50 m</option><option value="100">100 m</option><option value="500">500 m</option></select><output id="contOut"></output></div>
+  <div class="row"><span>Offshore</span><div class="seg wide" id="offSeg"><button type="button" data-v="1">Show</button><button type="button" data-v="0">Hide</button></div></div>
+  <div class="legend"><div class="ramp" id="ramp"></div><div class="ticks" id="ticks"></div></div>
+</details>
+<div class="cursor" id="cursor" hidden></div>
+<div class="pbar" id="pbar" hidden></div>
+<div class="busy" id="busy" role="status" hidden><span class="kina" aria-hidden="true"></span>Reading depths…</div>
+
+<dialog id="re" class="re">
+  <div class="re-head">
+    <img src="logo.png" alt="Rutherford Ecology">
+    <div class="re-word"><strong>Rutherford</strong> <em>ecology</em></div>
+  </div>
+  <div class="re-body">
+    <a class="re-site" href="https://www.rutherfordecology.co.nz/" target="_blank" rel="noopener"><span>Rutherford Ecology website</span><span data-icon="external-link" data-icon-size="16"></span></a>
+    <h3>More apps</h3>
+    <div class="apps">
+      <a href="https://howtall.rutherfordecology.co.nz/" target="_blank" rel="noopener"><span data-icon="tree"></span><span><b>HowTall?</b><small>Tree heights from LiDAR.</small></span></a>
+      <a href="https://occurd.rutherfordecology.co.nz/" target="_blank" rel="noopener"><span data-icon="map-pin"></span><span><b>occurd.</b><small>Draw an area and pull every biodiversity record inside it.</small></span></a>
+      <a href="https://occurd.rutherfordecology.co.nz/but-is-it-threatened/" target="_blank" rel="noopener"><span data-icon="warning"></span><span><b>but is it threatened?</b><small>Paste a species list, get its NZ threat status back.</small></span></a>
+      <a href="https://rightree.rutherfordecology.co.nz/" target="_blank" rel="noopener"><span data-icon="tree"></span><span><b>Rightree</b><small>Which native species belong on a piece of land.</small></span></a>
+      <a href="https://occurd.rutherfordecology.co.nz/looklike/" target="_blank" rel="noopener"><span data-icon="camera"></span><span><b>LookLike</b><small>Flick through photos of a species list.</small></span></a>
+      <a href="https://occurd.rutherfordecology.co.nz/whatdat/" target="_blank" rel="noopener"><span data-icon="award"></span><span><b>WhatDat?</b><small>A photo ID quiz for any organism.</small></span></a>
+      <a href="https://rutherfordecology.github.io/WhatDatBird/" target="_blank" rel="noopener"><span data-icon="bird"></span><span><b>WhatDatBird?</b><small>A bird ID quiz.</small></span></a>
+      <a href="https://occurd.rutherfordecology.co.nz/nudis/" target="_blank" rel="noopener"><span data-icon="fish"></span><span><b>Nudis Near Me</b><small>The nudibranchs recorded near you.</small></span></a>
+      <a href="https://occurd.rutherfordecology.co.nz/lizards/" target="_blank" rel="noopener"><span data-icon="reptile"></span><span><b>Lizards Near Me</b><small>The lizards and geckos recorded near you.</small></span></a>
+      <a href="https://occurd.rutherfordecology.co.nz/oysters/" target="_blank" rel="noopener"><span data-icon="shell"></span><span><b>The World's Your Oysters</b><small>The oysters recorded near you, anywhere.</small></span></a>
+      <a href="https://occurd.rutherfordecology.co.nz/mermaids/" target="_blank" rel="noopener"><span data-icon="tail"></span><span><b>Mermaids Near Me</b><small>Everything near you mistaken for a mermaid.</small></span></a>
+      <a href="https://occurd.rutherfordecology.co.nz/slimes/" target="_blank" rel="noopener"><span data-icon="fungi"></span><span><b>Slime Moulds Near Me</b><small>The slime moulds recorded near you.</small></span></a>
+      <a href="https://soundabouts.rutherfordecology.co.nz/" target="_blank" rel="noopener"><span data-icon="volume"></span><span><b>Soundabouts</b><small>Guess the country or year from its music.</small></span></a>
+    </div>
+    <a class="bmc re-bmc" href="https://buymeacoffee.com/rutherfordecology" target="_blank" rel="noopener"><span data-icon="coffee" data-icon-size="16"></span>Buy me a coffee</a>
+  </div>
+  <div class="about-foot"><button class="btn" type="button" id="reClose">Close</button></div>
+</dialog>
+<dialog id="about">
+  <div class="about">
+    <h2>HowDeep</h2>
+    <p>The seabed round New Zealand, from two sources. Close to shore, where it's been flown, LINZ's coastal LiDAR: a laser from an aircraft that reaches the bottom through clear water, with a depth every metre. Everywhere else, out past the edge of the shelf, the GEBCO 2026 world grid: one depth every 400 m or so.</p>
+    <h3>Offline</h3><p><strong>Offline</strong> saves the depths for the view, or for an area or reserve on the web version, on this device, so HowDeep works there with no connection. Nothing is saved unless you choose it. There’s a box to tick if you also want places you look at kept (up to 100 MB). The aerial photos and map aren’t saved. On a phone your browser may offer to install HowDeep as an app.</p>
+    <h3>Checking your points</h3>
+    <p>Type or paste coordinates, one point a line, with a name before or after if you like. These all work:</p>
+    <p>38 38.45 S 178 10.08 E<br>S38°38'27" E178°10'05" The Pin<br>-38.6408, 178.1680<br>2049900 5710400 (NZTM2000 easting and northing)<br>BG44 499 104 (Topo50 grid reference)</p>
+    <p>For seven-figure numbers off the old 260-series maps, switch NZTM to NZMG first. <strong>Open file</strong> reads a GPX or KML from a plotter or Google Earth, or a CSV. Latitude and longitude are taken as WGS84, as a GPS gives them.</p>
+    <p>Your points stay in this browser. They aren't sent to Rutherford Ecology or put in copied links, though a link does hold the spot you last looked at. To show a depth, the browser asks LINZ's files for the block around it. Clearing the browser's data removes your points, so download a copy.</p>
+    <h3>Using the map</h3>
+    <p>Move the mouse over the sea for a quick depth; <strong>click</strong> for the full reading. ≈ means it's from the offshore grid. <strong>Draw a profile</strong> shows the seabed side on along a line, dashed where it's the offshore grid. The ruler and area buttons measure distance and area.</p>
+    <p><strong>Relief</strong> shades the bottom as if lit from the north-west, so reefs, channels and drop-offs show. <strong>Darkest at</strong> sets the depth that gets the darkest blue; at Auto, the far left, it follows the water on screen.</p>
+    <h3>How far to trust it</h3>
+    <p><strong>Not for navigation.</strong> Rocks, wrecks and structures can be missing, and sand moves. Use the official charts.</p>
+    <p><strong>LiDAR depths</strong> (shown to 0.1 m) are measured down from New Zealand Vertical Datum 2016 (NZVD2016), New Zealand’s height datum: a gravity-based surface close to mean sea level, though not the same as the actual mean sea level at any one beach. Charts measure from about the lowest tide, so they give smaller numbers for the same spot. LINZ doesn't state the datum with these files; heights on land were compared with LINZ's land LiDAR, which is in NZVD2016, and typically agreed to within about 0.1 m. The laser stops where water is too deep or murky.</p>
+    <p><strong>Offshore depths</strong> (≈, to the metre) are good for the shape of the shelf, banks and canyons, not for a single rock: a pin smaller than a cell won't show. Only about half the sea here has been measured; the rest is estimated from satellite gravity or between measurements. Each reading says which. Close to shore this grid is at its roughest and can overlap the land.</p>
+    <h3>Sources</h3>
+    <p>Near shore: <a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">New Zealand Coastal Elevation</a>, Toitū Te Whenua Land Information New Zealand, CC BY 4.0, read straight from LINZ's open files. Offshore: GEBCO Bathymetric Compilation Group 2026, <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">The GEBCO_2026 Grid</a>, NERC EDS British Oceanographic Data Centre NOC. GEBCO doesn't endorse this app. Off Gisborne, LINZ’s Tairāwhiti / Gisborne 2 m Depth Model (2022, multibeam sonar; CC BY 4.0) fills in where the LiDAR has no reading, moved from chart datum to NZVD2016 by 1.39 m. Round New Zealand, offshore depths are NIWA’s New Zealand Region Bathymetry (2016, 250 m; Mitchell et al.), read from GNS Science’s image service, and in the Bay of Plenty NIWA’s Bay of Plenty bathymetry (2018, 25 m; Lamarche et al.), read from NIWA’s image service, both under the <a href="https://niwa.co.nz/environmental-information/licences/niwa-open-data-licence-by-nn-nc-sa-version-1" target="_blank" rel="noopener">NIWA Open Data Licence BY-NN-NC-SA</a>: not for navigation, not for commercial use. Maps: Esri World Imagery; © OpenStreetMap contributors. HowDeep's code is PolyForm Strict 1.0.0, its words and images CC BY-NC-ND 4.0.</p>
+    <p id="aboutVer" style="color:var(--grey);font-size:12px"></p>
+  </div>
+  <div class="about-foot"><button class="btn" type="button" id="aboutClose">Close</button></div>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
+<script src="icons.js"></script>
+<script src="depth-data.js?v=1.24.0"></script>
+<script src="depth-core.js?v=1.24.0"></script>
+<script>
+const VERSION = '1.24.0';
+$('ver').textContent = 'v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
+/* ---------- the map ---------- */
+// Two fingers twist the map on a phone; right-drag (or Ctrl-drag, or Shift-wheel) turns it on a computer. The compass puts north back up.
+const map = L.map('map', { zoomControl: false, minZoom: 4, maxZoom: 20, rotate: true, touchRotate: true, shiftKeyRotate: true, pitchDrag: true,
+  rotateControl: { position: 'topleft', closeOnZeroBearing: true, visualizePitch: false } }).setView([-41, 173.5], 6);
+{ const turn = map._setPitchAndBearing.bind(map); map._setPitchAndBearing = (pitch, bearing) => turn(0, bearing); } // turn only: no 3D tilt
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+map.createPane('depths', map._rotatePane || undefined).style.zIndex = 300;
+const bases = {
+  aerial: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 18, attribution: 'Imagery © Esri and its data providers' }),
+  map: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' })
+};
+const depths = new DepthLayer({ pane: 'depths', minZoom: 4, maxZoom: 20, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1, attribution: 'Depths: <a href="https://registry.opendata.aws/nz-coastal/">Toitū Te Whenua LINZ</a>, CC BY 4.0; offshore <a href="https://niwa.co.nz/our-science/oceans/bathymetry">NIWA</a> (NODL BY-NN-NC-SA) and <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa">GEBCO 2026</a>' }).addTo(map);
+showSurveyCoast();
+depths.on('load', autoScale); map.on('moveend', autoScale);
+layersBox();
+if (innerWidth <= 760) $('layers').open = false;
+new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel'));
+
+/* ---------- where am I ---------- */
+let youMark = null, youRing = null;
+const LocControl = L.Control.extend({
+  options: { position: 'topleft' },
+  onAdd() {
+    const d = L.DomUtil.create('div', 'leaflet-bar loc');
+    d.innerHTML = '<a href="#" role="button" id="locBtn" title="Show where I am" aria-label="Show where I am"><span data-icon="crosshair" data-icon-size="18"></span></a>';
+    L.DomEvent.disableClickPropagation(d);
+    if (window.hydrateIcons) hydrateIcons(d);
+    return d;
+  }
+});
+new LocControl().addTo(map);
+const finding = (on) => $('locBtn').classList.toggle('finding', on);
+$('locBtn').onclick = (e) => {
+  e.preventDefault();
+  if ($('locBtn').classList.contains('finding')) return;
+  if (!navigator.geolocation) { $('spot').innerHTML = '<p class="hint">This browser can’t give your position.</p>'; return; }
+  finding(true);
+  navigator.geolocation.getCurrentPosition(async pos => {
+    finding(false);
+    const ll = L.latLng(pos.coords.latitude, pos.coords.longitude), acc = pos.coords.accuracy;
+    if (!youMark) {
+      youRing = L.circle(ll, { radius: acc, color: '#2b87b0', weight: 1, fillOpacity: .12, interactive: false }).addTo(map);
+      youMark = L.circleMarker(ll, { radius: 7, color: '#fff', weight: 2, fillColor: '#1a73e8', fillOpacity: 1, interactive: false }).addTo(map);
+    } else { youMark.setLatLng(ll); youRing.setLatLng(ll).setRadius(acc); }
+    map.setView(ll, Math.max(map.getZoom(), 14), { animate: false });
+    if (innerWidth <= 760) map.panBy([0, $('panel').offsetHeight / 2], { animate: false });
+    await readSpot(ll, 'Your phone puts you here (to within ' + Math.round(acc) + ' m)', youMark); // the blue dot and its ring show where; the red one would hide them
+    youRing.bringToFront(); youMark.bringToFront();
+  }, err => {
+    finding(false);
+    $('spot').innerHTML = '<p class="hint">' + (err.code === 1 ? 'Location is turned off for this site. Allow it in your browser’s settings, then try again.' : 'Couldn’t find your position. Try again outside or with location on.') + '</p>';
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+};
+
+/* ---------- depth at a spot ---------- */
+let spot = null, spotMark = null, drawing = false, drawEndedAt = 0, profile = null;
+const measuring = () => !!(window.LMeasure && LMeasure.isMeasuring());
+const spotHint = $('spot').innerHTML;
+function clearSpot() { spot = null; if (spotMark) spotMark.remove(); if (youMark) youMark.unbindTooltip(); $('spot').innerHTML = spotHint; setHash(); }
+async function readSpot(ll, name, you) { // you: the mark it's shown on, when that isn't the red one
+  spot = ll; setHash();
+  if (!spotMark) spotMark = L.circleMarker(ll, { radius: 7, color: '#fff', weight: 3, fillColor: '#e0362b', fillOpacity: 1, interactive: false }) /* red, so it isn't mistaken for a reserve */.addTo(map);
+  spotMark.unbindTooltip().setLatLng(ll);
+  if (youMark) youMark.unbindTooltip();
+  if (you) spotMark.remove(); else spotMark.addTo(map);
+  const mark = you || spotMark, narrow = !wide(); // on a phone the depth is in the bubble, and the rest folds away
+  spotBubble(mark, '…');
+  if (!narrow || $('spot').querySelector('.pos[open]')) $('spot').innerHTML = '<p class="hint">Reading…</p>';
+  try {
+    const p = await depthOf(ll), sv = p.src === 'linz' && !p.survey ? await surveyAt(p.x, p.y).catch(() => []) : [], saved = points.some(q => Math.abs(q.lat - ll.lat) < 1e-6 && Math.abs(q.lon - west(ll.lng)) < 1e-6);
+    if (spot !== ll) return;
+    const lon = west(ll.lng), sea = p.src === 'gebco';
+    spotBubble(mark, p, saved ? 'left' : 'auto'); // a saved point has its name on the right
+    const fold = '<details class="pos"' + (narrow ? '' : ' open') + '><summary>' + (narrow && !saved ? 'Details, and save this point' : 'Details') + '</summary>';
+    $('spot').innerHTML = (name && (you || !narrow) ? '<p class="spot-name">' + esc(name) + '</p>' : '') + (narrow ? fold : '') + (p.src
+      ? '<div class="big"><b>' + (sea ? '≈ ' + Math.abs(Math.round(p.h)) : (p.est ? '≈ ' : '') + Math.abs(p.h).toFixed(1)) + ' m</b><span>' + (p.h < 0 ? (sea ? 'deep, below mean sea level<br>(the offshore grid)' : 'deep, below NZVD2016<br>(about mean sea level)') : 'above NZVD2016 (about mean<br>sea level): land, or shore that dries') + '</span></div>'
+      + (p.est ? '<p class="hint">' + EST_NOTE + '</p>' : '')
+      : '<p class="none">No bathymetric data here</p>' + (p.why === 'gap' ? '<p class="hint">The LiDAR survey got no reading here. Murky water, kelp or breaking waves can stop the laser.</p>' : p.why === 'outside' ? '<p class="hint">This is outside the area HowDeep covers.</p>' : '')) +
+      (narrow ? '' : fold) +
+      (sea ? '<p class="hint">' + (p.type >= 98 ? 'Offshore grid: ' + seaHow(p.type) : 'Offshore grid (GEBCO), one depth every 400 m or so' + (p.h < 0 ? ', here ' + seaHow(p.type) : '')) + (p.blend ? ', eased to meet the LiDAR nearby' : '') + '. A reef or pin smaller than that won’t show.</p>' : '') +
+      '<dl><dt>Plotter</dt><dd>' + ddm(ll.lat, 'N', 'S') + ', ' + ddm(lon, 'E', 'W') + '</dd><dt>Decimal</dt><dd>' + ll.lat.toFixed(6) + ', ' + lon.toFixed(6) + '</dd><dt>NZTM2000</dt><dd>' + Math.round(p.x) + ' E, ' + Math.round(p.y) + ' N</dd>' +
+      (p.survey ? '<dt>Survey</dt><dd>' + esc(p.survey.name) + ', from chart datum (Gisborne) to NZVD2016</dd>' : sv.length ? '<dt>Survey</dt><dd>LINZ LiDAR, ' + sv.map(q => esc(q.name) + ', ' + esc(q.when)).join('<br>') + '</dd>' : '') + '</dl>' + (narrow ? '' : '</details>') +
+      (saved ? '' : '<form class="btns" id="saveForm"><input id="saveName" placeholder="Name this point" aria-label="Name" maxlength="60"><button class="btn ghost" type="submit">Save point</button></form>') + (narrow ? '</details>' : '');
+    if (!saved) $('saveForm').onsubmit = (e) => { e.preventDefault(); addPoints([{ n: $('saveName').value.trim(), lat: ll.lat, lon }]); readSpot(ll, $('saveName').value.trim()); };
+  } catch (e) {
+    if (spot === ll) spotBubble(mark, 'Not read: try again'), $('spot').innerHTML = '<p class="hint">Couldn’t read the depth (' + esc(e.message) + '). Click again to retry.</p>';
+  }
+}
+
+/* ---------- typed-in coordinates ---------- */
+proj4.defs('EPSG:27200', '+proj=nzmg +lat_0=-41 +lon_0=173 +x_0=2510000 +y_0=6023150 +ellps=intl +towgs84=59.47,-5.04,187.44,0.47,-0.1,1.024,-4.5993 +units=m +no_defs');
+const inNz = (lat, lon) => lat > -57 && lat < -24 && (lon > 157 || lon < -167);
+// One angle: 38.64, -38.64, 38 38.4, 38°38.4'S, S38 38 24 and so on. Returns { v, hem } or null.
+function angle(t) {
+  const m = /^([NSEW])?\s*([-+])?\s*(\d{1,3}(?:\.\d+)?)(?:\s*[°º:d]\s*|\s+|(?=[NSEW]|$))(?:(\d{1,2}(?:\.\d+)?)(?:\s*['′’:m]\s*|\s+|(?=[NSEW]|$)))?(?:(\d{1,2}(?:\.\d+)?)\s*(?:''|["″”s])?\s*)?([NSEW])?$/i.exec(t.trim());
+  if (!m || (m[1] && m[6])) return null;
+  if ((m[4] && m[3].includes('.')) || (m[5] && (!m[4] || m[4].includes('.'))) || m[4] >= 60 || m[5] >= 60) return null;
+  const hem = (m[1] || m[6] || '').toUpperCase(), v = +m[3] + (m[4] || 0) / 60 + (m[5] || 0) / 3600;
+  return { v: m[2] === '-' || hem === 'S' || hem === 'W' ? -v : v, hem };
+}
+function pair(a, b) {
+  if (!a || !b) return null;
+  if (/[EW]/.test(a.hem) || /[NS]/.test(b.hem) || (!a.hem && !b.hem && Math.abs(a.v) > 90)) [a, b] = [b, a];
+  if (/[EW]/.test(a.hem) || /[NS]/.test(b.hem)) return null;
+  const lat = a.hem ? a.v : -Math.abs(a.v), lon = b.v > 180 ? b.v - 360 : b.v; // no letter or sign: it's the south
+  return inNz(lat, lon) ? { lat, lon } : null;
+}
+const fromGrid = (crs, x, y) => { const q = proj4(crs, 'EPSG:4326', [x, y]), lon = west(q[0]); return inNz(q[1], lon) ? { lat: q[1], lon } : null; };
+function coordsIn(t, grid) {
+  let m = /^([A-C][A-Z]\d\d)\s*(\d{3})\s*(\d{3})$/i.exec(t); // Topo50 grid reference
+  if (m) {
+    const s = m[1].toUpperCase(), row = LET.indexOf(s[0]) * 24 + LET.indexOf(s[1]), L0 = sheetLeft(+s.slice(2)), B0 = sheetTop(row) - SHEET_H;
+    const x = L0 + ((m[2] * 100 - L0) % 1e5 + 1e5) % 1e5, y = B0 + ((m[3] * 100 - B0) % 1e5 + 1e5) % 1e5;
+    return x <= L0 + SHEET_W && y <= B0 + SHEET_H ? fromGrid('EPSG:2193', x + 50, y + 50) : null;
+  }
+  m = /^E?\s*(\d{7}(?:\.\d+)?)\s*m?\s*[EN]?\s+N?\s*(\d{7}(?:\.\d+)?)\s*m?\s*[EN]?$/i.exec(t);
+  if (m) { // the northing is always the bigger number
+    const x = Math.min(m[1], m[2]), y = Math.max(m[1], m[2]);
+    return y < 4e6 || y > 7.5e6 ? null : fromGrid(grid, x, y);
+  }
+  const w = t.split(' ');
+  for (let i = 1; i < w.length; i++) { const p = pair(angle(w.slice(0, i).join(' ')), angle(w.slice(i).join(' '))); if (p) return p; }
+  return null;
+}
+/* A line of text: coordinates with, maybe, a name before or after. The longest run of words that reads as coordinates wins. */
+function parseLine(line, grid) {
+  const clean = line.replace(/[−–]/g, '-').replace(/[,;\t"]+(?=[\s\S])/g, (c) => c === '"' ? '"' : ' ').replace(/(\d['"′″’”]*\s*[NS])(?=[\dEW])/gi, '$1 ').replace(/\s+/g, ' ').trim();
+  const w = clean.split(' ');
+  if (w.length > 40) return null;
+  const scrap = (t) => t && /^[NSEW]$|^[NSEW][\d.]+$|^[\d.]+[NSEW]$|[°º]/i.test(t); // left over from a coordinate, so this reading is wrong
+  for (let len = w.length; len > 0; len--) for (let i = 0; i + len <= w.length; i++) {
+    const p = coordsIn(w.slice(i, i + len).join(' '), grid);
+    if (p && (scrap(w[i - 1]) || scrap(w[i + len]) || /^[\d.]+ [NSEW]$/i.test(w.slice(i + len, i + len + 2).join(' ')))) return null;
+    if (p) return { ...p, n: (w.slice(0, i).join(' ') || w.slice(i + len).join(' ')).replace(/^["'\s:]+|["'\s:]+$/g, '').slice(0, 60) };
+  }
+  return null;
+}
+
+/* ---------- my points: kept in this browser ---------- */
+let points = [];
+try { points = JSON.parse(store.get('points', '[]')).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon)); } catch (e) {}
+const pointMarks = L.layerGroup().addTo(map), POINTS_MAX = 1000;
+const at = (p) => L.latLng(p.lat, p.lon < 0 ? p.lon + 360 : p.lon); // the map runs on past 180
+function addPoints(list) {
+  const room = list.slice(0, Math.max(0, POINTS_MAX - points.length));
+  let no = points.reduce((m, p) => Math.max(m, +(/^Point (\d+)$/.exec(p.n) || [0, 0])[1]), 0);
+  for (const p of room) points.push({ n: p.n || 'Point ' + ++no, lat: p.lat, lon: p.lon });
+  store.set('points', JSON.stringify(points));
+  drawPoints();
+  return room.length;
+}
+const pointDepths = new Map();
+async function drawPoints() {
+  pointMarks.clearLayers();
+  $('pointsBox').hidden = !points.length; $('pointsN').textContent = points.length;
+  $('pointsList').innerHTML = points.map((p, i) => '<div class="pt"><button type="button" data-go="' + i + '"><span>' + esc(p.n) + '</span><span data-d="' + i + '"></span></button><button type="button" data-x="' + i + '" aria-label="Remove ' + esc(p.n) + '">×</button></div>').join('');
+  points.forEach((p) => L.circleMarker(at(p), { radius: 5, color: '#fff', weight: 2, fillColor: '#d4380d', fillOpacity: 1, bubblingMouseEvents: false })
+    .bindTooltip(esc(p.n), { permanent: points.length <= 60, className: 'place-label', direction: 'right', offset: [6, 0] }).on('click', () => { if (!drawing && !measuring()) readSpot(at(p), p.n); }).addTo(pointMarks));
+  const now = points.slice();
+  for (let i = 0; i < now.length; i += 8) {
+    await Promise.all(now.slice(i, i + 8).map(p => { const k = p.lat + ',' + p.lon; return keep(pointDepths, k, () => depthOf(at(p))).then(d => { const el = $('pointsList').querySelector('[data-d="' + points.indexOf(p) + '"]'); if (el) el.textContent = depthText(d); }, () => {}); }));
+  }
+}
+$('pointsList').onclick = (e) => {
+  const go = e.target.closest('[data-go]'), x = e.target.closest('[data-x]');
+  if (go) showPoint(points[go.dataset.go]);
+  if (x) { points.splice(x.dataset.x, 1); store.set('points', JSON.stringify(points)); drawPoints(); }
+};
+function showPoint(p) {
+  const z = Math.max(map.getZoom(), 13), wide = innerWidth > 760, c = map.project(at(p), z).subtract(wide ? [200, 0] : [0, -$('panel').offsetHeight / 2]);
+  map.setView(map.unproject(c, z), z, { animate: false }); readSpot(at(p), p.n);
+}
+function takeText(text, where) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim()), good = [], bad = [];
+  for (const l of lines.slice(0, 5000)) { const p = parseLine(l, $('gridSel').value); p ? good.push(p) : bad.push(l.trim()); }
+  if (!good.length) { $('coMsg').textContent = lines.length > 1 ? 'No coordinates found.' : 'Couldn’t read that as a place in New Zealand waters. Try 38 38.45 S 178 10.08 E.'; return false; }
+  takePoints(good, where === 'file' && bad.length ? (bad.length === 1 ? '1 line wasn’t coordinates.' : bad.length + ' lines weren’t coordinates.') : bad.length ? 'Couldn’t read: ' + bad.slice(0, 3).join(' / ').slice(0, 120) + (bad.length > 3 ? ' and ' + (bad.length - 3) + ' more' : '') : '');
+  return true;
+}
+function takePoints(good, note) {
+  const n = addPoints(good), added = points.slice(points.length - n);
+  $('coMsg').textContent = (n === 1 ? 'Saved as ' + added[0].n + '.' : n + ' points added.') + (n < good.length ? ' The list holds ' + POINTS_MAX + '.' : '') + (note ? ' ' + note : '');
+  if (n === 1) showPoint(added[0]);
+  else if (n) { $('pointsBox').open = true; map.fitBounds(L.latLngBounds(added.map(at)), { animate: false, maxZoom: 14, ...(innerWidth > 760 ? { paddingTopLeft: [440, 40], paddingBottomRight: [40, 40] } : { paddingTopLeft: [20, 70], paddingBottomRight: [20, $('panel').offsetHeight] }) }); }
+}
+$('coForm').onsubmit = (e) => { e.preventDefault(); if ($('coText').value.trim() && takeText($('coText').value)) $('coText').value = ''; };
+$('coText').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !$('coText').value.includes('\n')) { e.preventDefault(); $('coForm').requestSubmit(); } };
+$('fileBtn').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = '';
+  if (!f) return;
+  if (f.size > 2e7) { $('coMsg').textContent = 'That file is over 20 MB.'; return; }
+  const text = await f.text();
+  if (!/<gpx|<kml/i.test(text.slice(0, 2000))) { takeText(text, 'file'); return; }
+  const doc = new DOMParser().parseFromString(text, 'text/xml'), got = [], name = (el) => (el.getElementsByTagNameNS('*', 'name')[0]?.textContent || '').trim().slice(0, 60);
+  for (const w of doc.getElementsByTagNameNS('*', 'wpt')) got.push({ n: name(w), lat: +w.getAttribute('lat'), lon: +w.getAttribute('lon') });
+  for (const w of doc.getElementsByTagNameNS('*', 'Placemark')) { const c = w.getElementsByTagNameNS('*', 'Point')[0]?.getElementsByTagNameNS('*', 'coordinates')[0]; if (c) { const [lon, lat] = c.textContent.trim().split(',').map(Number); got.push({ n: name(w), lat, lon }); } }
+  const good = got.filter(p => inNz(p.lat, p.lon)).map(p => ({ ...p, lon: west(p.lon) })), out = got.length - good.length;
+  good.length ? takePoints(good, out ? out + (out === 1 ? ' is' : ' are') + ' outside New Zealand waters.' : '') : $('coMsg').textContent = 'No waypoints in New Zealand waters in that file.';
+};
+const pointsWithDepth = () => Promise.all(points.map(async p => ({ ...p, d: await keep(pointDepths, p.lat + ',' + p.lon, () => depthOf(at(p))).catch(() => ({ h: NaN, src: '', x: NaN, y: NaN })) })));
+async function pointsCsv() {
+  return '\uFEFFname,latitude,longitude,latitude_ddm,longitude_ddm,easting_nztm,northing_nztm,depth_m,depth_source\r\n' + (await pointsWithDepth()).map(({ n, lat, lon, d }) => {
+    const [x, y] = toNztm(lon, lat);
+    return [cell(n), lat.toFixed(6), lon.toFixed(6), ddm(lat, 'N', 'S'), ddm(lon, 'E', 'W'), x.toFixed(1), y.toFixed(1), d.h === d.h ? (-d.h).toFixed(d.src === 'linz' ? 1 : 0) : '', d.src === 'linz' ? (d.est ? 'LINZ coastal LiDAR 1 m, filled in' : 'LINZ coastal LiDAR 1 m') : d.src ? 'GEBCO 2026 about 400 m: ' + seaHow(d.type) : 'no bathymetric data'].map((v, i) => i ? (/,/.test(v) ? '"' + v + '"' : v) : v).join();
+  }).join('\r\n') + '\r\n';
+}
+async function pointsGpx() {
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="HowDeep" xmlns="http://www.topografix.com/GPX/1/1">\n' + (await pointsWithDepth()).map(({ n, lat, lon, d }) =>
+    '<wpt lat="' + lat.toFixed(7) + '" lon="' + lon.toFixed(7) + '"><name>' + esc(n) + '</name><desc>' + (d.src ? depthText(d) : 'no bathymetric data') + '</desc></wpt>').join('\n') + '\n</gpx>\n';
+}
+$('ptCsv').onclick = async () => saveFile('howdeep-points.csv', 'text/csv', await pointsCsv());
+$('ptGpx').onclick = async () => saveFile('howdeep-points.gpx', 'application/gpx+xml', await pointsGpx());
+$('ptClear').onclick = () => { if (confirm('Remove all ' + points.length + ' points from this browser? Download them first if you want a copy.')) { points = []; store.set('points', '[]'); drawPoints(); $('coMsg').textContent = ''; } };
+drawPoints();
+
+map.on('click', (e) => { if (!drawing && !measuring() && Date.now() - drawEndedAt > 400) onSpot(e) ? clearSpot() : readSpot(e.latlng); });
+map.on('mousemove', (e) => {
+  if (failTimer) return;
+  const { h, off } = depths.depthAt(e.latlng);
+  $('cursor').hidden = !(h < 0);
+  if (h < 0) $('cursor').textContent = off ? '≈ ' + Math.round(-h) + ' m' : dep(h);
+});
+map.on('mouseout', () => { if (!failTimer) $('cursor').hidden = true; });
+
+/* ---------- profile along a line ---------- */
+const LINE = { color: '#ffd23f', weight: 3, opacity: 1 };
+L.drawLocal.draw.toolbar.buttons.polyline = 'Profile: draw a line across the seabed';
+L.drawLocal.draw.handlers.polyline.tooltip = { start: 'Click where the profile starts', cont: 'Click to carry on', end: 'Click to carry on, double-click to end' };
+const drawControl = new L.Control.Draw({ position: 'topleft', draw: { polyline: { shapeOptions: LINE, metric: true, feet: false }, polygon: false, rectangle: false, circle: false, marker: false, circlemarker: false } });
+map.addControl(drawControl);
+const lineTool = () => drawControl._toolbars.draw._modes.polyline.handler;
+map.on('draw:drawstart', () => { map.doubleClickZoom.disable(); if (measuring()) return; drawing = true; $('map').classList.add('drawing'); $('profBtn').textContent = 'Cancel line'; });
+map.on('draw:drawstop', () => { setTimeout(() => map.doubleClickZoom.enable(), 400); drawing = false; drawEndedAt = Date.now(); $('map').classList.remove('drawing'); $('profBtn').textContent = 'Draw a profile'; });
+map.on('draw:created', (e) => { if (drawing && !measuring() && e.layerType === 'polyline') readProfile(e.layer.getLatLngs()); });
+$('profBtn').onclick = () => drawing ? lineTool().disable() : lineTool().enable();
+
+const profLayer = L.layerGroup().addTo(map);
+const hoverMark = L.circleMarker([0, 0], { radius: 6, color: '#111', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false });
+$('pClear').onclick = () => { profile = null; profLayer.clearLayers(); hoverMark.remove(); $('profile').hidden = true; placeProfile(); setHash(); };
+// On a wide screen the profile runs across the bottom of the screen; on a phone it stays in the panel
+const profHome = $('profile').parentElement;
+function placeProfile() {
+  const bar = wide() && !$('profile').hidden;
+  (bar ? $('pbar') : profHome).appendChild($('profile'));
+  $('pbar').hidden = !bar;
+  document.documentElement.style.setProperty('--bar-h', bar ? $('pbar').offsetHeight + 12 + 'px' : '0px');
+  if (profile && profile.s) showProfile();
+}
+matchMedia('(min-width: 761px)').addEventListener('change', placeProfile);
+let resizeT; addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (profile && profile.s && !$('profile').hidden) showProfile(); }, 200); });
+$('pCsv').onclick = () => saveFile('howdeep-profile.csv', 'text/csv', profileCsv());
+
+/* ---------- links: #v=zoom/lat/lon&b=bearing&d=lat,lon&p=lat,lon;lat,lon ---------- */
+const ll5 = (l) => l.lat.toFixed(5) + ',' + l.lng.toFixed(5);
+let ready = false;
+function setHash() {
+  if (!ready) return;
+  const c = map.getCenter();
+  const b = Math.round(map.getBearing ? map.getBearing() : 0) % 360;
+  history.replaceState(null, '', '#v=' + map.getZoom() + '/' + c.lat.toFixed(5) + '/' + c.lng.toFixed(5) + (b ? '&b=' + b : '') + (spot ? '&d=' + ll5(spot) : '') + (profile ? '&p=' + profile.lls.map(ll5).join(';') : ''));
+}
+function openHash() {
+  const q = Object.fromEntries(location.hash.slice(1).split('&').map(s => s.split('=')));
+  const pt = (s) => { const [a, b] = decodeURIComponent(s || '').split(',').map(Number); return a < -24 && a > -57 && b > 150 && b < 200 ? L.latLng(a, b) : null; };
+  const [z, a, b] = (q.v || '').split('/').map(Number), c = pt(a + ',' + b);
+  const d = pt(q.d), p = decodeURIComponent(q.p || '').split(';').map(pt);
+  ready = false;
+  if (c && z >= 4 && z <= 20) map.setView(c, z, { animate: false });
+  if (map.setBearing) map.setBearing(+q.b || 0);
+  ready = true;
+  if (d) readSpot(d);
+  if (p.length > 1 && p.length <= 200 && p.every(Boolean)) readProfile(p);
+}
+map.on('moveend', setHash);
+let rotT; map.on('rotate', () => { clearTimeout(rotT); rotT = setTimeout(setHash, 300); });
+addEventListener('hashchange', openHash);
+openHash();
+$('shareBtn').onclick = () => { setHash(); shareLink($('shareBtn'), 'HowDeep: the seabed here'); };
+hoverTip($('offBtn'), OFFLINE_TIP);
+$('offBtn').onclick = () => openOffline({
+  target: () => { const b = viewBox(), c = map.getCenter(); return [{ label: saveLabel('Save this view', b), name: 'Near ' + Math.abs(c.lat).toFixed(3) + '° S, ' + west(c.lng).toFixed(3) + '° E', box: b }]; },
+  go: fitBox,
+});
+$('webLink').onclick = () => { setHash(); $('webLink').href = './' + location.hash; };
+
+for (const d of ['re', 'about']) {
+  $(d + 'Btn').onclick = () => $(d).showModal();
+  $(d + 'Close').onclick = () => $(d).close();
+  $(d).onclick = (e) => { if (e.target === $(d)) $(d).close(); };
+}
+</script>
+<script src="https://occurd.rutherfordecology.co.nz/measure.js"></script>
+</body>
+</html>

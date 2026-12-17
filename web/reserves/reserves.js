@@ -117,11 +117,27 @@ async function mrDrawAll(map, list, opts = {}) {
     if (r.slug === opts.except) continue;
     const go = (e) => { if (e) L.DomEvent.stop(e); opts.onPick ? opts.onPick(r) : (location.href = '?r=' + r.slug); };
     r.lidar = lid;
-    r.poly = L.polygon(r.rings.map(g => g.map(([x, y]) => [y, mrEast(x)])), { pane: opts.pane, color: lid ? '#ffd23f' : '#fff', weight: 2, fillOpacity: .12, dashArray: '6 4' })
-      .on('click', (e) => { if (map.getZoom() < 12) go(e); }).addTo(layer);
-    L.circleMarker([r.lat, r.lon], { pane: opts.pane, radius: lid ? 6 : 5, color: '#111', weight: 1.5, fillColor: lid ? '#ffd23f' : '#fff', fillOpacity: 1 }).on('click', go).addTo(layer);
+    r.poly = L.polygon(r.rings.map(g => g.map(([x, y]) => [y, mrEast(x)])), { pane: opts.pane, color: lid ? '#ffd23f' : '#fff', opacity: lid ? 1 : .5, weight: 2, fillOpacity: lid ? .12 : .05, dashArray: '6 4' })
+      .on('click', (e) => { if (map.getZoom() < 12 || document.body.classList.contains('game')) go(e); }).addTo(layer); // in the game a click is always for the reserve
+    // The ones you can dive have their names on; the rest are faded, named when you point at one
+    L.circleMarker([r.lat, r.lon], { pane: opts.pane, radius: lid ? 7 : 4, color: lid ? '#111' : '#6b757c', weight: lid ? 1.5 : 1, fillColor: lid ? '#ffd23f' : '#d5dbde', fillOpacity: lid ? 1 : .75 }).on('click', go)
+      .bindTooltip(esc(r.short) + (lid ? '' : ' · no dive yet'), { permanent: lid, direction: 'right', offset: [8, 0], className: 'mrlabel' + (lid ? '' : ' faded'), interactive: lid }).addTo(layer).getTooltip().on('click', go); // the name is a way in too
   }
   layer.addTo(map);
+  // Names that would land on each other: north to south, each to the right, else the left, else hidden till you zoom in or point at its dot
+  const tips = []; layer.eachLayer(m => { const t = m.getTooltip && m.getTooltip(); if (t && t.options.permanent) tips.push([m, t]); });
+  tips.sort((a, b) => b[0].getLatLng().lat - a[0].getLatLng().lat);
+  const clear = () => {
+    const boxes = [], hit = (r) => boxes.some(q => r.left < q.right + 4 && r.right + 4 > q.left && r.top < q.bottom + 2 && r.bottom + 2 > q.top);
+    for (const [m, t] of tips) { const el = t.getElement(); if (!el) continue; el.style.display = ''; boxes.push(m._path ? m._path.getBoundingClientRect() : el.getBoundingClientRect()); } // the dots first: no name on another's dot
+    for (const [, t] of tips) {
+      const el = t.getElement(); if (!el) continue; let ok = false;
+      for (const dir of ['right', 'left']) { t.options.direction = dir; t.options.offset = dir === 'right' ? [8, 0] : [-8, 0]; t.update(); const r = el.getBoundingClientRect(); if (!hit(r)) { boxes.push(r); ok = true; break; } }
+      el.style.display = ok ? '' : 'none';
+    }
+  };
+  for (const [m, t] of tips) { m.on('mouseover', () => { const el = t.getElement(); if (el) el.style.display = ''; }); m.on('mouseout', () => setTimeout(clear, 50)); }
+  map.on('zoomend moveend resize', clear); layer.on('remove', () => map.off('zoomend moveend resize', clear)); setTimeout(clear);
   const nL = list.filter(r => lidar.has(r.slug)).length, key = L.control({ position: opts.keyAt || 'bottomleft' });
   key.onAdd = () => { const d = L.DomUtil.create('div', 'mrkey'); d.innerHTML =
     '<div><i style="background:#ffd23f"></i>Reserve with coastal LiDAR (' + nL + ')<span class="long">: the seabed a metre at a time in 3D</span></div>' +
