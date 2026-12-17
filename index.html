@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=1.28.2">
+<link rel="stylesheet" href="howdeep.css?v=1.28.3">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -115,7 +115,7 @@
   #areaSp .hsp-card .x { width: 34px; height: 34px; } .panel:not(.open) #areaSp .hsp-card .x { top: -8px; right: -4px; background: none; color: var(--grey); }
 }
 /* The game first: until you choose to explore, only the reserves and the game's own panel */
-body.game:not(.clipped) .leaflet-depths-pane, body.game #offBtn, body.game .tools, body.game #spot, body.game #profHome, body.game #layers, body.game .leaflet-draw, body.game #pbar, body.game #cursor { display: none !important; }
+body.game .leaflet-surveys-pane, body.game .mrkey div:nth-child(3), body.game:not(.clipped) .leaflet-depths-pane, body.game #offBtn, body.game .tools, body.game #spot, body.game #profHome, body.game #layers, body.game .leaflet-draw, body.game #pbar, body.game #cursor { display: none !important; }
 body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
 #gameHome p { margin: 8px 0; line-height: 1.45; }
 .leaflet-tooltip.mrlabel { background: #ffd23f; color: #10232e; border: 1.5px solid #111; border-radius: 7px; font: 700 13.5px 'Inter Tight', system-ui, sans-serif; padding: 3px 9px; box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor: pointer; pointer-events: auto; }
@@ -216,20 +216,20 @@ body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-data.js?v=1.28.2"></script>
-<script src="depth-core.js?v=1.28.2"></script>
-<script src="web/photos.js?v=1.28.2"></script>
-<script src="web/reserves/reserves.js?v=1.28.2"></script>
-<script src="web/place3d.js?v=1.28.2"></script>
-<script src="web/species.js?v=1.28.2"></script>
-<script src="web/sealife.js?v=1.28.2"></script>
-<script src="web/finds.js?v=1.28.2"></script>
-<script src="web/scores.js?v=1.28.2"></script>
-<script src="web/divefx.js?v=1.28.2"></script>
-<script src="web/engine.js?v=1.28.2"></script>
-<script src="web/view3d.js?v=1.28.2"></script>
+<script src="depth-data.js?v=1.28.3"></script>
+<script src="depth-core.js?v=1.28.3"></script>
+<script src="web/photos.js?v=1.28.3"></script>
+<script src="web/reserves/reserves.js?v=1.28.3"></script>
+<script src="web/place3d.js?v=1.28.3"></script>
+<script src="web/species.js?v=1.28.3"></script>
+<script src="web/sealife.js?v=1.28.3"></script>
+<script src="web/finds.js?v=1.28.3"></script>
+<script src="web/scores.js?v=1.28.3"></script>
+<script src="web/divefx.js?v=1.28.3"></script>
+<script src="web/engine.js?v=1.28.3"></script>
+<script src="web/view3d.js?v=1.28.3"></script>
 <script>
-const VERSION = '1.28.2';
+const VERSION = '1.28.3';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 

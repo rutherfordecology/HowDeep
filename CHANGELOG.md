@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.28.3
+- The pink areas where LINZ's LiDAR reaches, and their line in the key, show only when exploring outside the reserves.
+
 ## 1.28.2
 - The game's map has no depth shading (the big blue square round New Zealand) until you open a reserve: then it's only inside that reserve. Exploring outside the reserves still shows it everywhere.
 
