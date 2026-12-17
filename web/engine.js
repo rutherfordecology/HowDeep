@@ -139,10 +139,23 @@ window.ReefGL = (() => {
       draw(m, t); m.dispose(); return t;
     };
     const old = renderer.getRenderTarget();
-    const rockT = bake(`#define BUMP .11
-      float height(vec2 u) { vec2 w = u + .035 * vec2(fb(u + .1, 4.), fb(u + .6, 4.)); float r = fb(w, 4.), ridge = 1. - abs(fb(w + .3, 6.) * 2. - 1.); vec2 c = cell(w, 7.), p = cell(w + .2, 26.);
-        float crack = smoothstep(0., .11, c.y - c.x), pit = smoothstep(.1, .42, p.x); return clamp(r * .62 + ridge * .3 - (1. - crack) * .16 - (1. - pit) * .1 + fb(u, 40.) * .13 - .1, 0., 1.); }
-      float tint(vec2 u) { return smoothstep(.3, .7, fb(u + .5, 5.)); }`);
+    /* The rock: each place's own (look's stone). cn, cn2: blocks across a tile, big and small (whole numbers, so it tiles); warp: how
+       bent their edges are; ck: how deep the cracks; brk 0 to 1: how many of the block edges are no crack at all; bould: rounded
+       boulder tops; layer, ln: beds of sedimentary rock, how strong and how many; pit: small holes */
+    const STONE = { cn: 7, cn2: 13, warp: .09, ck: .16, brk: .6, bould: 0, layer: 0, ln: 9, pit: .1, seed: 0 };
+    const rockSrc = (o) => { const f = (k) => (+o[k]).toFixed(3); return `#define BUMP .11
+      float height(vec2 u) { u += ${f('seed')}; vec2 w = u + ${f('warp')} * vec2(fb(u + .1, 4.), fb(u + .6, 4.)); float r = fb(w, 4.), ridge = 1. - abs(fb(w + .3, 6.) * 2. - 1.);
+        vec2 c = cell(w, ${f('cn')}), c2 = cell(w + .37, ${f('cn2')}), p = cell(w + .2, 26.);
+        float keep = mix(1., smoothstep(.38, .62, fb(u + .8, 3.)), ${f('brk')}), keep2 = mix(1., smoothstep(.42, .66, fb(u + .45, 4.)), ${f('brk')}); // not every edge is a crack
+        float crack = (1. - smoothstep(0., .04 + .1 * fb(u + .4, 5.), c.y - c.x)) * keep, crack2 = (1. - smoothstep(0., .05, c2.y - c2.x)) * keep2 * .5;
+        float dome = sqrt(max(0., 1. - c.x * c.x / .5)) * (.6 + .4 * h1(mod(floor(w * ${f('cn')}), ${f('cn')}) + 4.)), beds = sin((w.y + fb(w, 3.) * .25) * ${f('ln')} * 6.2832) * .5 + .5, pit = smoothstep(.1, .42, p.x);
+        return clamp(r * .62 + ridge * .3 - (crack + crack2) * ${f('ck')} + (dome - .5) * ${f('bould')} + (beds - .5) * ${f('layer')} - (1. - pit) * ${f('pit')} + fb(u, 40.) * .13 - .1, 0., 1.); }
+      float tint(vec2 u) { return smoothstep(.3, .7, fb(u + .5 + ${f('seed')}, 5.)); }`; };
+    let stoneK = JSON.stringify(STONE), rockT = bake(rockSrc(STONE));
+    const restone = (st) => { // a reserve's own rock, baked again when it differs
+      const o = { ...STONE, ...(st || {}) }, k = JSON.stringify(o); if (k === stoneK) return; stoneK = k;
+      const was = renderer.getRenderTarget(), t = bake(rockSrc(o)); renderer.setRenderTarget(was); rockT.dispose(); rockT = t; U.uNoise.value = t.texture;
+    };
     const sandT = bake(`#define BUMP .05
       float height(vec2 u) { float w = fb(u, 3.); float r = sin((u.y * 9. + w * 1.5 + .35 * sin(u.x * 6.2832)) * 6.2832) * .5 + .5; vec2 c = cell(u, 60.); return clamp(pow(r, 1.4) * .4 + .2 + fb(u, 60.) * .25 + (1. - smoothstep(.05, .16, c.x)) * .12 * step(.82, h1(floor(u * 60.))), 0., 1.); }
       float tint(vec2 u) { return fb(u, 8.); }`);
@@ -424,7 +437,7 @@ window.ReefGL = (() => {
       torch(on, dir) { U.uTorch.value = on ? 1 : 0; if (dir) U.uTorchD.value.copy(dir); },
       /* A place's own look: green 0 to 1, how green its water is even on a clear day; ocean 0 to 1, how deep a blue; rock and sand,
          [dark, light] colours each, linear */
-      look({ green = 0, ocean = 0, rock, sand, bubbles = 0, mud = false } = {}) { tone = { green, ocean }; U.uMud.value = mud ? 1 : 0; fleckU.uRise.value = bubbles; if (rock) { U.uRockD.value.set(...rock[0]); U.uRockL.value.set(...rock[1]); } if (sand) { U.uSandD.value.set(...sand[0]); U.uSandL.value.set(...sand[1]); } },
+      look({ green = 0, ocean = 0, rock, sand, bubbles = 0, mud = false, stone } = {}) { tone = { green, ocean }; U.uMud.value = mud ? 1 : 0; restone(stone); fleckU.uRise.value = bubbles; if (rock) { U.uRockD.value.set(...rock[0]); U.uRockL.value.set(...rock[1]); } if (sand) { U.uSandD.value.set(...sand[0]); U.uSandL.value.set(...sand[1]); } },
       /* Open water's colour on screen, looking level from d metres down: what far markers fade into */
       fog(col, d) { const e = last.uniforms.uExp.value, s = U.uScat.value, k = U.uKd.value; col.setRGB(...['x', 'y', 'z'].map(a => film(s[a] * Math.exp(-k[a] * d) * 1.02 * e))); return col; },
       /* A splash: bubbles rising past you as you go under (down), drops on the mask as you come up */

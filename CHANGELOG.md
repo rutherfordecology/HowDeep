@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.32.0
+- The rock on the seabed is less of a tiling of even blocks: many block edges have no crack, cracks vary in width, and edges bend more. Each reserve has its own rock: boulders at Tonga Island, Tapuae and Horoirangi, beds of sandstone at Goat Island and of papa at Te Tapuwae o Rongokako, close-jointed, pitted basalt off Dunedin, shattered greywacke at Taputeranga and Tāwharanui, smooth pitted ignimbrite at Cathedral Cove.
+
 ## 1.31.5
 - The + and − keys add and take off weights, as [ and ] do.
 - Swimming at a real speed: 1.6 m/s, 3 with Shift (was 5 and 15), and diving down at 1.3 m/s, 2.5 with Shift (was 4 and 10). Walking ashore is 1.4 m/s, running 4.

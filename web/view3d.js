@@ -1149,21 +1149,21 @@
   /* The ground's colours from the aerial photos: one picture, 1024 px over 3 km round you (3 m a pixel, about the photos' own at zoom 15: low-res, but enough for hills and paddocks),
      drawn again when you've gone a quarter of the way to its edge, or as its photos come in. Where a photo hasn't come, it's see-through */
   /* Each diveable reserve's own water and seabed, from what's known of it: see, how far you see against the usual; green, how green
-     its water stays (river silt, plankton); ocean, how deep a blue; cloud, how much more often it's overcast; bubbles, tiny bubbles rising through the water; rock and sand, [dark, light] in linear colour. The shore's rock
+     its water stays (river silt, plankton); ocean, how deep a blue; cloud, how much more often it's overcast; bubbles, tiny bubbles rising through the water; rock and sand, [dark, light] in linear colour; stone, the rock's own pattern (engine.js STONE). The shore's rock
      colour is then nudged from the aerial photo (shoreTone). Matched on the reserve's slug */
   const LOOKS = [
-    ['whangarei', { see: .55, green: .7, rock: [[.04, .042, .04], [.16, .16, .15]], sand: [[.13, .12, .10], [.22, .20, .16]] }], // a harbour: tide and silt
-    ['okakari', { see: .85, green: .4, rock: [[.06, .055, .045], [.22, .20, .17]], sand: [[.22, .20, .17], [.36, .33, .28]] }], // Goat Island: Waitematā sandstone
-    ['tawharanui', { see: .95, green: .35, rock: [[.04, .045, .045], [.17, .175, .17]], sand: [[.26, .23, .19], [.42, .38, .32]] }], // greywacke, pale sand
-    ['hei', { see: 1.05, green: .25, ocean: .25, rock: [[.10, .095, .08], [.32, .30, .26]], sand: [[.30, .28, .24], [.48, .45, .39]] }], // Cathedral Cove: pale ignimbrite, white sand
-    ['tuhua', { see: 1.6, green: 0, ocean: 1, rock: [[.025, .025, .028], [.14, .13, .125]], sand: [[.20, .20, .19], [.36, .35, .33]] }], // off shore, no rivers: clear and blue; obsidian and rhyolite
-    ['rongokako', { see: .6, green: .65, rock: [[.10, .10, .09], [.26, .26, .23]], sand: [[.15, .14, .12], [.25, .23, .20]] }], // pale papa mudstone, river silt
-    ['tapuae', { see: .7, green: .5, rock: [[.035, .035, .035], [.15, .145, .14]], sand: [[.04, .04, .042], [.09, .09, .095]] }], // andesite boulders, black ironsand
-    ['tonga', { see: 1.1, green: .3, ocean: .15, rock: [[.09, .08, .07], [.30, .26, .22]], sand: [[.30, .22, .12], [.48, .37, .22]] }], // granite and golden sand
-    ['horoirangi', { see: .7, green: .5, rock: [[.035, .04, .035], [.15, .155, .14]], sand: [[.14, .13, .11], [.24, .22, .19]] }], // dark boulders, river silt
-    ['taputeranga', { see: .9, green: .35, rock: [[.04, .045, .045], [.17, .175, .17]], sand: [[.17, .16, .14], [.29, .27, .24]] }], // Wellington greywacke
-    ['orau', { see: 1.25, green: .15, ocean: .45, cloud: .45, bubbles: 1, rock: [[.03, .03, .03], [.14, .135, .13]], sand: [[.22, .18, .12], [.36, .30, .21]] }], // Otago, off Dunedin: little silt, so clear and blue, but often overcast; tiny bubbles rising in the swell; basalt
-    ['okaihae', { see: 1.2, green: .2, ocean: .4, cloud: .45, bubbles: 1, rock: [[.04, .04, .035], [.16, .15, .14]], sand: [[.20, .17, .12], [.33, .28, .20]] }],
+    ['whangarei', { stone: { cn: 8, cn2: 17, warp: .07, ck: .18, brk: .5, seed: .53 }, see: .55, green: .7, rock: [[.04, .042, .04], [.16, .16, .15]], sand: [[.13, .12, .10], [.22, .20, .16]] }], // a harbour: tide and silt
+    ['okakari', { stone: { cn: 4, ck: .1, brk: .8, warp: .15, layer: .25, ln: 14, seed: .61 }, see: .85, green: .4, rock: [[.06, .055, .045], [.22, .20, .17]], sand: [[.22, .20, .17], [.36, .33, .28]] }], // Goat Island: Waitematā sandstone
+    ['tawharanui', { stone: { cn: 9, cn2: 19, warp: .06, ck: .18, brk: .55, seed: .67 }, see: .95, green: .35, rock: [[.04, .045, .045], [.17, .175, .17]], sand: [[.26, .23, .19], [.42, .38, .32]] }], // greywacke, pale sand
+    ['hei', { stone: { cn: 3, ck: .08, brk: .9, warp: .2, pit: .25, layer: .08, ln: 5, seed: .71 }, see: 1.05, green: .25, ocean: .25, rock: [[.10, .095, .08], [.32, .30, .26]], sand: [[.30, .28, .24], [.48, .45, .39]] }], // Cathedral Cove: pale ignimbrite, white sand
+    ['tuhua', { stone: { cn: 6, warp: .1, ck: .15, brk: .5, seed: .79 }, see: 1.6, green: 0, ocean: 1, rock: [[.025, .025, .028], [.14, .13, .125]], sand: [[.20, .20, .19], [.36, .35, .33]] }], // off shore, no rivers: clear and blue; obsidian and rhyolite
+    ['rongokako', { stone: { cn: 5, warp: .02, ck: .18, brk: .4, layer: .2, ln: 10, pit: .04, seed: .83 }, see: .6, green: .65, rock: [[.10, .10, .09], [.26, .26, .23]], sand: [[.15, .14, .12], [.25, .23, .20]] }], // pale papa mudstone, river silt
+    ['tapuae', { stone: { cn: 4, bould: .3, ck: .25, brk: .1, warp: .1, seed: .89 }, see: .7, green: .5, rock: [[.035, .035, .035], [.15, .145, .14]], sand: [[.04, .04, .042], [.09, .09, .095]] }], // andesite boulders, black ironsand
+    ['tonga', { stone: { cn: 3, bould: .35, ck: .25, brk: .1, warp: .15, seed: .97 }, see: 1.1, green: .3, ocean: .15, rock: [[.09, .08, .07], [.30, .26, .22]], sand: [[.30, .22, .12], [.48, .37, .22]] }], // granite and golden sand
+    ['horoirangi', { stone: { cn: 5, bould: .25, ck: .22, brk: .2, warp: .12, seed: .11 }, see: .7, green: .5, rock: [[.035, .04, .035], [.15, .155, .14]], sand: [[.14, .13, .11], [.24, .22, .19]] }], // dark boulders, river silt
+    ['taputeranga', { stone: { cn: 9, cn2: 21, warp: .05, ck: .2, brk: .5, seed: .23 }, see: .9, green: .35, rock: [[.04, .045, .045], [.17, .175, .17]], sand: [[.17, .16, .14], [.29, .27, .24]] }], // Wellington greywacke
+    ['orau', { stone: { cn: 11, warp: .03, ck: .2, brk: .3, pit: .2, seed: .37 }, see: 1.25, green: .15, ocean: .45, cloud: .45, bubbles: 1, rock: [[.03, .03, .03], [.14, .135, .13]], sand: [[.22, .18, .12], [.36, .30, .21]] }], // Otago, off Dunedin: little silt, so clear and blue, but often overcast; tiny bubbles rising in the swell; basalt
+    ['okaihae', { stone: { cn: 12, warp: .04, ck: .18, brk: .35, pit: .22, seed: .41 }, see: 1.2, green: .2, ocean: .4, cloud: .45, bubbles: 1, rock: [[.04, .04, .035], [.16, .15, .14]], sand: [[.20, .17, .12], [.33, .28, .20]] }],
     ['waikaraka', { see: .45, green: .75, mud: true, rock: [[.06, .056, .048], [.15, .14, .12]], sand: [[.07, .064, .052], [.15, .138, .11]] }]]; // Whangārei Harbour's tidal mudflats: rippled grey-brown mud, silty water, no seaweed or stones
   const PLAIN = { see: 1, green: 0, ocean: 0, rock: [[.045, .047, .05], [.19, .19, .188]], sand: [[.20, .185, .155], [.34, .32, .275]] };
   let look = PLAIN;
