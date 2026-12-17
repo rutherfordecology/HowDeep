@@ -189,7 +189,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .v3d-life .stack .lab { display: flex; align-items: center; gap: 5px; width: 100%; padding: 0; border: 0; color: #fff; font-size: 11.5px; text-align: left; } .v3d-life .stack .lab svg { color: var(--c); flex: none; } .v3d-life .stack .lab u { flex: 1; } .v3d-life .stack .lab b { font-weight: 600; opacity: .85; }
 .v3d-life .stack.full .lab b { color: #ffd23f; opacity: 1; }
 .v3d-life .deck { display: flex; height: 27px; margin-top: 2px; padding-left: 1px; }
-.v3d-life .deck > * { flex: none; box-sizing: border-box; width: 19px; height: 26px; border-radius: 3px; } .v3d-life .deck > * + * { margin-left: calc(var(--step) - 19px); }
+.v3d-life .deck > * { flex: none; box-sizing: border-box; width: 19px; height: 26px; border-radius: 3px; margin: 0; } .v3d-life .deck > * + * { margin-left: calc(var(--step) - 19px); }
 .v3d-life .deck .slot { border: 1.5px dashed rgba(255,255,255,.55); background: rgba(255,255,255,.07); }
 .v3d-life .deck .card { display: flex; align-items: center; justify-content: center; background: var(--c); color: #10232e; border: 1px solid rgba(0,0,0,.45); box-shadow: 1px 0 2px rgba(0,0,0,.4); transition: transform .15s; position: relative; } .v3d-life .deck .card svg { opacity: .8; }
 .v3d-life .deck .card:hover { transform: translateY(-4px); z-index: 2; } .v3d-life .deck .card.rare { border: 2px solid #ffd23f; }

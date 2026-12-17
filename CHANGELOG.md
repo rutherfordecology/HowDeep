@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.29.4
+- The card holder's big groups fan into the panel again: the empty slots had a gap after each, so a row of 26 ran out past its edge.
+
 ## 1.29.3
 - Auto graphics no longer drops too low: it goes by the typical frame, not the average, so a stutter while the seabed loads doesn't count; it steps down only after two slow spells in a row; and a level that was too slow is tried again after 20 seconds.
 - The sea at the surface sounds less like waves on a stony beach: softer, darker waves and less spray hiss, with water slopping round you, low slaps now and then two together, and the odd hollow glug, never quite the same twice.
