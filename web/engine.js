@@ -26,7 +26,7 @@ window.ReefGL = (() => {
     SUN = [-.566, .6, -.566]; // where the sun is: the north-west, as for the map's shading
 
   const COMMON = `
-    uniform float uT, uSea, uOver, uChop, uLift, uNight, uMoon, uTorch, uMud; uniform vec3 uSun, uSunW, uSunC, uSkyC, uAbs, uKd, uScat, uBed, uRockD, uRockL, uSandD, uSandL, uTorchD; uniform vec2 uMoonL;
+    uniform float uT, uSea, uOver, uChop, uLift, uNight, uMoon, uTorch, uMud, uEyeH; uniform vec3 uSun, uSunW, uSunC, uSkyC, uAbs, uKd, uScat, uBed, uRockD, uRockL, uSandD, uSandL, uTorchD; uniform vec2 uMoonL;
     uniform sampler2D uCaus, uSlope, uNoise, uSand;
     float sat(float x) { return clamp(x, 0., 1.); }
     /* The torch's beam, 0 to 1, along dir from your eye */
@@ -112,7 +112,7 @@ window.ReefGL = (() => {
     const gl = renderer.getContext(); if (!renderer.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float')) return null;
     let tier, scale = 1, auto = false, size = [0, 0, 0], own = { res: 0, shadows: true, beams: true, weed: 1 }; const V2 = THREE.Vector2, V3 = THREE.Vector3;
     const U = { uT: { value: 0 }, uSea: { value: 0 }, uOver: { value: 0 }, uChop: { value: 0 }, uLift: { value: 1 }, uNight: { value: 0 }, uMoon: { value: 1 }, uTorch: { value: 0 }, uTorchD: { value: new V3(0, 0, -1) }, uMoonL: { value: new V2(0, 1) }, uSun: { value: new V3(...SUN).normalize() }, uSunW: { value: new V3() }, uSunC: { value: new V3() }, uSkyC: { value: new V3() },
-      uAbs: { value: new V3() }, uKd: { value: new V3() }, uScat: { value: new V3() }, uBed: { value: new V3(.1, .1, .09) }, uMud: { value: 0 }, uRockD: { value: new V3(.045, .047, .05) }, uRockL: { value: new V3(.19, .19, .188) }, uSandD: { value: new V3(.20, .185, .155) }, uSandL: { value: new V3(.34, .32, .275) }, uCaus: { value: null }, uSlope: { value: null }, uNoise: { value: null }, uSand: { value: null },
+      uAbs: { value: new V3() }, uKd: { value: new V3() }, uScat: { value: new V3() }, uBed: { value: new V3(.1, .1, .09) }, uMud: { value: 0 }, uEyeH: { value: 1 }, uRockD: { value: new V3(.045, .047, .05) }, uRockL: { value: new V3(.19, .19, .188) }, uSandD: { value: new V3(.20, .185, .155) }, uSandL: { value: new V3(.34, .32, .275) }, uCaus: { value: null }, uSlope: { value: null }, uNoise: { value: null }, uSand: { value: null },
       uShad: { value: null }, uShadM: { value: new THREE.Matrix4() }, uShadPx: { value: 1 / 2048 }, uAer: air.uAer, uAerC: air.uAerC, uAerS: air.uAerS, uAerOn: air.uAerOn };
     { const s = U.uSun.value, x = s.x / 1.333, z = s.z / 1.333; U.uSunW.value.set(x, Math.sqrt(1 - x * x - z * z), z); } // bent as it goes into the water
 
@@ -240,8 +240,9 @@ window.ReefGL = (() => {
     weed.userData.cast = mk({ vertexShader: 'uniform float uT;\n' + SWAY + 'void main() { gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(sway(position, instanceMatrix), 1.); }' }, depthOnly);
 
     /* ---------- the sky, or open water all round when you're under ---------- */
+    // under or above by your eye against the wave you're on, not the flat sea level: in a trough you're still above it
     const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), mk({ vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
-      fragmentShader: COMMON + SKY + 'varying vec3 vD; void main() { vec3 d = normalize(vD); float cd = uSea - cameraPosition.y; gl_FragColor = vec4(cd > 0. ? waterCol(d, cd) : d.y > 0. ? skyCol(d, 1.) : waterCol(normalize(vec3(d.x, -.6, d.z)), 3.), 1.); }' }, { side: THREE.BackSide, depthWrite: false }));
+      fragmentShader: COMMON + SKY + 'varying vec3 vD; void main() { vec3 d = normalize(vD); float cd = -uEyeH;  gl_FragColor = vec4(cd > 0. ? waterCol(d, cd) : d.y > 0. ? skyCol(d, 1.) : waterCol(normalize(vec3(d.x, -.6, d.z)), 3.), 1.); }' }, { side: THREE.BackSide, depthWrite: false }));
     sky.frustumCulled = false; sky.renderOrder = -10;
 
     /* ---------- the sea's surface: a round net of rings, finer near you, riding the swell ---------- */
@@ -255,7 +256,7 @@ window.ReefGL = (() => {
         void main() {
           vec3 v = cameraPosition - vP; float dist = length(v), ch = chop(vP.xz); v /= dist; vec2 p = vP.xz, s1 = texture2D(uSlope, p / 8.).xy, s2 = texture2D(uSlope, mat2(.8, .6, -.6, .8) * p / 23. + uT * .004).xy, s3 = texture2D(uSlope, mat2(.6, -.8, .8, .6) * p / 2.7 + uT * .02).xy;
           vec3 sw = swell(p) * (1. - smoothstep(60., 400., dist)); vec2 s = sw.xy + (s1 * .75 + s2 * .9 + s3 * .8 + texture2D(uSlope, mat2(.28, .96, -.96, .28) * p / 1.1 - uT * .03).xy * .5 * (1. - smoothstep(6., 30., dist))) * (1. + ch);
-          if (cameraPosition.y > uSea) {
+          if (uEyeH > 0.) {
             vec3 n = normalize(vec3(-s.x, 1., -s.y)); float nv = clamp(dot(n, v), .02, 1.), F = .02 + .98 * pow(1. - nv, 5.); F = mix(F, min(F, .72), smoothstep(30., 600., dist)); // a far sea is all slopes, so it never mirrors fully
             vec3 r = reflect(-v, n); r.y = abs(r.y) + .02; r = normalize(r); vec3 c = skyCol(r, 0.); float a = max(dot(r, uSun), 0.), wide = 1. + dist * .02; // glitter, spread out further off
             c += uSunC * (pow(a, 900. / wide) * 14. / wide + pow(a, 60.) * .12) * (1. - uOver);
@@ -403,7 +404,7 @@ window.ReefGL = (() => {
       swell(x, z) { let y = 0; for (const [a, l, h] of SWELL) { const k = 6.2832 / l; y += h * Math.sin((x * Math.cos(a) + z * Math.sin(a)) * k - U.uT.value * Math.sqrt(9.8 * k)); } return y * U.uLift.value; },
       /* t: seconds; seaY: the surface's height in the view; h: your eye from the surface; sun 0 to 1; see: how far you see, m; mk: murk 0 to 1; chop 0 to 1 */
       env({ t, seaY, h, sun, see, mk, chop, x, z }) {
-        U.uT.value = t; U.uSea.value = seaY; U.uOver.value = Math.max(0, Math.min(1, 1 - sun * 1.15)); U.uChop.value = chop; U.uLift.value = .8 + chop * 1.3;
+        U.uT.value = t; U.uSea.value = seaY; U.uEyeH.value = h; U.uOver.value = Math.max(0, Math.min(1, 1 - sun * 1.15)); U.uChop.value = chop; U.uLift.value = .8 + chop * 1.3;
         const k = 2.9 / see, m = mk * .9; U.uAbs.value.set(k * 1.05 + .05, k * .92, k * (.92 + .3 * m)); // seen through: red goes in a few metres
         U.uKd.value.set(.085 + .04 * m, .036 + .035 * m, .034 + .06 * m); // and down from the surface
         const nt = U.uNight.value, dim = 1 - nt + nt * (.012 + .03 * U.uMoon.value * (1 - U.uOver.value * .7)); // by night: what the moon gives, less under cloud

@@ -58,13 +58,13 @@
       '<label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>' +
       '<label class="v3d-lifeon" id="v3dLifeL" hidden title="Markers where sea life has been recorded, to swim to and open"><input type="checkbox" id="v3dLifeOn"> Sea life</label><label><input type="checkbox" id="v3dDark"> Dark</label></span><button class="btn ghost v3d-gfx" type="button" id="v3dCog" aria-label="Settings" aria-haspopup="dialog" title="Settings: tide, sound and graphics"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="' + COG + '"/><circle cx="12" cy="12" r="3.2"/></svg></button><button class="btn ghost" type="button" id="v3dSwim" title="Swim at the surface and dive to the seabed">Swim</button><button class="btn" type="button" id="v3dClose">Close</button></div>' +
       '<div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div id="v3dLod" hidden style="position:absolute;left:10px;top:10px;background:rgba(255,255,255,.85);color:#123;font-size:12px;padding:3px 7px;border-radius:3px;pointer-events:none"></div><div class="v3d-info" id="v3dInfo" hidden></div>' +
-      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-depth" id="v3dDepth"></div><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Q</b> (hold) up · <b>Shift</b> faster · <b>[ ]</b> weights · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>wheel</b> or <b>M</b> map zoom · <b>Esc</b> frees the mouse</div>' +
+      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-depth" id="v3dDepth"></div><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Q</b> (hold) up · <b>Shift</b> faster · <b>+ −</b> weights · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>wheel</b> or <b>M</b> map zoom · <b>Esc</b> frees the mouse</div>' +
       '<button class="v3d-mini" type="button" id="v3dMini" aria-label="Map of where you are: change how far it shows" title="Change how far the map shows (mouse wheel, or M)"><canvas></canvas><span id="v3dMiniSay"></span></button>' +
       '<div class="v3d-stick" id="v3dStick" aria-label="Swim"><i></i></div><button class="v3d-dive" type="button" id="v3dDive">Dive</button><button class="v3d-dive v3d-up" type="button" id="v3dUp">Up</button>' +
       '<div class="v3d-dim" id="v3dDim"></div><div class="v3d-air" id="v3dAir" hidden><b></b><span></span></div>' +
       '<div class="v3d-kg" role="group" aria-label="Weights"><button type="button" id="v3dLess" aria-label="1 kg less weight" title="1 kg less ( [ )">−</button><span><b id="v3dKg"></b> weights</span><button type="button" id="v3dMore" aria-label="1 kg more weight" title="1 kg more ( ] )">+</button></div>' +
       '<button class="v3d-safe" type="button" id="v3dSafe" aria-label="Dive safety" aria-haspopup="dialog" title="Dive safety"><svg viewBox="0 0 48 43" aria-hidden="true"><path d="M24 3 45 40H3Z" fill="#ffd23f" stroke="#17242c" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 15v12" stroke="#17242c" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="33.5" r="2.6" fill="#17242c"/></svg></button>' +
-      '<i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-pop" id="v3dPop" role="status" hidden></div><div class="v3d-card" id="v3dCard" hidden></div><div class="v3d-medal" id="v3dMedal" role="status" hidden></div></div></div>' +
+      '<i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-ask" id="v3dLock" hidden></div><div class="v3d-pop" id="v3dPop" role="status" hidden></div><div class="v3d-card" id="v3dCard" hidden></div><div class="v3d-medal" id="v3dMedal" role="status" hidden></div></div></div>' +
       '<div class="v3d-foot"><div class="v3d-key" id="v3dKey"></div><div id="v3dFoot"></div></div>';
     document.body.appendChild(el);
     $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
@@ -401,13 +401,14 @@
   }
   /* ---------- Swim: the camera at the sea surface, as in a game; down while the dive key is held, back up when it's let go ---------- */
   // Metres and seconds. eye: above the sea at the surface; clear: above the seabed; min: the shallowest water to swim in; see: how far you see underwater
-  const SWIM = { eye: .35, clear: .8, min: .5, speed: 5, fast: 15, dive: 4, diveFast: 10, see: 20,
-    tall: 2, wade: .8, walk: 3.5, run: 8, steep: 2 }; // where it's too shallow to swim you stand up and walk, ashore too. tall: your eyes above the ground; wade: the deepest water you stand in; steep: the most it may rise in a metre
+  const SWIM = { eye: .35, clear: .8, min: .5, speed: 1.6, fast: 3, dive: 1.3, diveFast: 2.5, see: 20, // m/s: a snorkeller with fins cruises at 1 to 1.5, sprints at about 2.5
+   
+    tall: 2, wade: .8, walk: 1.4, run: 4, steep: 2 }; // where it's too shallow to swim you stand up and walk, ashore too. tall: your eyes above the ground; wade: the deepest water you stand in; steep: the most it may rise in a metre
   /* Weights, in kg: more sinks you faster and is harder to come up with. Near the surface you float; deeper, less so (level: the depth
      where what you usually wear neither floats nor sinks), and then you sink.
      A Dive Challenge has breath too: air, seconds of it (quicker when you're swimming fast), and at none you're taken up. Each second under asks for rest seconds at the surface; owing more than giddy
      sways the view, and at faint there's no diving till it's down to giddy again. It never owes more than faint, so that's the longest rest. */
-  const DIVE = { kg: 4, kgMax: 10, heavy: 7, perKg: .35, level: 5, lift: .35, air: 30, hard: 1.6, fill: 5, fast: 7, rest: .4, giddy: 8, faint: 20 };
+  const DIVE = { kg: 4, kgMax: 10, heavy: 7, perKg: .35, level: 5, lift: .35, air: 30, hard: 1.6, fill: 5, fast: 2, rest: .4, giddy: 8, faint: 20 };
   let kg = DIVE.kg; try { const k = localStorage.getItem('howdeep.web.kg'); if (k !== null && +k >= 0 && +k <= DIVE.kgMax) kg = Math.round(+k); } catch (e) {}
   const floats = (h) => (DIVE.kg - kg) * DIVE.perKg + DIVE.lift * Math.max(-1.5, Math.min(1, 1 + h / DIVE.level)); // m/s up, left to yourself: gently, so the usual weights hold you down at reef depths
   function weigh(by) {
@@ -676,7 +677,7 @@
     if (view) view.group.scale.y = v3.exag; $('v3dExag').value = v3.exag; $('v3dExagVal').textContent = v3.exag.toFixed(1) + '×'; $('v3dDark').checked = v3.dark;
     contours(); show(); background();
   }
-  const sound = { m: 35, f: 70 }; // music and the sea are on when a dive starts; turned down in Settings, they stay as you set them till the page closes
+  const sound = { m: 50, f: 50 }; // music and the sea are on when a dive starts; turned down in Settings, they stay as you set them till the page closes
   function startSwim(at) { // at: { lat, lon, face } to start there, else the middle of the view
     if ($('gsM')) { $('gsM').value = sound.m; $('gsF2').value = sound.f; $('gsMv').textContent = sound.m ? sound.m + '%' : 'Off'; $('gsF2v').textContent = sound.f ? sound.f + '%' : 'Off'; DiveFX.volumes(sound.m, sound.f); }
     const v = view; if (!v || !v.base || swim) return;
@@ -833,7 +834,7 @@
      shows once you swim within reach and open it (a click, a tap or E). That's in a reserve's challenge; exploring elsewhere, they have their names on. Fish need water deep enough to swim in; the rest can be in
      the shallows or on the shore, to walk to. One placed anywhere else moves up to 25 m to the nearest place that will do. Birds float on the water, and the rest are
      under it. Through the surface, either way, you only see those within a few metres; the round map has the others. */
-  const LIFE = { see: 20, seeBirds: 120, reach: 10, solid: 20, through: 6, shore: 1.5, on: true }; // shore: how far above the sea they may be, m; solid: nearer than this, a 3D bubble rather than a flat picture
+  const LIFE = { see: 20, seeBirds: 120, reach: 10, solid: 10, through: 6, shore: 1.5, on: true }; // shore: how far above the sea they may be, m; solid: nearer than this, a glowing 3D bubble rather than a flat picture: the same as reach, so the glow says you can collect it
   LIFE.on = true; // always: it's the game
   let caught = null; // the marker whose card is open
   const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = seaLife()) : null;
@@ -846,7 +847,7 @@
     if (mark) { // with none, just the glow, for round the 3D one
       g.beginPath(); g.arc(64, 64, 33, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke();
       if (mark[0] === '@') DiveFX.drawIcon(g, mark.slice(1), 64, 64, 42, '#0b2a3a'); // a group you've found one of: its icon
-      else { g.fillStyle = '#0b2a3a'; g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mark, 64, 67); }
+      else { g.fillStyle = col === GOLD ? '#4a2c00' : '#fff'; /* as the 3D one up close */ g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mark, 64, 67); }
     }
     const t = new THREE.CanvasTexture(c); faces.set(k, t); return t;
   }
@@ -928,7 +929,7 @@
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: m, transparent: true, depthWrite: false })); sp.renderOrder = 9; sp.userData = { t, wide: c.width / 60 }; return sp;
   }
   const dropSprite = (r) => { if (!r.sp) return; dropSolid(r); dropName(r); view.scene.remove(r.sp); r.sp.material.dispose(); r.sp = null; };
-  function dropLife() { uncatch(); if (model && model.life) model.life.list.forEach(dropSprite); $('v3dLife').hidden = $('v3dAsk').hidden = true; }
+  function dropLife() { uncatch(); if (model && model.life) model.life.list.forEach(dropSprite); $('v3dLife').hidden = $('v3dAsk').hidden = $('v3dLock').hidden = true; }
   function lifeStep(now) {
     const L = lifeOf(), s = swim, b = view.base; if (!L) return;
     if (!(now - s.look < 2000)) { // what's round here, and places for the new ones
@@ -981,6 +982,7 @@
       const h = 24 * r.far / pxPerM; r.lab.scale.set(h * r.lab.userData.wide, h, 1); r.lab.position.copy(r.sp.position); r.lab.position.y += size * .42 + h * .6; r.lab.material.opacity = shows * Math.max(0, Math.min(1, (60 - r.far) / 15));
     });
     const ask = $('v3dAsk'); ask.hidden = !near || !!caught;
+    lockHint(now);
   }
   function onScreen(r) { // px from the view's top left, or null behind you or off it
     const p = r.sp && r.sp.position.clone().project(view.camera), c = view.renderer.domElement;
@@ -1241,6 +1243,14 @@
     g.beginPath(); g.arc(nx, ny, 9, 0, 7); g.fillStyle = 'rgba(8,32,46,.85)'; g.fill(); g.fillStyle = '#fff'; g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny + .5);
     const wide = Number((reach * 2).toPrecision(2)), say = (wide < 1000 ? wide + ' m' : wide / 1000 + ' km') + ' across · © Esri', b = $('v3dMiniSay'); if (b.textContent !== say) b.textContent = say;
   }
+  /* With a mouse: steering with it is the usual way. The browser only allows that after a click, so until then a hint asks for one;
+     once it's steering, a hint for a few seconds says how to get the cursor back */
+  const FINE = matchMedia('(hover: hover) and (pointer: fine)'); let lockedAt = 0;
+  document.addEventListener('pointerlockchange', () => { lockedAt = document.pointerLockElement ? performance.now() : 0; });
+  function lockHint(now) {
+    const el = $('v3dLock'), on = !!document.pointerLockElement, t = on ? 'Esc: get your cursor back' : 'Click to steer with the mouse';
+    const hide = !swim || !FINE.matches || !!caught || on && now - lockedAt > 5000; if (el.hidden !== hide) el.hidden = hide; if (el.textContent !== t) el.textContent = t;
+  }
   function lockMouse() { const el = view.renderer.domElement; if (!el.requestPointerLock) return; try { const p = el.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } // refused: dragging still looks round
   function swimControls(el) {
     $('v3dSwim').onclick = () => swim ? stopSwim() : startSwim(model.dive);
@@ -1250,7 +1260,7 @@
     const key = (ev) => {
       if (swim && ev.code === 'KeyM' && ev.type === 'keydown' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) { miniZoom(); return; }
       if (swim && ev.code === 'KeyE' && ev.type === 'keydown' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) { if (caught) { const back = caught.relock; uncatch(); if (back) lockMouse(); } else tryOpen(); return; }
-      const once = { BracketLeft: () => weigh(-1), BracketRight: () => weigh(1), KeyN: () => setNight(!night.on), KeyT: () => { if (!night.on) return; night.torch = !night.torch; say(night.torch ? 'Torch on' : 'Torch off', 1500); } }[ev.code];
+      const once = { BracketLeft: () => weigh(-1), BracketRight: () => weigh(1), Minus: () => weigh(-1), Equal: () => weigh(1), NumpadSubtract: () => weigh(-1), NumpadAdd: () => weigh(1), KeyN: () => setNight(!night.on), KeyT: () => { if (!night.on) return; night.torch = !night.torch; say(night.torch ? 'Torch on' : 'Torch off', 1500); } }[ev.code];
       if (swim && once && ev.type === 'keydown' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) { if (!ev.repeat) once(); return; }
       const k = MOVES[ev.code]; if (!swim || !k) return;
       if (ev.type === 'keyup') { held.delete(k); ev.preventDefault(); return; }

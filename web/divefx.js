@@ -218,7 +218,8 @@ window.DiveFX = (() => {
 
   /* Music: a slow, calm loop made as it plays (Web Audio): soft chords and a few bell notes, with an echo */
   let ac = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0, turn = 1, surf = null, surfF = null, surfMix = null, deep = null, waveT = 0, musicG = null, fxG = null;
-  const vol = { m: 70, f: 70 }, gainOf = (v) => (v / 70) ** 2; // 0 to 100 on the sliders, 70 as it was
+  const vol = { m: 50, f: 50 }, gainOf = (v, k) => (v * k / 70) ** 2; // 0 to 100 on the sliders; 50 plays the music as 40 used to, the sea as 30 did
+  const MK = .8, FK = .6;
   const TOP = (w) => w ? 1400 : 9000; // the treble gone the moment you're under; depth() takes it lower as you go down
   const AIR = (w) => w ? -6 : 7, HISS = (w) => timer && !w ? 1 : 0; // out of the water: brighter, and a little hiss of spray over the waves
   function under(w) { wet = w; if (!lp) return; const t = ac.currentTime; lp.frequency.setTargetAtTime(TOP(w), t, w ? .02 : .12); lastF = 0; shelf.gain.setTargetAtTime(AIR(w), t, .12); hiss.gain.setTargetAtTime(HISS(w), t, .25); surfMix.gain.setTargetAtTime(timer && !w ? 1 : 0, t, .15); deep.gain.setTargetAtTime(timer && w ? .55 : 0, t, .2); } // waves above, a muffled roar below
@@ -272,7 +273,7 @@ window.DiveFX = (() => {
   function volumes(m, f) { // the sliders, 0 to 100: either above 0 and it plays, both at 0 and it stops
     if (m != null) vol.m = m; if (f != null) vol.f = f;
     const on = vol.m > 0 || vol.f > 0; if (on && !timer) music(true); else if (!on && timer) music(false);
-    if (musicG) { const t = ac.currentTime; musicG.gain.setTargetAtTime(gainOf(vol.m), t, .1); fxG.gain.setTargetAtTime(gainOf(vol.f), t, .1); }
+    if (musicG) { const t = ac.currentTime; musicG.gain.setTargetAtTime(gainOf(vol.m, MK), t, .1); fxG.gain.setTargetAtTime(gainOf(vol.f, FK), t, .1); }
     return { ...vol };
   }
   function music(on) {
@@ -284,7 +285,7 @@ window.DiveFX = (() => {
       // notes and their echoes all go through the water filter last, so everything still sounding changes as you go in or out
       out = ac.createGain(); low = ac.createGain(); lp = ac.createBiquadFilter(); shelf = ac.createBiquadFilter(); const mix = ac.createGain(), dl = ac.createDelay(), fb = ac.createGain();
       lp.type = 'lowpass'; lp.frequency.value = TOP(wet); shelf.type = 'highshelf'; shelf.frequency.value = 3000; shelf.gain.value = AIR(wet); dl.delayTime.value = .45; fb.gain.value = .35;
-      out.connect(mix); out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(mix); low.connect(mix); mix.connect(lp); lp.connect(shelf); musicG = ac.createGain(); fxG = ac.createGain(); musicG.gain.value = gainOf(vol.m); fxG.gain.value = gainOf(vol.f); shelf.connect(musicG); musicG.connect(ac.destination); fxG.connect(ac.destination); // music and the sea, each with its own slider
+      out.connect(mix); out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(mix); low.connect(mix); mix.connect(lp); lp.connect(shelf); musicG = ac.createGain(); fxG = ac.createGain(); musicG.gain.value = gainOf(vol.m, MK); fxG.gain.value = gainOf(vol.f, FK); shelf.connect(musicG); musicG.connect(ac.destination); fxG.connect(ac.destination); // music and the sea, each with its own slider
       const n = ac.createBuffer(1, ac.sampleRate * 6, ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const src = ac.createBufferSource(), hp = ac.createBiquadFilter(), sway = ac.createOscillator(), sg = ac.createGain(); src.buffer = n; src.loop = true; hp.type = 'highpass'; hp.frequency.value = 4500;
       const hw = ac.createGain(); hw.gain.value = .008; hiss = ac.createGain(); hiss.gain.value = 0; sway.frequency.value = .15; sg.gain.value = .006; sway.connect(sg); sg.connect(hw.gain); // rising and falling, like waves; hiss switches it on and off, so none gets through under the water

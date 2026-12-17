@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.31.5
+- The + and − keys add and take off weights, as [ and ] do.
+- Swimming at a real speed: 1.6 m/s, 3 with Shift (was 5 and 15), and diving down at 1.3 m/s, 2.5 with Shift (was 4 and 10). Walking ashore is 1.4 m/s, running 4.
+- With a mouse, a hint says to click to steer with it (the browser only allows that after a click); once steering, a hint says Esc gets your cursor back.
+- Floating after a short dip, the sky no longer turns teal: the view is drawn as under water only when your eye is below the wave you're on, not just below the flat sea level, as it is in a trough.
+
+## 1.31.4
+- An orb turns into its glowing 3D bubble only once it's in reach (10 m, was 20 m), so the glow tells you you can collect it.
+
+## 1.31.3
+- Music and the sea start at 50% on their sliders, quieter than before: music as loud as 40% used to be, the sea as 30%.
+
+## 1.31.2
+- An orb's question mark is the same colour far off as up close: white, or dark brown on the gold nudibranch orbs. It was dark from far off and flipped to white as you came near.
+
 ## 1.31.1
 - Cliffs are calmer: less contrast in their light and dark patches and streaks, and the rock grain no longer swirls.
 
