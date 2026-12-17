@@ -596,7 +596,7 @@
     box = $('gfxSet'); box.querySelector('.x').onclick = () => box.close(); box.onclick = (e) => { if (e.target === box) { const r = box.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) box.close(); } };
     for (const t of ['keydown', 'keyup']) box.addEventListener(t, e => e.stopPropagation()); // not for swimming
     $('gsN').onchange = (e) => setNight(e.target.checked);
-    for (const i of [$('gsM'), $('gsF2')]) i.oninput = () => { $(i.id + 'v').textContent = +i.value ? i.value + '%' : 'Off'; DiveFX.volumes(+$('gsM').value, +$('gsF2').value); }; // either up from 0 starts the sound; nothing plays till then
+    for (const i of [$('gsM'), $('gsF2')]) i.oninput = () => { $(i.id + 'v').textContent = +i.value ? i.value + '%' : 'Off'; sound.m = +$('gsM').value; sound.f = +$('gsF2').value; DiveFX.volumes(sound.m, sound.f); }; // both at 0 and it stops
     const tune = (o) => { Object.assign(own, o); keepOwn(); if (HD) { HD.tune(own); if (swim && view.more !== HD.weedMore) plant(); } fill(); };
     $('gsQ').onchange = (e) => { gfx = e.target.value; keepOwn(); if (swim) { undress(); dress(); swim.redo = true; } fill(); };
     $('gsR').oninput = (e) => tune({ res: +e.target.value > 100 ? 0 : +e.target.value / 100 }); // past the right end: whatever the quality uses
@@ -676,7 +676,9 @@
     if (view) view.group.scale.y = v3.exag; $('v3dExag').value = v3.exag; $('v3dExagVal').textContent = v3.exag.toFixed(1) + '×'; $('v3dDark').checked = v3.dark;
     contours(); show(); background();
   }
+  const sound = { m: 35, f: 70 }; // music and the sea are on when a dive starts; turned down in Settings, they stay as you set them till the page closes
   function startSwim(at) { // at: { lat, lon, face } to start there, else the middle of the view
+    if ($('gsM')) { $('gsM').value = sound.m; $('gsF2').value = sound.f; $('gsMv').textContent = sound.m ? sound.m + '%' : 'Off'; $('gsF2v').textContent = sound.f ? sound.f + '%' : 'Off'; DiveFX.volumes(sound.m, sound.f); }
     const v = view; if (!v || !v.base || swim) return;
     game(true);
     // In the water nearest the middle of the view, over LiDAR if there's any, facing the way the view faces
@@ -707,7 +709,7 @@
     c.position.copy(w.pos); c.fov = w.fov; c.near = w.near; c.updateProjectionMatrix();
     v.controls.target.copy(w.target); v.controls.enabled = true; v.controls.update();
     v.scene.fog = null; if (v.sea) v.sea.visible = true; background();
-    undress(); DiveFX.music(false); $('gsM').value = $('gsF2').value = 0; $('gsMv').textContent = $('gsF2v').textContent = 'Off'; // sound is off again till it's asked for
+    undress(); DiveFX.music(false); // quiet out of the water; back as it was at the next dive
    
     $('v3dHud').hidden = true; $('v3d').classList.remove('swimming'); $('v3dSwim').textContent = 'Swim'; $('v3dSwim').title = 'Swim at the surface and dive to the seabed';
     lodSoon();
@@ -1103,11 +1105,11 @@
         const l = all.filter(q => q[1] === g); if (!l.length) return '';
         const n = got(l), key = (res ? res.slug : '') + ':' + g, was = groupsWere.get(key), full = !!res && n === l.length; groupsWere.set(key, n);
         if (full && was != null && was < n) setTimeout(() => { if (swim) flash('<small>Group complete!</small><b>' + DiveFX.svg(icon, 34) + '</b> All the ' + few + ' here<small>Every kind recorded in this reserve</small>', 'gold', 4200); }, 3000);
-        if (res) { // the card holder: a slot for each kind recorded here, filled with its card as you collect it, the newest last
-          const cards = mine.filter(f => f.group === g && l.some(([q]) => q === f.name)).reverse(), step = Math.max(3, Math.min(21, (206 - 19) / Math.max(1, l.length - 1)));
-          return '<div class="stack' + (full ? ' full' : '') + (openG.has(g) ? ' open' : '') + '" data-g="' + g + '" style="--c:' + col + ';--step:' + step.toFixed(1) + 'px"><button type="button" class="lab" aria-expanded="' + openG.has(g) + '" title="Show or hide their names">' + DiveFX.svg(icon, 13) + '<u>' + name + '</u><b>' + n + '/' + l.length + (full ? ' ✓' : '') + '</b></button><span class="deck">' +
+        if (res) { // the card holder: each group's cards as you collect them, the newest last; nothing till you've found one
+          const cards = mine.filter(f => f.group === g && l.some(([q]) => q === f.name)).reverse(), step = Math.max(3, Math.min(21, (206 - 19) / Math.max(1, cards.length - 1)));
+          return '<div class="stack' + (full ? ' full' : '') + (openG.has(g) ? ' open' : '') + '" data-g="' + g + '" style="--c:' + col + ';--step:' + step.toFixed(1) + 'px"><button type="button" class="lab" aria-expanded="' + openG.has(g) + '" title="Show or hide their names">' + DiveFX.svg(icon, 13) + '<u>' + name + '</u><b>' + n + '/' + l.length + (full ? ' ✓' : '') + '</b></button>' + (cards.length ? '<span class="deck">' : '<span>') +
             cards.map((f, i) => '<a class="card' + (/rare/i.test(f.tier || '') ? ' rare' : '') + (i === cards.length - 1 && was != null && was < n ? ' new' : '') + '" href="' + esc(f.href) + '" target="_blank" rel="noopener" title="' + esc((f.common || f.name) + (f.tier ? ' · ' + f.tier : '')) + '">' + DiveFX.svg(icon, 12) + '</a>').join('') +
-            '<i class="slot"></i>'.repeat(l.length - n) + '</span>' +
+            '</span>' +
             (openG.has(g) && cards.length ? '<ol>' + cards.map(f => '<li><a href="' + esc(f.href) + '" target="_blank" rel="noopener">' + esc(f.common || f.name) + '</a>' + '<u>' + (f.pts == null ? '…' : f.pts) + '</u></li>').join('') + '</ol>' : '') + '</div>';
         }
         return '<span' + (full ? ' class="full"' : '') + '>' + (n ? '<em class="ic' + (was === 0 ? ' new' : '') + '" title="' + esc(name) + '" style="color:' + col + '">' + DiveFX.svg(icon, 14) + '</em>' : '<i style="background:' + col + '"></i>') + '<u>' + name + '</u> ' + (res ? n + '/' : '') + l.length + (full ? ' ✓' : '') + '</span>'; }).join('');

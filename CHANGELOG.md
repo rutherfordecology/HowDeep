@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.29.6
+- Music and the sea are on when a dive starts (music 35%, sea 70%). Turned down or off in Settings, they stay that way for later dives until the page is closed.
+
+## 1.29.5
+- The card holder has no empty slots: a group's cards appear one by one as you find them.
+
 ## 1.29.4
 - The card holder's big groups fan into the panel again: the empty slots had a gap after each, so a row of 26 ran out past its edge.
 
