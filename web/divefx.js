@@ -32,17 +32,17 @@ window.DiveFX = (() => {
   /* Seaweed, from what's been recorded in the reserve. Kelp, Ecklonia radiata: a stiff stalk, then a flat frond with side blades along it, in sections that bend in a wave travelling up
      the plant, so the tips snake about more than the base. One plant is 1 tall (y 0 to 1) and set to size and place per copy */
   function build(THREE, draw) { // a plant's shape from the ribbons draw(strip, range) lays out
-    const P = [], C = [], I = [];
+    const P = [], C = [], I = [], T = []; // T: across the ribbon, -1 to 1, and along it
     const strip = (pts, wid, side, shade) => { // a ribbon through pts, wid wide at each, across side(i)
       const o = P.length / 3;
       pts.forEach((c, i) => { const [sx, sy, sz] = side(i), w = wid[i] / 2, sh = shade(i / (pts.length - 1));
-        P.push(c[0] - sx * w, c[1] - sy * w, c[2] - sz * w, c[0] + sx * w, c[1] + sy * w, c[2] + sz * w); C.push(sh, sh * .96, sh * .9, sh, sh * .96, sh * .9); });
+        P.push(c[0] - sx * w, c[1] - sy * w, c[2] - sz * w, c[0] + sx * w, c[1] + sy * w, c[2] + sz * w); C.push(sh, sh * .96, sh * .9, sh, sh * .96, sh * .9); const t = i / (pts.length - 1); T.push(-1, t, 1, t); });
       for (let i = 0; i < pts.length - 1; i++) { const v = o + i * 2; I.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
     };
     const range = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
     draw(strip, range);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
-    return g;
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.computeVertexNormals(); return g;
   }
   function kelpShape(THREE) { return build(THREE, (strip, range) => {
     // the stalk: two narrow ribbons crossed, dark
@@ -117,10 +117,47 @@ window.DiveFX = (() => {
     if (!w.size) for (const [i, v] of [[0, 3], [1, 2], [5, 2], [6, 1]]) w.set(RULES[i], v); // nothing recorded (or Sea life off): what most NZ reefs have
     let sum = 0; const out = []; for (const [r, v] of w) { sum += v; out.push([sum, r]); } for (const o of out) o[0] /= sum; return out;
   }
-  function weed(THREE, wet) { // wet: the seabed's { uEye, uWetSee, uWet }, so the weed fades the same seen from above the surface
-    const CAP = 400, CELL = 3.5, R = 42;
-    const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: true, vertexColors: true }), uT = { value: 0 }, uSea = { value: 0 };
-    mat.onBeforeCompile = (sh) => {
+  /* For the new renderer, up close: kelp with more, longer blades, each drooping and ruffled along its edges */
+  const kelpFine = (THREE) => build(THREE, (strip, range) => {
+    const stalk = range(6, t => [.012 * Math.sin(t * 5), t * .44, .01 * Math.sin(t * 4)]), sw = range(6, t => .026 - t * .008);
+    strip(stalk, sw, () => [1, 0, 0], t => .4 + t * .15); strip(stalk, sw, () => [0, 0, 1], t => .4 + t * .15);
+    strip(range(18, t => [0, .42 + t * .58, Math.sin(t * 24) * .014]), range(18, t => .035 + .1 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.08)), .6)), (i) => { const a = Math.sin(i * 1.3) * .25; return [Math.cos(a), 0, Math.sin(a)]; }, t => .7 + t * .3);
+    for (let j = 0; j < 11; j++) for (const sd of [-1, 1]) {
+      const y0 = .45 + j * .044 + (sd > 0 ? .02 : 0), L = .36 * (1 - Math.abs(j - 3.6) / 9.5), zt = Math.sin(j * 2.1 + sd) * .16, r = j * 1.7 + sd;
+      strip(range(9, t => [sd * (.03 + L * .86 * t), y0 + L * (.62 * t - .62 * t * t), zt * t + Math.sin(t * 11 + r) * .016]), range(9, t => .014 + .062 * Math.pow(Math.sin(Math.PI * Math.min(1, t * .97 + .02)), .55)),
+        (i) => { const a = Math.sin(i * 1.9 + r) * .5, c = Math.cos(a); return [-sd * .45 * c, .89 * c, Math.sin(a)]; }, t => .75 + t * .35);
+    }
+  });
+  /* Stones lying about on the bottom near you, none bigger than your head. For looks: the LiDAR doesn't show them */
+  function stones(THREE, mat, more) {
+    const CAP = 420, CELL = 3, R = 26, group = new THREE.Group(), ms = [0, 1, 2].map(v => {
+      const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position, q = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i); const k = 1 + .22 * Math.sin(q.x * 2.3 + v * 5) * Math.sin(q.y * 2.9 + v) + .13 * Math.sin(q.z * 4.1 + q.x * 3 + v * 2) - .1 * Math.abs(Math.sin(q.y * 5 + q.z * 4 + v)); p.setXYZ(i, q.x * k * (1 + v * .15), q.y * k * .68, q.z * k); }
+      // its corners are shared by place, so it's smooth
+      const sum = new Map(), key = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map(n => n.toFixed(4)).join(); g.computeVertexNormals(); const n = g.attributes.normal;
+      for (let i = 0; i < p.count; i++) { const k = key(i), s = sum.get(k) || sum.set(k, new THREE.Vector3()).get(k); s.x += n.getX(i); s.y += n.getY(i); s.z += n.getZ(i); }
+      for (let i = 0; i < p.count; i++) { const s = sum.get(key(i)).clone().normalize(); n.setXYZ(i, s.x, s.y, s.z); }
+      const m = new THREE.InstancedMesh(g, mat, CAP); m.count = 0; m.frustumCulled = false; group.add(m); return m; });
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(); let at = null;
+    group.userData.step = (x, z, ground, baseY) => {
+      if (at && Math.hypot(x - at[0], z - at[1]) < 5) return; at = [x, z]; const n = [0, 0, 0];
+      for (let i = Math.floor((x - R) / CELL); i * CELL < x + R; i++) for (let j = Math.floor((z - R) / CELL); j * CELL < z + R; j++) {
+        const many = Math.floor(sm(.42, .75, .5 + .3 * Math.sin(i * .37 + 1) * Math.sin(j * .31) + .3 * (hash(i, j, 90) - .5)) * 9 * more);
+        for (let k = 0; k < many; k++) {
+          const v = Math.floor(hash(i, j, 91 + k * 5) * 3), wx = (i + hash(i, j, 92 + k * 5)) * CELL, wz = (j + hash(i, j, 93 + k * 5)) * CELL, g = ground(wx, wz); if (!g || g[0] > -.2 || n[v] >= CAP) continue;
+          const s = .035 + .15 * Math.pow(hash(i, j, 94 + k * 5), 3.2); p.set(wx, baseY(g[0], g) + s * .12, wz); e.set((hash(i, j, 95 + k * 5) - .5) * .7, hash(i, j, 96 + k * 5) * 6.28, (hash(i, j, 97 + k * 5) - .5) * .7); ms[v].setMatrixAt(n[v]++, m.compose(p, q.setFromEuler(e), sc.setScalar(s)));
+        }
+      }
+      ms.forEach((o, v) => { o.count = n[v]; o.instanceMatrix.needsUpdate = true; });
+    };
+    group.userData.redo = () => { at = null; }; group.userData.done = () => { for (const o of ms) { o.geometry.dispose(); o.dispose(); } };
+    return group;
+  }
+  function weed(THREE, wet, hd) { // hd (new renderer): { mat, more }, its own material, and how much weed. wet: the seabed's { uEye, uWetSee, uWet }, so the weed fades the same seen from above the surface
+    const CAP = hd ? 1100 : 400, LOW = hd ? 2600 : 400, // LOW: of the small kinds
+       CELL = 3.5, R = hd ? 40 + 8 * hd.more : 42;
+    const mat = hd ? hd.mat : new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: true, vertexColors: true }), uT = { value: 0 }, uSea = { value: 0 };
+    if (!hd) mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, wet, { uT, uSea });
       // Through water the weed goes dark olive first, then is lost in the water's colour: fading its dark brown straight to the water's
       // bright blue made blue plants, bluer than the sand round them. Looking down from the surface (lostTop) it stays a darker olive longer,
@@ -135,9 +172,9 @@ window.DiveFX = (() => {
         'transformed.z += cos(uT * 1.3 + ph * 1.7 - y * 5.) * .07 * k;\n' +
         'transformed.y -= abs(sw - .5) * .18 * k * k;'); // bowing as it leans
     };
-    const geos = { kelp: kelpShape(THREE), bush: bushShape(THREE), strap: strapShape(THREE), tall: tallShape(THREE), tuft: tuftShape(THREE), sheet: sheetShape(THREE), grass: grassShape(THREE) };
+    const geos = { kelp: hd ? kelpFine(THREE) : kelpShape(THREE), bush: bushShape(THREE), strap: strapShape(THREE), tall: tallShape(THREE), tuft: tuftShape(THREE), sheet: sheetShape(THREE), grass: grassShape(THREE) };
     const group = new THREE.Group(), meshes = {}, m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
-    for (const k in geos) { const ms = meshes[k] = new THREE.InstancedMesh(geos[k], mat, CAP); ms.setColorAt(0, col.setHex(0xffffff)); ms.count = 0; ms.frustumCulled = false; group.add(ms); }
+    for (const k in geos) { const ms = meshes[k] = new THREE.InstancedMesh(geos[k], mat, SMALL[k] ? LOW : CAP); ms.setColorAt(0, col.setHex(0xffffff)); ms.count = 0; ms.frustumCulled = false; group.add(ms); }
     group.userData.sea = uSea; let at = null, mix = null, seen, seenN = -1;
     group.userData.step = (x, z, t, ground, baseY, exag, kinds) => { // kinds: the sea life recorded here (sealife.js), for which seaweeds
       uT.value = t;
@@ -150,11 +187,11 @@ window.DiveFX = (() => {
         if ((cx - x) ** 2 + (cz - z) ** 2 > R * R) continue;
         const bed = sm(.45, .7, .5 + .35 * Math.sin(cx * .031 + 2) * Math.sin(cz * .027 - 1) + .15 * Math.sin((cx - cz) * .05)); // weed beds and bare patches
         if (hash(i, j, 0) > bed * .9) continue;
-        const many = 1 + Math.floor(hash(i, j, 1) * 3);
+        const many = Math.round((1 + Math.floor(hash(i, j, 1) * 3)) * (hd ? hd.more * (1 + 3.2 * sm(.62, .92, bed)) : 1)); // the new renderer: thick in the middle of a bed
         for (let k = 0; k < many * 3; k++) {
           const u = hash(i, j, 40 + k * 7), r = (mix.find(o => u <= o[0]) || mix[mix.length - 1])[1];
           if (k >= many && !SMALL[r.shape]) continue; // low turfs grow thicker
-          if (n[r.shape] >= CAP) continue;
+          if (n[r.shape] >= (SMALL[r.shape] ? LOW : CAP)) continue;
           const wx = cx + (hash(i, j, 41 + k * 7) - .5) * CELL, wz = cz + (hash(i, j, 42 + k * 7) - .5) * CELL, g = ground(wx, wz);
           if (!g || -g[0] < r.d[0] || -g[0] > r.d[1]) continue; // only under water, at the depths it grows
           let tall, wide;
@@ -166,7 +203,8 @@ window.DiveFX = (() => {
       }
       for (const k in meshes) { const ms = meshes[k]; ms.count = n[k]; ms.instanceMatrix.needsUpdate = true; ms.instanceColor.needsUpdate = true; }
     };
-    group.userData.done = () => { for (const k in geos) geos[k].dispose(); mat.dispose(); };
+    group.userData.done = () => { for (const k in geos) geos[k].dispose(); for (const k in meshes) meshes[k].dispose(); if (!hd) mat.dispose(); };
+    group.userData.redo = () => { at = null; };
     return group;
   }
 
@@ -257,5 +295,5 @@ window.DiveFX = (() => {
     for (const n of [out, low]) { n.gain.cancelScheduledValues(ac.currentTime); n.gain.setTargetAtTime(.8, ac.currentTime, .5); }
     bars(); timer = setInterval(bars, 4800); under(wet); wave();
   }
-  return { murk, weather, chop, CHOP, weed, splash, music, volumes, under, depth, chime, svg, drawIcon, playing: () => !!timer };
+  return { murk, weather, chop, CHOP, weed, stones, splash, music, volumes, under, depth, chime, svg, drawIcon, playing: () => !!timer };
 })();
