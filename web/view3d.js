@@ -734,6 +734,8 @@
     if (free(nx, nz)) { s.x = nx; s.z = nz; } else if (free(nx, s.z)) { s.x = nx; s.vz = 0; } else if (free(s.x, nz)) { s.z = nz; s.vx = 0; } else s.vx = s.vz = 0;
     const g = ground(s.x, s.z), top = g && g[0] > -SWIM.wade ? Math.max(SWIM.eye, g[0] + SWIM.tall) : SWIM.eye, floor = Math.min(top, g ? g[0] + SWIM.clear : b.lo - SEA), vd = on('fast') ? s.res ? DIVE.fast : SWIM.diveFast : SWIM.dive, lift = floats(s.h), no = on('dive') && !(g && g[0] > -SWIM.clear) && cantDive(s); // too shallow to go under, it only crouches
     if (no && now - (s.said || -1e4) > 1500) { s.said = now; say(no); }
+    if (caught && s.res && caught.h0 < -1 && s.h - caught.h0 > 1.2 && !on('up') && kg < DIVE.heavy && (s.weightTips || 0) < 2 && now - (s.weightTold || -6e4) > 6e4) { // floating off while reading a card: say what holds you down
+      s.weightTips = (s.weightTips || 0) + 1; s.weightTold = now; say('Floating up while you read? Add weights with ] or + to stay down', 5000); }
     const down = on('dive') && !no && !s.spent, up = on('up');
     // Blacked out you don't float up, you hang or sink; at the surface you stay up without trying
     const vt = s.spent ? Math.min(-.15, lift) : down ? Math.min(-.8, lift - vd) : up ? Math.max(.8, vd + lift) : s.h >= -.3 ? Math.max(1, lift, top > SWIM.eye ? (top - s.h) * 6 : 0) : lift;
@@ -1024,7 +1026,7 @@
     const k = r.kind, res = swim.res, f = finds.add(k, r.href, res && res.slug), gain = f.here, // a kind you have already still counts once in each reserve
        e = f.entry, box = $('v3dCard'), relock = document.pointerLockElement === view.renderer.domElement;
     if (swim) { const gg = ground(swim.x, swim.z); if (gg && swim.h >= -.3 && swim.h - gg[0] < SWIM.tall + .3) swim.bend = performance.now(); } // standing: bend down to pick it up
-    r.open = true; dropSprite(r); caught = r; r.relock = relock; r.side = null; r.held = false; letGo(); if (relock) document.exitPointerLock(); // the mouse is freed to use the card (its photos, its link); you can still swim on with it up
+    r.open = true; dropSprite(r); caught = r; r.h0 = swim ? swim.h : 0; r.relock = relock; r.side = null; r.held = false; letGo(); if (relock) document.exitPointerLock(); // the mouse is freed to use the card (its photos, its link); you can still swim on with it up
     const obs = r.ph ? [{ id: r.inat, ph: r.ph }, ...k.obs.filter(o => o.id !== r.inat)] : k.obs, col = L.groups[k.group][1];
     const words = () => {
       const deep = r.depth ? ', ' + r.depth + ' m down' : '';

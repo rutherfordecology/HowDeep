@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.28.5
+- If you float up more than a metre while reading a card under water, it suggests adding weights (] or +) to stay down. At most twice a dive, a minute apart, and not if you're already heavy or swimming up.
+
 ## 1.28.4
 - Whangārei Harbour Marine Reserve's two parts are named on the map where they are: Waikaraka up the harbour, and Motukaroro Passage at its mouth.
 
