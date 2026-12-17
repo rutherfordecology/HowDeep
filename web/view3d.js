@@ -836,7 +836,7 @@
      shows once you swim within reach and open it (a click, a tap or E). That's in a reserve's challenge; exploring elsewhere, they have their names on. Fish need water deep enough to swim in; the rest can be in
      the shallows or on the shore, to walk to. One placed anywhere else moves up to 25 m to the nearest place that will do. Birds float on the water, and the rest are
      under it. Through the surface, either way, you only see those within a few metres; the round map has the others. */
-  const LIFE = { see: 20, seeBirds: 120, reach: 10, solid: 10, through: 6, shore: 1.5, on: true }; // shore: how far above the sea they may be, m; solid: nearer than this, a glowing 3D bubble rather than a flat picture: the same as reach, so the glow says you can collect it
+  const LIFE = { see: 20, seeBirds: 120, reach: 10, solid: 10, fade: 4, through: 6, shore: 1.5, on: true }; // shore: how far above the sea they may be, m; solid: nearer than this, a glowing 3D bubble rather than a flat picture: the same as reach, so the glow says you can collect it
   LIFE.on = true; // always: it's the game
   let caught = null; // the marker whose card is open
   const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = seaLife()) : null;
@@ -920,7 +920,11 @@
     if (wet(x, z)) { r.x = x; r.z = z; r.g = g; return; }
     for (const far of r.group === 'bird' ? [5, 10, 15, 20, 25, 40, 60] : [5, 10, 15, 20, 25]) for (let i = 0; i < 8; i++) { const a = x + far * Math.cos(i * Math.PI / 4), b = z + far * Math.sin(i * Math.PI / 4); if (wet(a, b)) { r.x = a; r.z = b; r.g = ground(a, b); return; } }
   }
-  const dropSolid = (r) => { if (r.ball) { view.scene.remove(r.ball); r.ball = null; } };
+  const dropSolid = (r) => { if (r.ball) { view.scene.remove(r.ball); r.ball.traverse(o => { if (o.material && o.material.userData.own) o.material.dispose(); }); r.ball = null; } };
+  function fadeable(b) { // its own copies of the shared materials, to fade it in by
+    b.traverse(o => { if (!o.material || o.material.userData.own) return; const m = o.material.clone(); m.userData = { own: true, a: m.uniforms && m.uniforms.uA ? m.uniforms.uA.value : 1 }; o.material = m; }); return b;
+  }
+  function fadeTo(b, a) { b.traverse(o => { const m = o.material; if (!m || !m.userData.own) return; if (m.uniforms && m.uniforms.uA) m.uniforms.uA.value = m.userData.a * a; else m.opacity = a; }); }
   const dropName = (r) => { if (r.lab) { view.scene.remove(r.lab); r.lab.material.map.dispose(); r.lab.material.dispose(); r.lab = null; } };
   function nameTag(t) { // a species' name on a dark plate, facing you
     const c = document.createElement('canvas'), g = c.getContext('2d'), font = '600 40px system-ui, sans-serif'; g.font = font;
@@ -961,19 +965,21 @@
       r.sp.position.set(r.x, standY(r.h, g), r.z);
       const close = r.far < LIFE.reach, shows = across ? Math.max(0, Math.min(1, (lim - r.far) / 1.5)) : 1, // through the surface, it grows as you near it
         size = Math.max(.001, shows) * Math.max(bird ? 24 * r.far / pxPerM : 0, (r.open ? .9 : 1.25) * (r.group === 'nudi' ? 1.2 : 1)) * (close && !r.open ? 1.12 + Math.sin(now / 260) * .05 : 1); r.sp.scale.setScalar(size);
-      const solidNow = r.far < LIFE.solid + (r.near ? 1 : 0); // a little slack, so it doesn't flick between the two
-      const mk = r.open ? '@' + r.group : solidNow ? '' : !s.res ? ' ' : '?'; // ? until you open it, then the icon of its group (up close, inside the bubble)
-      if (solidNow === r.near && mk !== r.mk) { r.mk = mk; r.sp.material.map = face(L.groups[r.group][1], mk); r.sp.material.needsUpdate = true; }
+      // From LIFE.solid + fade metres in, the 3D bubble fades in over the flat picture; inside LIFE.solid it's all bubble
+      const solidNow = r.far < LIFE.solid + LIFE.fade + (r.near ? 1 : 0), inside = r.far < LIFE.solid, fa = Math.max(0, Math.min(1, (LIFE.solid + LIFE.fade - r.far) / LIFE.fade));
+      const mk = r.open ? '@' + r.group : inside ? '' : !s.res ? ' ' : '?'; // ? until you open it, then the icon of its group (up close, inside the bubble)
+      if (mk !== r.mk) { r.mk = mk; r.sp.material.map = face(L.groups[r.group][1], mk); r.sp.material.needsUpdate = true; }
       if (solidNow !== r.near) {
-        r.near = solidNow; r.mk = mk; r.sp.material.map = face(L.groups[r.group][1], mk); r.sp.material.needsUpdate = true;
-        if (solidNow) { r.ball = solid(L.groups[r.group][1], r.open, !s.res || r.open); view.scene.add(r.ball); } else dropSolid(r);
+        r.near = solidNow;
+        if (solidNow) { r.ball = fadeable(solid(L.groups[r.group][1], r.open, !s.res || r.open)); view.scene.add(r.ball); } else dropSolid(r);
       }
+      if (r.ball) fadeTo(r.ball, fa * fa * (3 - 2 * fa));
       if (r.ball) { // it faces you, swinging from side to side to show it's solid
         r.ball.position.copy(r.sp.position); r.ball.scale.setScalar(size / 1.25);
         r.ball.userData.glyph.rotation.y = Math.atan2(s.x - r.x, s.z - r.z) + Math.sin(now / 900 + r.N) * (r.open ? .25 : .7);
       }
       const ns = r.vis = nightSee(r, s); if (r.ball) r.ball.visible = ns > .15;
-      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / Math.max(6, see * .4))) * shows * (r.open ? .6 : 1) * (r.near && r.group !== 'nudi' && !r.open ? .55 : 1) * ns;
+      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / Math.max(6, see * .4))) * shows * (r.open ? .6 : 1) * (r.group !== 'nudi' && !r.open ? 1 - .45 * fa : 1) * ns;
       if (!s.res && r.far < 60) named.push([r, size, shows]); else dropName(r);
       if (close && ns > .15 && !r.open && r.far < nd && onScreen(r) && !hiddenBy(r)) { nd = r.far; near = r; }
     }
@@ -1009,7 +1015,7 @@
     open(best, L); return true;
   }
   let sayT = 0;
-  function say(t, ms = 1800) { const e = $('v3dSay'); e.textContent = t; e.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { e.hidden = true; }, ms); }
+  function say(t, ms = 1800) { const e = $('v3dSay'); e.textContent = t; e.classList.toggle('left', !$('v3dCard').hidden); e.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { e.hidden = true; }, ms); }
   let popT = 0;
   function flash(html, cls, ms) { // big, for a moment
     const p = $('v3dPop'); p.className = 'v3d-pop ' + cls; p.innerHTML = html;
@@ -1250,6 +1256,7 @@
   const FINE = matchMedia('(hover: hover) and (pointer: fine)'); let lockedAt = 0;
   document.addEventListener('pointerlockchange', () => { lockedAt = document.pointerLockElement ? performance.now() : 0; });
   function lockHint(now) {
+    const sy = $('v3dSay'), side = !$('v3dCard').hidden; if (sy.classList.contains('left') !== side) sy.classList.toggle('left', side); // tips go beside the card, not behind it
     const el = $('v3dLock'), on = !!document.pointerLockElement, t = on ? 'Esc: get your cursor back' : 'Click to steer with the mouse';
     const hide = !swim || !FINE.matches || !!caught || on && now - lockedAt > 5000; if (el.hidden !== hide) el.hidden = hide; if (el.textContent !== t) el.textContent = t;
   }
@@ -1296,7 +1303,7 @@
     cv.addEventListener('pointerdown', ev => { if (swim && !drag) { drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, far: 0 }; if (document.pointerLockElement !== cv) try { cv.setPointerCapture(ev.pointerId); } catch (e) {} } });
     cv.addEventListener('pointermove', ev => {
       if (!swim) return;
-      if (document.pointerLockElement === cv) { turn(ev.movementX, ev.movementY, .0022); return; }
+      if (document.pointerLockElement === cv) { turn(ev.movementX, ev.movementY, .0012); return; }
       if (!drag || ev.pointerId !== drag.id) return;
       const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag.x = ev.clientX; drag.y = ev.clientY; drag.far += Math.hypot(dx, dy); turn(-dx, -dy, .004); // the scene follows the drag
     });

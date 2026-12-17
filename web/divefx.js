@@ -243,10 +243,13 @@ window.DiveFX = (() => {
       o.connect(og); og.connect(f); o.start(t); o.stop(t + len + .1);
     }
   }
-  /* A new find: a bell with its overtones, higher the more points it's worth */
+  /* A new find: higher the more points it's worth, in the music's own sound: a bell (Slow Swell), a square-wave run (Pixel Reef), a fast arpeggio (Tide Pulse) */
   function chime(pts) {
     if (!timer) return;
     const step = Math.min(10, Math.round(Math.log2(Math.max(1, pts)) * 1.5)), m = 69 + key + [0, 2, 5, 7, 9][step % 5] + 12 * Math.floor(step / 5), t = ac.currentTime + .02;
+    const r = 74 + key + (step >= 5 ? 12 : 0), top = r + [0, 4, 7, 9, 12][step % 5]; // the key's own chord, up to a note higher the more it's worth
+    if (style === 'pixel') { [0, 4, 7].forEach((d, i) => tone(r + d, t + i * .055, .12, .05, 'square', low, .002)); tone(top + 12, t + .17, .35, .04, 'square', low, .002); return; } // a quick square-wave run up
+    if (style === 'pulse') { [-12, -5, 0, 4, 7].forEach((d, i) => tone(r + d, t + i * .07, .3, .07, 'sawtooth', arpF, .004)); tone(top, t + .35, .6, .07, 'sawtooth', arpF, .004); return; } // a fast arpeggio through the tide filter
     tone(m, t, 2.4, .09, 'sine'); tone(m + 12, t, 1.8, .045, 'sine'); tone(m + 19, t, 1.3, .03, 'sine'); tone(m + 24, t, .9, .02, 'sine');
   }
   /* Three kinds of music, each a bar of 4.8 s on the same chords and key changes:
@@ -256,16 +259,28 @@ window.DiveFX = (() => {
   const STYLES = { swell: 'Slow Swell', pixel: 'Pixel Reef', pulse: 'Tide Pulse' };
   let style = 'swell', tune = 0, arpF = null;
   const PENTA = [0, 2, 4, 7, 9];
-  function pixelBar(t, ch) {
-    const step = .3, root = ch[0];
+  /* Pixel Reef: I–V–vi–IV over and over, in one key, with a four-bar tune made once and repeated; every fourth time round, its last
+     bar is made again, so it mostly repeats but doesn't wear out. Bass and ticks the same each time */
+  const POP = [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], MAJ = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
+  let motif = null, rhythm = null, loops = 0;
+  function tuneBar(c) { // one bar's tune: chord notes on the beats, steps of the scale between
+    let at = MAJ.indexOf(c[0] % 12) >= 0 ? MAJ.indexOf(c[0] % 12) : 0;
+    return rhythm.map(([on, long], i) => { if (!on) return null;
+      if (i % 4 === 0) { const want = c[Math.floor(Math.random() * 3)] % 12; at = MAJ.findIndex((m, k) => k >= 2 && m % 12 === want); if (at < 0) at = 4; }
+      else at = Math.max(0, Math.min(MAJ.length - 1, at + [-1, -1, 1, 1, 2, -2][Math.floor(Math.random() * 6)]));
+      return [MAJ[at], long]; });
+  }
+  function pixelBar(t, n) {
+    const step = .3, k = (n % 4), base = 62 + key, c = POP[k]; // D, as the other two
+    if (!motif) { rhythm = Array.from({ length: 16 }, (_, i) => [i % 4 === 0 || Math.random() < .55, Math.random() < .2]); motif = POP.map(tuneBar); loops = 0; }
+    if (k === 0 && n > 0 && ++loops % 4 === 0) motif[3] = tuneBar(POP[3]); // a new ending now and then
     for (let i = 0; i < 16; i++) { // eighths at 100 a minute
       const at = t + i * step;
-      tone((i % 2 ? root : root - 12) - 12, at, step * .9, .07, 'triangle', low, .005); // the bass, jumping octaves
+      tone(base + c[0] - (i % 2 ? 24 : 36), at, step * .9, .07, 'triangle', low, .005); // the bass, jumping octaves
       if (i % 2) tick(at, .05, .05 + (i % 4 === 3 ? .03 : 0));
-      if (Math.random() < .72) { tune = Math.max(0, Math.min(9, tune + [-2, -1, -1, 1, 1, 2, 0][Math.floor(Math.random() * 7)])); // the tune wanders a step or two
-        const m = ch[0] + 12 + PENTA[tune % 5] + 12 * Math.floor(tune / 5); tone(m, at, step * (Math.random() < .25 ? 1.8 : .8), .022, 'square', low, .004); }
+      const q = motif[k][i]; if (q) tone(base + 12 + q[0], at, step * (q[1] ? 1.8 : .8), .022, 'square', low, .004);
+      if (i % 4 === 2) for (const m of c) tone(base + m, at, step * .5, .006, 'square', low, .003); // the chord, a short stab off the beat
     }
-    if (bar % 4 === 0) for (let j = 0; j < 4; j++) tone(ch[j % 3 + 1] + 24, t + 4.2 + j * .06, .1, .012, 'square', low, .002); // a quick chirp up at the end of a phrase
   }
   function pulseBar(t, ch) {
     const notes = [...ch, ...ch.map(m => m + 12), ch[0] + 24], seq = [...notes, ...notes.slice(1, -1).reverse()], step = 4.8 / 24;
@@ -274,9 +289,9 @@ window.DiveFX = (() => {
     bass(ch[0] - 12, t, 4.9);
   }
   function bars() {
-    if (bar && bar % 16 === 0 && Math.random() < .6) { if (Math.random() < .2) turn = -turn; key = ((key + 7 * turn) % 12 + 17) % 12 - 5; } // now and then, a step round the circle of fifths (mostly on the same way round), kept within -5..6 so it doesn't drift up or down
+    if (style !== 'pixel' && bar && bar % 16 === 0 && Math.random() < .6) { if (Math.random() < .2) turn = -turn; key = ((key + 7 * turn) % 12 + 17) % 12 - 5; } // now and then, a step round the circle of fifths (mostly on the same way round), kept within -5..6 so it doesn't drift up or down
     const t = ac.currentTime + .05, ch = CHORDS[bar++ % CHORDS.length].map(m => m + key);
-    if (style === 'pixel') return pixelBar(t, ch); if (style === 'pulse') return pulseBar(t, ch);
+    if (style === 'pixel') return pixelBar(t, bar - 1); if (style === 'pulse') return pulseBar(t, ch);
     bass(ch[0] - 12, t, 4.9);
     for (const m of ch) { tone(m - 12, t, 5.6, .035, 'sine'); tone(m, t, 5.4, .02, 'sine'); tone(m + 12, t, 4.6, .006, 'sine'); }
     for (let i = 0; i < 4; i++) if (Math.random() < .55) tone(BELLS[Math.floor(Math.random() * BELLS.length)] + key, t + i * 1.2 + Math.random() * .2, 1.8, .05, 'sine');

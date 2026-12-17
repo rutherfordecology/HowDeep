@@ -17,10 +17,10 @@
 window.ReefGL = (() => {
   const OVER = 2, CAST = 3; // layers: drawn last; casts a shadow
   const TIERS = {
-    low: { scale: .6, dpr: 1, msaa: 0, shadow: 0, rays: 8, ao: 0, weed: .55, flecks: 900, tri: 0 },
-    medium: { scale: .75, dpr: 1, msaa: 2, shadow: 1024, rays: 10, ao: 6, weed: .8, flecks: 1500, tri: 0 },
-    high: { scale: 1, dpr: 1, msaa: 4, shadow: 2048, rays: 16, ao: 8, weed: 1, flecks: 2200, tri: 1 },
-    ultra: { scale: 1, dpr: 2, msaa: 4, shadow: 4096, rays: 28, ao: 14, weed: 1.35, flecks: 3000, tri: 1 },
+    low: { scale: .6, dpr: 1, msaa: 0, shadow: 0, rays: 6, ao: 0, weed: .55, flecks: 900, tri: 0 },
+    medium: { scale: .75, dpr: 1, msaa: 2, shadow: 1024, rays: 7, ao: 6, weed: .8, flecks: 1500, tri: 0 },
+    high: { scale: 1, dpr: 1, msaa: 4, shadow: 2048, rays: 11, ao: 8, weed: 1, flecks: 2200, tri: 1 },
+    ultra: { scale: 1, dpr: 2, msaa: 4, shadow: 4096, rays: 18, ao: 14, weed: 1.35, flecks: 3000, tri: 1 },
   };
   const TILE = 8, // metres across the patch of waves
     SUN = [-.566, .6, -.566]; // where the sun is: the north-west, as for the map's shading
@@ -307,11 +307,11 @@ window.ReefGL = (() => {
       #endif
       void main() {
         float z = texture2D(uD, vUv).r; vec3 p = viewAt(vUv, z), vd = normalize(p), dir = normalize(mat3(uViewI) * vd); float L = z >= 1. ? 1e4 : length(p), ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), ao = 1.;
-        vec2 eg = (vUv - .5) * 2.; float side = smoothstep(.35, 1.1, length(eg * vec2(1., .8))); // toward the edges of the view, fewer samples: you look at the middle
+        vec2 eg = (vUv - .5) * 2.; float side = smoothstep(.5, .85, length(eg * vec2(.75, 1.))); // an oval in the middle at full quality, wider than tall; past it, fewer samples, falling off fast
         #if AO > 0
           if (z < 1. && L < 45.) {
             vec3 ex = viewAt(vUv + vec2(uPx.x, 0.), texture2D(uD, vUv + vec2(uPx.x, 0.)).r) - p, wx = p - viewAt(vUv - vec2(uPx.x, 0.), texture2D(uD, vUv - vec2(uPx.x, 0.)).r), ny = viewAt(vUv + vec2(0., uPx.y), texture2D(uD, vUv + vec2(0., uPx.y)).r) - p, sy = p - viewAt(vUv - vec2(0., uPx.y), texture2D(uD, vUv - vec2(0., uPx.y)).r);
-            vec3 n = normalize(cross(abs(ex.z) < abs(wx.z) ? ex : wx, abs(ny.z) < abs(sy.z) ? ny : sy)); float rad = .75, o = 0., sr = min(.12, rad / -p.z * .6); int na = int(ceil(float(AO) * mix(1., .4, side)));
+            vec3 n = normalize(cross(abs(ex.z) < abs(wx.z) ? ex : wx, abs(ny.z) < abs(sy.z) ? ny : sy)); float rad = .75, o = 0., sr = min(.12, rad / -p.z * .6); int na = int(ceil(float(AO) * mix(1., .25, side)));
             for (int i = 0; i < AO; i++) { if (i >= na) break; float f = (float(i) + .5) / float(na), a = float(i) * 2.4 + ig * 6.2832; vec2 q = vUv + vec2(cos(a), sin(a) * uPx.y / uPx.x) * sr * sqrt(f); vec3 e = viewAt(q, texture2D(uD, q).r) - p; float l2 = dot(e, e); o += max(0., dot(e, n) - .02 + p.z * .0015) / (l2 + .05) * max(0., 1. - l2 / (rad * rad * 2.2)); }
             ao = mix(1., max(0., 1. - o * 1.15 / float(na)), exp(-L / 22.));
           }
@@ -319,7 +319,7 @@ window.ReefGL = (() => {
         vec3 sum = vec3(0.);
         if (uUnder > .5 && uOver < .98) {
           #if RAYS > 0
-          float far = min(L, min(uSee * .9, 26.)); if (dir.y > 0.) far = min(far, (uSea - uCam.y) / dir.y); int nr = int(ceil(float(RAYS) * mix(1., .4, side))); float st = far / float(nr), g = dot(dir, uSunW), ph = .22 + .9 * pow(max(g, 0.), 3.) + 1.4 * pow(max(g, 0.), 22.);
+          float far = min(L, min(uSee * .9, 26.)); if (dir.y > 0.) far = min(far, (uSea - uCam.y) / dir.y); int nr = int(ceil(float(RAYS) * mix(1., .12, side))); float st = far / float(nr), g = dot(dir, uSunW), ph = .22 + .9 * pow(max(g, 0.), 3.) + 1.4 * pow(max(g, 0.), 22.);
           for (int i = 0; i < RAYS; i++) { if (i >= nr) break; float t = (float(i) + ig) * st; vec3 q = uCam + dir * t; float d = uSea - q.y; vec2 u = q.xz + uSunW.xz / uSunW.y * d;
             float c = texture2DLodEXT(uCaus, u / 19., 3.1).r * .6 + texture2DLodEXT(uCaus, mat2(.8, .6, -.6, .8) * u / 41., 2.6).r * .4; c = pow(max(0., c - .62), 1.7) * 1.5;
             #ifdef SHADOWS

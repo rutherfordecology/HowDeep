@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.34.3
+- An orb fades into its 3D bubble over the last 4 m before it's in reach (14 m to 10 m), instead of switching at once.
+
+## 1.34.2
+- Steering with the mouse turns about half as fast.
+
+## 1.34.1
+- Tips in a dive (weights, head up and the like) are in a bubble with a yellow frame, in front of everything, and with a card up they go to the left of it (on a phone, at the top) instead of behind it.
+
+## 1.34.0
+- The sound for a new find matches the music: a bell in Slow Swell, a quick square-wave run in Pixel Reef, a fast arpeggio in Tide Pulse, all in the music's key.
+- Pixel Reef goes round I–V–vi–IV in one key, with a four-bar tune that repeats; every fourth time round its last bar is new. A short chord stab off the beat.
+
+## 1.33.3
+- A Dive Challenge starts where the most sea life has been recorded, far more often: the sighting it starts near is picked by how many others are within 100 m (squared), so at Cathedral Cove it's the bays by the cove rather than off the islands.
+
+## 1.33.2
+- Choose another reserve has a yellow edge on its left, as the reserves have in the front page's list.
+- Sunbeams take fewer samples still: 6, 7, 11 and 18 at low, medium, high and ultra (were 8, 10, 16, 28), full in an oval in the middle of the view, falling off fast past it to an eighth at the edges (the shade in hollows to a quarter).
+
 ## 1.33.1
 - Smoother: the sunbeams and the shade in hollows take fewer samples toward the edges of the view (down to 40% in the corners), where you're not looking. Auto quality no longer tries a step again that was too slow, every 20 s: each change of step rebuilt the shaders, a jolt.
 
