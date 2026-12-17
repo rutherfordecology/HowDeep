@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.29.1
+- The Night dive switch in Settings works: it was greyed out, as the settings were made before the dive's renderer had started.
+
 ## 1.29.0
 - The Dive Challenge's panel is a card holder: each group (fish, shellfish and so on) has a row of empty slots, one for every kind recorded in the reserve, and each card you collect drops into its slot, newest last, with a gold edge if it's rare. Big groups fan their cards out to fit. Point at a card for its name; click a group for its names and points.
 - Night dives: sea life outside the torch's beam is much harder to see. By moonlight only shallow finds close by show, faintly. Far-off ones fade away instead of showing as black blobs.

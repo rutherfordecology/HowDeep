@@ -595,7 +595,7 @@
       '<p class="now" id="gsNow"></p><button type="button" class="btn" id="gsReset">Reset graphics</button></dialog>');
     box = $('gfxSet'); box.querySelector('.x').onclick = () => box.close(); box.onclick = (e) => { if (e.target === box) { const r = box.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) box.close(); } };
     for (const t of ['keydown', 'keyup']) box.addEventListener(t, e => e.stopPropagation()); // not for swimming
-    $('gsN').disabled = !HD; $('gsN').onchange = (e) => setNight(e.target.checked); if (HD) { const m = HD.night(night.on); $('gsNs').textContent = 'Tonight: ' + MOONS[Math.round(m.phase * 8) % 8].toLowerCase() + ', ' + Math.round(m.lit * 100) + '% lit'; night.moon = m; } else $('gsNs').textContent = 'Needs a quality other than Original look';
+    $('gsN').onchange = (e) => setNight(e.target.checked);
     for (const i of [$('gsM'), $('gsF2')]) i.oninput = () => { $(i.id + 'v').textContent = +i.value ? i.value + '%' : 'Off'; DiveFX.volumes(+$('gsM').value, +$('gsF2').value); }; // either up from 0 starts the sound; nothing plays till then
     const tune = (o) => { Object.assign(own, o); keepOwn(); if (HD) { HD.tune(own); if (swim && view.more !== HD.weedMore) plant(); } fill(); };
     $('gsQ').onchange = (e) => { gfx = e.target.value; keepOwn(); if (swim) { undress(); dress(); swim.redo = true; } fill(); };
@@ -609,6 +609,7 @@
     fill(); box.showModal();
   }
   function fill() {
+    $('gsN').disabled = !HD; $('gsN').checked = night.on; $('gsN').parentNode.classList.toggle('off', !HD); if (HD) { const m = HD.night(night.on); $('gsNs').textContent = 'Tonight: ' + MOONS[Math.round(m.phase * 8) % 8].toLowerCase() + ', ' + Math.round(m.lit * 100) + '% lit'; night.moon = m; } else $('gsNs').textContent = 'Needs a quality other than Original look';
     const none = gfx === 'original' || !!swim && !HD, low = !none && HD && HD.tier === 'low';
     $('gsQ').value = gfx; $('gsR').value = own.res ? own.res * 100 : 105; $('gsRv').textContent = own.res ? Math.round(own.res * 100) + '%' : 'Set by quality'; $('gsW').value = own.weed * 100; $('gsWv').textContent = Math.round(own.weed * 100) + '%';
     $('gsS').checked = own.shadows && !low; $('gsB').checked = own.beams; $('gsF').checked = own.fps;
