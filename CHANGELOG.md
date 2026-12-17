@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.28.4
+- Whangārei Harbour Marine Reserve's two parts are named on the map where they are: Waikaraka up the harbour, and Motukaroro Passage at its mouth.
+
 ## 1.28.3
 - The pink areas where LINZ's LiDAR reaches, and their line in the key, show only when exploring outside the reserves.
 

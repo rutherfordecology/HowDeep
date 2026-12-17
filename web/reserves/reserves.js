@@ -108,6 +108,15 @@ const mrInRing = (x, y, r) => { let o = false; for (let i = 0, j = r.length - 1;
 let mrSurveyP = null;
 const mrSurveys = () => mrSurveyP || (mrSurveyP = fetch(HD_ROOT + 'surveys.json').then(r => r.json()).then(j => j.rings.map(ring => {
   const ll = []; for (let i = 0, x = 0, y = 0; i < ring.length; i += 2) { x += ring[i]; y += ring[i + 1]; ll.push([x / 1000, y / 1000]); } return ll; })).catch(() => []));
+/* Reserves in parts far apart, each part named where it is: west to east. Others: their own name at their own point */
+const MR_PARTS = { 'whangarei-harbour': ['Waikaraka', 'Motukaroro Passage'] };
+function mrSpots(r) {
+  const names = MR_PARTS[r.slug], mid = (g) => { const xs = g.map(p => mrEast(p[0])), ys = g.map(p => p[1]); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; };
+  if (!names || r.rings.length < names.length) return [{ lat: r.lat, lon: r.lon, name: r.short }];
+  const cs = r.rings.map(mid), lo = Math.min(...cs.map(c => c[0])), hi = Math.max(...cs.map(c => c[0])), groups = names.map(() => []);
+  r.rings.forEach((g, i) => groups[Math.min(names.length - 1, Math.floor((cs[i][0] - lo) / ((hi - lo) || 1) * names.length))].push(g));
+  return names.map((name, i) => { if (!groups[i].length) return null; const [lon, lat] = mid(groups[i].flat()); return { lat, lon, name }; }).filter(Boolean);
+}
 async function mrDrawAll(map, list, opts = {}) {
   const survey = await mrSurveys(), layer = L.featureGroup(), lidar = new Set();
   if (opts.lidarLayer !== false) for (const ll of survey) L.polygon(ll.map(([x, y]) => [y, x]), { pane: opts.pane, color: '#ff3d7f', weight: 2, fillOpacity: .45, interactive: false }).addTo(layer);
@@ -120,8 +129,8 @@ async function mrDrawAll(map, list, opts = {}) {
     r.poly = L.polygon(r.rings.map(g => g.map(([x, y]) => [y, mrEast(x)])), { pane: opts.pane, color: lid ? '#ffd23f' : '#fff', opacity: lid ? 1 : .5, weight: 2, fillOpacity: lid ? .12 : .05, dashArray: '6 4' })
       .on('click', (e) => { if (map.getZoom() < 12 || document.body.classList.contains('game')) go(e); }).addTo(layer); // in the game a click is always for the reserve
     // The ones you can dive have their names on; the rest are faded, named when you point at one
-    L.circleMarker([r.lat, r.lon], { pane: opts.pane, radius: lid ? 7 : 4, color: lid ? '#111' : '#6b757c', weight: lid ? 1.5 : 1, fillColor: lid ? '#ffd23f' : '#d5dbde', fillOpacity: lid ? 1 : .75 }).on('click', go)
-      .bindTooltip(esc(r.short) + (lid ? '' : ' · no dive yet'), { permanent: lid, direction: 'right', offset: [8, 0], className: 'mrlabel' + (lid ? '' : ' faded'), interactive: lid }).addTo(layer).getTooltip().on('click', go); // the name is a way in too
+    for (const s of mrSpots(r)) L.circleMarker([s.lat, s.lon], { pane: opts.pane, radius: lid ? 7 : 4, color: lid ? '#111' : '#6b757c', weight: lid ? 1.5 : 1, fillColor: lid ? '#ffd23f' : '#d5dbde', fillOpacity: lid ? 1 : .75 }).on('click', go)
+      .bindTooltip(esc(s.name) + (lid ? '' : ' · no dive yet'), { permanent: lid, direction: 'right', offset: [8, 0], className: 'mrlabel' + (lid ? '' : ' faded'), interactive: lid }).addTo(layer).getTooltip().on('click', go); // the name is a way in too
   }
   layer.addTo(map);
   // Names that would land on each other: north to south, each to the right, else the left, else hidden till you zoom in or point at its dot
