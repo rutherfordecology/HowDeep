@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.28.0
+- The game is the quickest thing to get to. The big yellow Dive Challenge button takes you straight into the water, in the reserve that's open, else the one you dived in last, else any. The start panel lists every reserve you can dive in, and pressing one dives there.
+- The extras are out of the way: the species list is folded up until you open it or pick a kind on the map, a reserve's 3D model is a small button under its dive, and Explore outside the reserves is a link at the bottom of the start panel.
+- Other reserves goes back to the start panel and its list.
+
 ## 1.27.0
 - Night dives: N, or Night dive in the settings, turns night on and off. It's dark but for the moon, which is as it is tonight (its phase, lit from the left while it's waxing, as seen from New Zealand), with stars when the sky's clear. You have a torch (T turns it off and on): its beam lights the seabed, the seaweed and the specks in the water, losing its red the further it goes. Below about 8 m, sea life shows only in the torch's beam; shallower, it shows faintly by moonlight.
 - Bonus points in the Dive Challenge: 4 new finds in a row from one group (4 fish, 4 seaweeds) is +5, and 4 in a row from 4 different groups is +5. Each reserve keeps its own run, and it starts again after a bonus. Bonuses count in your dive's points but not yet on the leaderboards.

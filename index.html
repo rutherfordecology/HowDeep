@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=1.27.0">
+<link rel="stylesheet" href="howdeep.css?v=1.28.0">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -32,15 +32,22 @@
 .err { color: #b3261e; }
 @media (min-width: 761px) { .leaflet-top.leaflet-left { left: 404px; } }
 .mrbar { position: fixed; z-index: 1001; top: calc(var(--safe-t, 0px) + 12px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
-  padding: 9px 18px; background: linear-gradient(90deg, #0b3a53, #12668a); color: #fff; font: 600 15px var(--font); text-decoration: none; letter-spacing: .01em;
-  box-shadow: 0 2px 10px rgba(0,0,0,.35); border-radius: 999px; white-space: nowrap; }
-.mrbar:hover { background: linear-gradient(90deg, #0e4664, #1678a2); }
-.mrbar-dot { width: 10px; height: 10px; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 0 3px rgba(255,210,63,.3); }
-.mrbar-go { font-size: 17px; transition: transform .15s; } .mrbar:hover .mrbar-go { transform: translateX(3px); }
+  padding: 12px 26px; min-height: 52px; border: 0; background: #ffd23f; color: #10232e; font: 700 19px var(--font); cursor: pointer;
+  box-shadow: 0 3px 14px rgba(0,0,0,.45); border-radius: 999px; white-space: nowrap; }
+.mrbar:hover, .divecta:hover { background: #ffdf75; } .mrbar small, .divecta small { font: 500 13.5px var(--font); }
+.mrbar:disabled, .divecta:disabled, .dives button:disabled { cursor: progress; opacity: .85; }
+.divecta { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 50px; border: 0; background: #ffd23f; color: #10232e; font: 700 17px var(--font); cursor: pointer; }
+#diveSlot { margin: 10px 0; } #diveSlot #diveBtn { width: 100%; min-height: 50px; font-size: 17px; font-weight: 700; } #diveSlot #diveBtn:not(:disabled) { background: #ffd23f; color: #10232e; } #diveSlot #diveBtn:not(:disabled):hover { background: #ffdf75; }
+.dives { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
+.dives button { min-height: 40px; padding: 4px 9px; border: 0; border-left: 4px solid #ffd23f; background: var(--base); color: #fff; font: 600 13.5px/1.2 var(--font); text-align: left; cursor: pointer; } .dives button:hover { background: var(--base-2); }
+/* the extras: there, but folded away behind the game */
+#spFold { margin-top: 10px; border-top: 1px solid var(--rule); } #spFold:has(> #areaSp[hidden]) { display: none; }
+#spFold > summary { padding: 9px 0; font: 600 13.5px var(--font); color: var(--grey); cursor: pointer; } #spFold > summary:hover { color: var(--text); }
+#gameHome .more-link { border: 0; background: none; padding: 6px 0; color: var(--grey); font: 500 13px var(--font); text-decoration: underline; cursor: pointer; } #gameHome .more-link:hover { color: var(--text); }
 @media (min-width: 761px) and (max-width: 1100px) { .busy { bottom: calc(72px + var(--bar-h, 0px)); } }
-@media (max-width: 1100px) { .mrbar { top: auto; bottom: calc(var(--safe-b, 0px) + 14px); font-size: 14px; padding: 8px 14px; } }
-@media (max-width: 760px) { .mrbar { display: none; } }
-@media (min-width: 761px) { #mrBtn { display: none; } #shareBtn { grid-column: 1 / -1; } } /* one marine reserves button: the bar, or on phones the panel's */
+@media (max-width: 1100px) { .mrbar { top: auto; bottom: calc(var(--safe-b, 0px) + 14px); } }
+@media (max-width: 760px) { .mrbar { display: none; } } /* on phones it's in the panel */
+@media (min-width: 761px) { .divecta { display: none; } }
 .mrtag { display: inline-block; margin: 12px 0 4px; padding: 3px 9px; background: #ffd23f; color: #17242c; border-radius: 3px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .aname { font-size: 19px; line-height: 1.2; margin: 2px 0 4px; }
 .facts { font-size: 13px; color: var(--grey); line-height: 1.45; margin: 0 0 6px; } .facts a { color: inherit; }
@@ -81,7 +88,9 @@
   .panel:not(.open) #chart { height: 110px; margin-top: 4px; } .panel:not(.open) #profile .btn { min-height: 32px; }
   /* an area or reserve: its name, 3D, and what's recorded there in one row to swipe along */
   .panel:not(.open)[data-view=area] #areaBox { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; }
-  .panel:not(.open) :is(.facts, #aTouch, #aOther) { display: none; }
+  .panel:not(.open) :is(.facts, #aTouch) { display: none; }
+  .panel:not(.open) #areaBox.res #a3d, .panel:not(.open):not([data-view=sp]) #spFold, .panel:not(.open) #spFold > summary { display: none; } .panel:not(.open) #spFold { margin: 0; border: 0; }
+  .panel:not(.open) #diveSlot { grid-column: 1 / -1; order: 1; margin: 8px 0 0; } .panel:not(.open) #areaBox .mrtag { display: none; } .panel:not(.open) #diveSlot #diveBtn { width: 100%; min-height: 46px; }
   .panel:not(.open) #areaBox :is(.aname, .sub) { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .panel:not(.open) #areaBox .aname { font-size: 14.5px; line-height: 1.15; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .panel:not(.open) #areaBox .btns { margin: 0; } .panel:not(.open) #areaBox .btn { min-height: 34px; flex: none; }
   .panel:not(.open) #areaBox .note { grid-column: 1 / -1; margin: 4px 0 0; }
@@ -108,7 +117,7 @@
 /* The game first: until you choose to explore, only the reserves and the game's own panel */
 body.game .tools, body.game #spot, body.game #profHome, body.game #layers, body.game .leaflet-draw, body.game #pbar, body.game #cursor { display: none !important; }
 body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
-#gameHome p { margin: 8px 0; line-height: 1.45; } #gameHome .btn { margin-top: 10px; width: 100%; }
+#gameHome p { margin: 8px 0; line-height: 1.45; }
 .leaflet-tooltip.mrlabel { background: #ffd23f; color: #10232e; border: 1.5px solid #111; border-radius: 7px; font: 700 13.5px 'Inter Tight', system-ui, sans-serif; padding: 3px 9px; box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor: pointer; pointer-events: auto; }
 .leaflet-tooltip.mrlabel::before { display: none; }
 .leaflet-tooltip.mrlabel.faded { background: rgba(255,255,255,.9); color: #4a5560; border-color: #9aa5ad; font-weight: 500; font-size: 12px; box-shadow: none; }
@@ -116,7 +125,7 @@ body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
 </head>
 <body class="game">
 <div id="map"></div>
-<a class="mrbar" id="mrBar" href="?explore=1" title="The depth anywhere round New Zealand, areas and profiles you draw, and the seabed in 3D">Explore outside the reserves<span class="mrbar-go">→</span></a>
+<button class="mrbar" type="button" id="mrBar" data-dive title="Straight into the water">Dive Challenge</button>
 <div class="brand">
   <div class="brand-name"><a href="./" style="color:inherit;text-decoration:none" title="Back to the start: all the marine reserves">HowDeep</a><small id="ver"></small></div>
   <a class="brand-by" href="https://www.rutherfordecology.co.nz/" target="_blank" rel="noopener" style="text-decoration:none">by <strong>Rutherford</strong>&nbsp;<em>ecology</em></a>
@@ -135,12 +144,14 @@ body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
     <div id="gameHome">
       <div class="mrtag">Dive Challenge</div>
       <h2 class="aname">Dive New Zealand’s marine reserves</h2>
-      <p>Pick a <b>yellow</b> reserve on the map and start its Dive Challenge: swim the real seabed, find the species people have recorded there, and score points for its leaderboard. The rarer the find, the more it’s worth.</p>
-      <p class="hint">Grey ones don’t have a detailed seabed yet, so there’s no dive in them.</p>
-      <button class="btn ghost" type="button" id="exploreBtn" title="The depth anywhere round New Zealand, areas and profiles you draw, and the seabed in 3D">Explore outside the reserves</button>
+      <p>Swim the real seabed, find the species people have recorded there, and score points. The rarer the find, the more it’s worth.</p>
+      <button class="divecta" type="button" id="diveNow" data-dive>Dive Challenge</button>
+      <div id="divesBox" hidden><div class="sub">Or choose where to dive</div><div class="dives" id="dives"></div></div>
+      <p class="note err" id="diveErr" role="alert" hidden></p>
+      <button class="more-link" type="button" id="exploreBtn" title="The depth anywhere round New Zealand, areas and profiles you draw, and the seabed in 3D">Explore outside the reserves</button>
     </div>
     <div id="spot"><p class="hint"><span class="long">Click the sea for its depth, then <strong>Dive here</strong> to swim there in 3D. <strong>Draw an area</strong> (or use the square and circle on the map) to dive in it, or for its seabed in 3D and the species recorded there. <strong>Draw a profile</strong> for the seabed side on.</span><span class="short">Tap the sea for its depth, or to dive there.</span></p></div>
-    <div id="areaSp" hidden></div>
+    <details id="spFold"><summary>Species recorded here</summary><div id="areaSp" hidden></div></details>
     <div id="profHome">
       <div id="profile" hidden>
         <div class="big"><b id="pDeep"></b><span id="pWhat"></span></div>
@@ -176,7 +187,7 @@ body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
     <h2>HowDeep web</h2>
     <p>HowDeep shows how deep the sea is around New Zealand. Close to shore it uses LINZ's coastal LiDAR, which has a depth for every square metre where it's been flown. Further out it uses coarser grids, down to about one depth every 400 m. You can also dive into marine reserves and find the sea life that's been recorded there. On a phone, use the <a href="">phone version</a>, which keeps your saved points.</p>
     <h3>Diving in a marine reserve</h3>
-    <p>Click the sea and choose <strong>Dive here</strong>. Use W A S D to swim, the mouse to look around, and hold Space to dive.</p>
+    <p>Press <strong>Dive Challenge</strong> to go straight in, or choose a reserve from the list or the map. To dive somewhere else, choose <strong>Explore outside the reserves</strong>, click the sea, then <strong>Dive here</strong>. Use W A S D to swim, the mouse to look around, and hold Space to dive.</p>
     <p>Every species you find has been recorded in that reserve, on iNaturalist or GBIF. Most of the GBIF records come from dive surveys, museums and herbaria. They won't always be exactly where they were recorded, though. Underwater cameras lose their GPS, so a diver's whole list for a dive often gets logged at a single point. Those have been spread out, up to 150 m from that point, or 300 m for shallow-water species. Offshore, where hardly anything has been recorded, species from the reserve's own list have been added.</p>
     <p>Either way, each one only goes where the seabed is about as deep as that species is usually found, based on all its records in <a href="https://obis.org" target="_blank" rel="noopener">OBIS</a> (the Ocean Biodiversity Information System). So you're seeing what lives in the reserve, at believable depths, but not at the exact spots. Each card tells you whether it's where it was recorded or has been moved.</p>
     <h3>Offline</h3>
@@ -205,20 +216,20 @@ body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-data.js?v=1.27.0"></script>
-<script src="depth-core.js?v=1.27.0"></script>
-<script src="web/photos.js?v=1.27.0"></script>
-<script src="web/reserves/reserves.js?v=1.27.0"></script>
-<script src="web/place3d.js?v=1.27.0"></script>
-<script src="web/species.js?v=1.27.0"></script>
-<script src="web/sealife.js?v=1.27.0"></script>
-<script src="web/finds.js?v=1.27.0"></script>
-<script src="web/scores.js?v=1.27.0"></script>
-<script src="web/divefx.js?v=1.27.0"></script>
-<script src="web/engine.js?v=1.27.0"></script>
-<script src="web/view3d.js?v=1.27.0"></script>
+<script src="depth-data.js?v=1.28.0"></script>
+<script src="depth-core.js?v=1.28.0"></script>
+<script src="web/photos.js?v=1.28.0"></script>
+<script src="web/reserves/reserves.js?v=1.28.0"></script>
+<script src="web/place3d.js?v=1.28.0"></script>
+<script src="web/species.js?v=1.28.0"></script>
+<script src="web/sealife.js?v=1.28.0"></script>
+<script src="web/finds.js?v=1.28.0"></script>
+<script src="web/scores.js?v=1.28.0"></script>
+<script src="web/divefx.js?v=1.28.0"></script>
+<script src="web/engine.js?v=1.28.0"></script>
+<script src="web/view3d.js?v=1.28.0"></script>
 <script>
-const VERSION = '1.27.0';
+const VERSION = '1.28.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
@@ -325,7 +336,8 @@ function placeDive() {
   const can = a3 || spotInView() || map.getZoom() >= DIVE_ZOOM;
   $('spot').classList.toggle('dive', !!can && !a3);
   if (can) diveState();
-  if (!can) diveB.remove(); else if (a3) { if (a3.nextSibling !== diveB) a3.after(diveB); } else if ($('spot').firstChild !== diveB) $('spot').prepend(diveB);
+  const slot = a3 && $('diveSlot');
+  if (!can) diveB.remove(); else if (slot) { if (diveB.parentNode !== slot) slot.append(diveB); } else if (a3) { if (a3.nextSibling !== diveB) a3.after(diveB); } else if ($('spot').firstChild !== diveB) $('spot').prepend(diveB);
 }
 map.on('moveend', placeDive);
 /* In a marine reserve with no spot clicked: somewhere a bit different each time, in water 3 m deep or less, with things recorded
@@ -372,19 +384,42 @@ function shallowSpot(d, cell, g, seen, any) { // any: at any depth, LiDAR or not
 }
 // The seabed DIVE_R round a point to start with, and more as you swim, as far as ROAM
 const divePlace = (x, y, title, dive, tide = 0) => place3d({ tide, reserves: () => MR, outlines, rings: [Array.from({ length: 64 }, (_, i) => toLonLat(x + ROAM * Math.cos(i * Math.PI / 32), y + ROAM * Math.sin(i * Math.PI / 32)).slice(0, 2))], at: [x, y], reach: DIVE_R, title, dive });
-async function diveInReserve(R) { // true if it found somewhere
+async function diveInReserve(R, btn = diveB) { // true if it found somewhere. btn null: straight in, wherever the map is
   await sharpen([R]); R = MR.find(q => q.slug === R.slug) || R;
   const g = shapeNztm({ kind: 'reserve', r: R }); let seen = [];
   try { seen = await seenIn(R.slug, R.rings, g); } catch (e) { console.warn('sightings', e); }
   const b = map.getBounds(), here = seen.filter(s => b.contains(s.ll)), from = here.length >= 5 ? here : seen, m = middle(), [mx, my] = toNztm(west(m.lng), m.lat);
   let best = null;
-  for (let t = 0; t < (from.length ? 6 : 1) && !(best && best.n); t++) {
-    const c = from.length ? from[Math.floor(Math.random() * from.length)] : { x: mx, y: my }, p = divePlace(c.x, c.y, 'Dive Challenge: ' + R.name), q = await p.prep(diveB), s = q.d.n ? shallowSpot(q.d, q.cell, g, seen) : null;
+  const some = () => { for (let i = 0; i < 300; i++) { const x = g.x0 + Math.random() * (g.x1 - g.x0), y = g.y0 + Math.random() * (g.y1 - g.y0); if (insideG(g, x, y)) return { x, y }; } return { x: (g.x0 + g.x1) / 2, y: (g.y0 + g.y1) / 2 }; };
+  for (let t = 0; t < (from.length || !btn ? 6 : 1) && !(best && (best.n || !from.length)); t++) {
+    const c = from.length ? from[Math.floor(Math.random() * from.length)] : btn ? { x: mx, y: my } : some(), p = divePlace(c.x, c.y, 'Dive Challenge: ' + R.name), q = await p.prep(btn), s = q.d.n ? shallowSpot(q.d, q.cell, g, seen) : null;
     if (s && (!best || s.n > best.n)) best = { ...s, p };
   }
   if (!best) return false;
-  const [lon, lat] = toLonLat(best.x, best.y); await best.p.open(diveB, { lat, lon, face: best.face }); return true;
+  const [lon, lat] = toLonLat(best.x, best.y); await best.p.open(btn, { lat, lon, face: best.face }); store.set('web.lastDive', R.slug); diveNext(); return true;
 }
+/* The fast way in: the Dive Challenge button dives in the reserve that's open, else the one you dived in last, else any; the list, in the one you press */
+const canDive = () => MR.filter(r => r.lidar === true);
+let nextDive = null;
+function diveNext() {
+  const all = canDive(), open = area && area.sh.kind === 'reserve' && area.sh.r.slug, last = store.get('web.lastDive', '');
+  nextDive = all.find(r => r.slug === open) || all.find(r => r.slug === last) || all.find(r => nextDive && r.slug === nextDive.slug) || all[Math.floor(Math.random() * all.length)] || null;
+  if (!diving) for (const b of document.querySelectorAll('[data-dive]')) b.innerHTML = 'Dive Challenge' + (nextDive ? ' <small>' + esc(nextDive.short) + '</small>' : '');
+}
+function listDives() {
+  const all = canDive().sort((a, b) => a.short.localeCompare(b.short, 'en-NZ'));
+  $('divesBox').hidden = !all.length; $('dives').innerHTML = all.map(r => '<button type="button" data-r="' + r.slug + '">' + esc(r.short) + '</button>').join(''); diveNext();
+}
+async function quickDive(r, b) {
+  if (diving) return; if (!r) { showAllReserves(); return; }
+  const was = b.innerHTML, err = $('diveErr'); err.hidden = true; diving = true; b.disabled = true; b.textContent = 'Finding a spot…'; busy(1);
+  let miss = '';
+  try { if (!await diveInReserve(r, null)) miss = 'couldn’t find shallow water to start in'; } catch (e) { console.warn('dive', e); miss = e.message; }
+  finally { busy(-1); diving = false; b.disabled = false; b.innerHTML = was; diveNext(); placeDive(); }
+  if (miss) { if (area) clearArea(); if (!game) setMode(true); err.textContent = r.short + ': ' + miss + '. Try again, or choose another reserve.'; err.hidden = false; }
+}
+for (const b of document.querySelectorAll('[data-dive]')) b.onclick = () => quickDive(nextDive, b);
+$('dives').onclick = (e) => { const b = e.target.closest('button'); if (b) quickDive(MR.find(r => r.slug === b.dataset.r), b); };
 diveB.onclick = async () => {
   document.querySelectorAll('.dive-err').forEach(e => e.remove());
   const at0 = diveSpot(), A = !at0 && drawn(), R = !at0 && !A && diveReserve(), wrong = (t) => diveB.parentElement && diveB.parentElement.insertAdjacentHTML('afterend', '<p class="note err dive-err">Dive: ' + esc(t) + '</p>');
@@ -557,14 +592,14 @@ async function readArea(sh) {
   area3d = place3d({ reserves: () => MR, outlines, rings, name: R ? R.name : 'This area', marks: X.marks, start: X.start, where: X.where, noSwim: () => R ? noLidar(R) : touch.some(noLidar), seaPoints: () => areaSp ? areaSp.seaPoints() : [] });
   // The panel: the reserve's name and introduction, or the area's size and any reserves it's in; then depths; then species
   const touch = !R && MR.length ? mrTouching(MR, rings) : [];
-  const box = $('areaBox'); box.hidden = false;
+  const box = $('areaBox'); box.hidden = false; box.classList.toggle('res', !!R); $('spFold').open = false;
   box.innerHTML = (R ? '<div class="mrtag">Marine reserve</div><h2 class="aname">' + esc(R.name) + '</h2><p class="facts">' + esc(X.facts || 'About ' + fmtHa(g.m2) + ', ' + R.group + '.') +
-      ' <a href="' + esc(mrDoc(R.slug)) + '" target="_blank" rel="noopener">DOC’s page</a></p>' + (noLidar(R) ? '' : '<p class="facts"><strong>Dive Challenge:</strong> dive inside the boundary, find what lives here and score points for its leaderboard.</p>')
+      ' <a href="' + esc(mrDoc(R.slug)) + '" target="_blank" rel="noopener">DOC’s page</a></p>' + '<div id="diveSlot"></div>'
     : '<div class="sub">This area · ' + fmtHa(g.m2) + '</div><div id="aTouch">' + touchHtml(touch) + '</div>') +
-    '<div class="btns"><button class="btn" type="button" id="a3d">View in 3D</button>' + (R ? '<button class="btn ghost" type="button" id="aOther">Choose another reserve</button>' : '') + '<button class="btn ghost" type="button" id="aClear">Clear</button></div>' +
+    '<div class="btns"><button class="btn' + (R ? ' ghost' : '') + '" type="button" id="a3d">' + (R ? '3D model' : 'View in 3D') + '</button>' + (R ? '<button class="btn ghost" type="button" id="aOther">Other reserves</button>' : '<button class="btn ghost" type="button" id="aClear">Clear</button>') + '</div>' +
     '';
   wireArea();
-  placeDive();
+  placeDive(); diveNext();
   startSpecies(sh, g, R);
   sheet('area');
 }
@@ -575,7 +610,7 @@ function startSpecies(sh, g, R) {
   if (g.m2 > 50 * 1e6 && !R) { el.innerHTML = '<div class="sub">Recorded here</div><p class="note">Species lists go up to 50 km²: draw a smaller area.</p>'; return; }
   const core = (lat, lon) => { const [x, y] = toNztm(lon > 180 ? lon - 360 : lon, lat); return insideG(g, x, y); };
   areaSp = speciesIn({ el, map, layer: spLayer, rings: ringsLL(sh, g), inside: core,
-    where: R ? 'in the reserve' : 'in this area', onChoose: (id) => sheet(id ? 'sp' : 'area', !id && $('panel').classList.contains('open')), fitPad: mapPad });
+    where: R ? 'in the reserve' : 'in this area', onChoose: (id) => { if (id) $('spFold').open = true; sheet(id ? 'sp' : 'area', !id && $('panel').classList.contains('open')); }, fitPad: mapPad });
 }
 const touchHtml = (t) => t.length ? '<p class="hint">' + (t.length === 1 ? 'In or overlapping ' : 'Overlapping ') + t.map(r => '<a href="#" data-r="' + r.slug + '">' + esc(r.name) + '</a>').join(', ') + '.</p>' : '';
 // The depth layer clipped to a reserve while it's picked (DepthLayer.clip), and redrawn
@@ -586,9 +621,9 @@ function setClip(g) {
 }
 // The picked reserve isn't shaded on the reserves layer (just its outline), the others are
 function shade(slug) { for (const r of MR) if (r.poly) r.poly.setStyle({ fillOpacity: r.slug === slug ? 0 : .12, opacity: r.slug === slug ? 0 : 1 }); }
-function clearArea() { setClip(null); shade(null); areaRun++; area = null; area3d = null; areaLayer.clearLayers(); drop3d(); $('areaBox').hidden = true; placeDive(); if (areaSp) { areaSp.stop(); areaSp = null; } $('areaSp').hidden = true; $('areaSp').innerHTML = ''; sheet(); setHash(); }
+function clearArea() { setClip(null); shade(null); areaRun++; area = null; area3d = null; areaLayer.clearLayers(); drop3d(); $('areaBox').hidden = true; placeDive(); if (areaSp) { areaSp.stop(); areaSp = null; } $('areaSp').hidden = true; $('areaSp').innerHTML = ''; sheet(); setHash(); diveNext(); }
 function wireArea() {
-  $('aClear').onclick = clearArea;
+  if ($('aClear')) $('aClear').onclick = clearArea;
   $('a3d').onclick = () => area3d && area3d.open($('a3d')).catch(e => { $('areaBox').insertAdjacentHTML('beforeend', '<p class="note err">3D: ' + esc(e.message) + '</p>'); });
   if ($('aOther')) $('aOther').onclick = showAllReserves;
   for (const a of $('areaBox').querySelectorAll('a[data-r]')) a.onclick = (e) => { e.preventDefault(); const r = MR.find(q => q.slug === a.dataset.r); if (r) selectReserve(r); };
@@ -635,22 +670,19 @@ $('mrSeg').onclick = (e) => { if (!e.target.dataset.v) return; mrShown = e.targe
 let game = true;
 function setMode(on) {
   game = on; document.body.classList.toggle('game', on);
-  $('mrBar').firstChild.textContent = on ? 'Explore outside the reserves' : 'Dive the marine reserves';
-  $('mrBar').href = on ? '?explore=1' : './'; $('mrBar').title = on ? $('exploreBtn').title : 'Back to the game: pick a marine reserve and dive it';
   if (on) { if (area && area.sh.kind !== 'reserve') clearArea(); if (spot) clearSpot(); if (profile) $('pClear').click(); }
   setHash();
 }
 function showAllReserves() {
-  setMode(true); sheet();
+  if (area) clearArea(); setMode(true); sheet();
   if (!mrShown) { mrShown = true; store.set('web.reserves', '1'); drawReserves(); }
   map.flyToBounds(L.latLngBounds(MR_NZ), { paddingTopLeft: [wide() ? $('panel').offsetWidth + 20 : 10, 60], paddingBottomRight: [10, wide() ? 10 : $('panel').offsetHeight + 10], duration: 1.2 });
 }
-$('mrBar').onclick = (e) => { e.preventDefault(); if (game) { setMode(false); sheet(); } else showAllReserves(); };
 $('exploreBtn').onclick = () => { setMode(false); sheet(); };
 $('mrBtn').onclick = showAllReserves;
 const mrReady = mrList().then(l => {
   MR = l; drawReserves();
-  mrSurveys().then(sv => { if (!sv.length) return; for (const r of MR) r.lidar = r.rings.flat().some(([x, y]) => sv.some(s => mrInRing(mrEast(x), y, s))); placeDive(); });
+  mrSurveys().then(sv => { if (!sv.length) return; for (const r of MR) r.lidar = r.rings.flat().some(([x, y]) => sv.some(s => mrInRing(mrEast(x), y, s))); placeDive(); listDives(); });
   if (area && area.sh.kind !== 'reserve' && $('aTouch')) { $('aTouch').innerHTML = touchHtml(mrTouching(MR, ringsLL(area.sh, area.g))); wireArea(); } // an area opened from a link before the list was in
 }).catch(e => console.warn('reserves', e));
 
