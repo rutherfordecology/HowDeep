@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.29.9
+- Cliffs no longer show a repeating pattern: steep faces get their own big light and dark patches, rock layers and streaks running down, and the fine pattern is warped by them.
+
 ## 1.29.8
 - Off Dunedin (Ōrau and Ōkaihae) the water is clearer and bluer, as there's little silt, but the sky is more often overcast, and tiny bubbles rise through the water: white specks swirling upward.
 

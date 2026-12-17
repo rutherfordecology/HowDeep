@@ -171,8 +171,14 @@ window.ReefGL = (() => {
         }
         void main() {
           vec3 N = normalize(vN + vec3(0., 1e-5, 0.)), P = vP; if (!gl_FrontFacing && N.y < 0.) N = -N; float dist = length(P - cameraPosition), d = uSea - P.y;
-          vec3 w = pow(abs(N), vec3(4.)); w /= w.x + w.y + w.z; vec3 n1, n2; vec4 r1 = rockAt(P${inst ? ' + vR' : ''}, w, 3.4, n1), r2 = rockAt(P, w, 13.7, n2);
-          float m1 = texture2D(uNoise, P.xz / 71.).b, m2 = texture2D(uNoise, P.xz / 29. + .4).a, m3 = texture2D(uNoise, P.xz / 47. + .7).a, hgt = r1.b * .6 + r2.b * .4;
+          vec3 w = pow(abs(N), vec3(4.)); w /= w.x + w.y + w.z;
+          // Cliffs: big patches, rock layers and streaks down the face, and the small pattern warped by them, so it doesn't show as a grid
+          float steep = 1. - w.y, hz = mix(P.z, P.x, w.z / (w.x + w.z + 1e-4)), big = .5, mid = .5, streak = 0., band = .5;
+          if (steep > .03) { big = texture2D(uNoise, vec2(hz / 57., P.y / 41.) + .13).b; mid = texture2D(uNoise, vec2(hz / 17., P.y / 23.) + .57).a;
+            streak = texture2D(uNoise, vec2(hz / 7.3, P.y / 95.) + .21).r; band = .5 + .5 * sin(P.y * 1.1 + big * 9. + mid * 4.); }
+          vec3 Pw = P + (vec3(big, mid, 1. - big) - .5) * 5. * steep;
+          vec3 n1, n2; vec4 r1 = rockAt(Pw${inst ? ' + vR' : ''}, w, 3.4, n1), r2 = rockAt(Pw * vec3(1., .83, 1.), w, 13.7, n2);
+          float m1 = mix(texture2D(uNoise, P.xz / 71.).b, big, steep), m2 = texture2D(uNoise, P.xz / 29. + .4).a, m3 = texture2D(uNoise, P.xz / 47. + .7).a, hgt = r1.b * .6 + r2.b * .4;
           vec3 n3 = vec3(0.); float near = 1. - smoothstep(3., 11., dist); if (near > 0.) { vec4 r3 = rockAt(P${inst ? ' * 1.7' : ''}, w, .62, n3); hgt += (r3.b - .5) * .35 * near; } // the grain, close up
           // sand lies in the flat places, and fills the hollows first
           float sand = ${inst ? '0.' : 'sat(smoothstep(.95, .998, N.y) * 1.1 + (m1 - .55) * 3. - smoothstep(.36, .66, hgt) * .9 - .25)'}; sand = smoothstep(.25, .6, sand);
@@ -182,6 +188,7 @@ window.ReefGL = (() => {
           vec3 turf = mix(vec3(.055, .058, .022), vec3(.12, .105, .045), r1.a); c = mix(c, turf, under * up * smoothstep(.42, .75, m2 * .6 + r1.b * .45) * .75); // olive-brown turf on top
           vec3 pink = mix(vec3(.30, .15, .17), vec3(.40, .25, .25), r1.b); c = mix(c, pink, under * smoothstep(.55, .85, m3 * .55 + r1.a * .45) * (1. - .4 * up) * .55); // pink coralline crust
           c *= .55 + .75 * smoothstep(.15, .62, hgt);
+          c *= mix(1., (.62 + .5 * big + .22 * band) * mix(1., .6, smoothstep(.55, .85, streak)) * (.85 + .3 * mid), steep); // the cliff's own light and dark
           vec4 s1 = texture2D(uSand, P.xz / 2.3), s2 = texture2D(uSand, mat2(.8, .6, -.6, .8) * P.xz / 7.9);
           vec3 sc = mix(uSandD, uSandL, s1.b * .6 + s2.a * .5); c = mix(c, sc, sand);
           float fade = 1. - smoothstep(25., 120., dist);
