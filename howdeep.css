@@ -184,6 +184,18 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .v3d-life ol { list-style: none; margin: 4px 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; max-height: 34vh; min-height: 18px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.5) transparent; }
 .v3d-life li { display: flex; align-items: center; padding-right: 6px; } .v3d-life li i { flex: none; } .v3d-life li a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; text-decoration: none; } .v3d-life li a:hover { text-decoration: underline; } .v3d-life li u { margin-left: 8px; font-weight: 600; }
 .v3d-life .btns { display: flex; gap: 6px; margin-top: 4px; }
+/* The Dive Challenge's card holder: each group a fanned row of slots, its cards filling them */
+.v3d-life .stack { margin: 3px 0 5px; pointer-events: auto; } .v3d-life { max-width: 240px; }
+.v3d-life .stack .lab { display: flex; align-items: center; gap: 5px; width: 100%; padding: 0; border: 0; color: #fff; font-size: 11.5px; text-align: left; } .v3d-life .stack .lab svg { color: var(--c); flex: none; } .v3d-life .stack .lab u { flex: 1; } .v3d-life .stack .lab b { font-weight: 600; opacity: .85; }
+.v3d-life .stack.full .lab b { color: #ffd23f; opacity: 1; }
+.v3d-life .deck { display: flex; height: 27px; margin-top: 2px; padding-left: 1px; }
+.v3d-life .deck > * { flex: none; box-sizing: border-box; width: 19px; height: 26px; border-radius: 3px; } .v3d-life .deck > * + * { margin-left: calc(var(--step) - 19px); }
+.v3d-life .deck .slot { border: 1.5px dashed rgba(255,255,255,.55); background: rgba(255,255,255,.07); }
+.v3d-life .deck .card { display: flex; align-items: center; justify-content: center; background: var(--c); color: #10232e; border: 1px solid rgba(0,0,0,.45); box-shadow: 1px 0 2px rgba(0,0,0,.4); transition: transform .15s; position: relative; } .v3d-life .deck .card svg { opacity: .8; }
+.v3d-life .deck .card:hover { transform: translateY(-4px); z-index: 2; } .v3d-life .deck .card.rare { border: 2px solid #ffd23f; }
+.v3d-life .deck .card.new { animation: cardIn .7s cubic-bezier(.2,1.4,.4,1); } @keyframes cardIn { from { transform: translate(40px, -30px) rotate(25deg) scale(1.6); opacity: 0; } }
+.v3d-life .stack ol { max-height: 22vh; margin: 3px 0 0 18px; } .v3d-life .stack li u { margin-left: 6px; opacity: .75; }
+@media (prefers-reduced-motion: reduce) { .v3d-life .deck .card.new { animation: none; } }
 .v3d-life button { padding: 2px 8px; border: 1px solid rgba(255,255,255,.5); border-radius: 4px; background: none; color: #fff; font: inherit; font-size: 11px; cursor: pointer; }
 .v3d-card .pts { display: block; margin-top: 3px; font-weight: 600; color: var(--base); } .v3d-card .pts.gold { color: #8a6100; }
 .v3d-aim { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -10px 0 0 -10px; border: 2px solid rgba(255,255,255,.9); border-radius: 50%; background: radial-gradient(circle, #fff 0 2px, rgba(255,255,255,.12) 3px); box-shadow: 0 0 3px rgba(0,0,0,.8), inset 0 0 2px rgba(0,0,0,.6); } /* a ring with a dot in it, easy to put on a marker */

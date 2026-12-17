@@ -574,11 +574,12 @@
   }
   function nightSee(r, s) { // how much of a marker shows at night: 1 in the torch's beam, less the deeper it is by moonlight
     if (!night.on || !HD || !aim || r.h >= 0) return 1;
-    const moon = Math.max(0, 1 + r.h / night.deep) * (.25 + .5 * night.moon.lit);
-    if (!night.torch || r.far > LIFE.see * (s.clear || 1)) return moon;
+    // by moonlight: only shallow and close by, and faint. Far off they fade out, not to the black of the water round them
+    const moon = Math.max(0, 1 + r.h / night.deep) * .2 * night.moon.lit * Math.max(0, 1 - r.far / 4), reach = Math.min(LIFE.see * (s.clear || 1), 14);
+    if (!night.torch || r.far > reach) return moon;
     const p = r.sp.position, c = view.camera.position, d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) || 1;
     const cos = ((p.x - c.x) * aim.x + (p.y - c.y) * aim.y + (p.z - c.z) * aim.z) / d;
-    return Math.max(moon, Math.min(1, (cos - .86) / .08));
+    return Math.max(moon, Math.max(0, Math.min(1, (cos - .88) / .07)) * Math.pow(1 - r.far / reach, .7));
   }
   const keepOwn = () => { try { localStorage.setItem('howdeep.hd.q', gfx); localStorage.setItem('howdeep.hd.own', JSON.stringify(own)); } catch (e) {} };
   function settingsBox() { // made with the dive's view
@@ -1086,6 +1087,7 @@
   }
   const groupsWere = new Map(); // finds in each group last time, to see one fill up
   let foundGroups = new Set(); // groups you've found one of, in this reserve
+  const openG = new Set(); // the card holder's groups showing their names
   function score(L) { // how many kinds of each group you've found, of those with a marker
     const kinds = new Map(); for (const r of L.list) if (r.x != null && !outOf(r)) kinds.set(r.kind.name, r.kind.group);
     const all = [...kinds], res = swim.res, mine = finds.in(res && res.slug), has = new Set(mine.map(f => f.name)), got = (l) => l.filter(([n]) => has.has(n)).length, box = $('v3dLife');
@@ -1095,16 +1097,24 @@
         const l = all.filter(q => q[1] === g); if (!l.length) return '';
         const n = got(l), key = (res ? res.slug : '') + ':' + g, was = groupsWere.get(key), full = !!res && n === l.length; groupsWere.set(key, n);
         if (full && was != null && was < n) setTimeout(() => { if (swim) flash('<small>Group complete!</small><b>' + DiveFX.svg(icon, 34) + '</b> All the ' + few + ' here<small>Every kind recorded in this reserve</small>', 'gold', 4200); }, 3000);
+        if (res) { // the card holder: a slot for each kind recorded here, filled with its card as you collect it, the newest last
+          const cards = mine.filter(f => f.group === g && l.some(([q]) => q === f.name)).reverse(), step = Math.max(3, Math.min(21, (206 - 19) / Math.max(1, l.length - 1)));
+          return '<div class="stack' + (full ? ' full' : '') + (openG.has(g) ? ' open' : '') + '" data-g="' + g + '" style="--c:' + col + ';--step:' + step.toFixed(1) + 'px"><button type="button" class="lab" aria-expanded="' + openG.has(g) + '" title="Show or hide their names">' + DiveFX.svg(icon, 13) + '<u>' + name + '</u><b>' + n + '/' + l.length + (full ? ' ✓' : '') + '</b></button><span class="deck">' +
+            cards.map((f, i) => '<a class="card' + (/rare/i.test(f.tier || '') ? ' rare' : '') + (i === cards.length - 1 && was != null && was < n ? ' new' : '') + '" href="' + esc(f.href) + '" target="_blank" rel="noopener" title="' + esc((f.common || f.name) + (f.tier ? ' · ' + f.tier : '')) + '">' + DiveFX.svg(icon, 12) + '</a>').join('') +
+            '<i class="slot"></i>'.repeat(l.length - n) + '</span>' +
+            (openG.has(g) && cards.length ? '<ol>' + cards.map(f => '<li><a href="' + esc(f.href) + '" target="_blank" rel="noopener">' + esc(f.common || f.name) + '</a>' + '<u>' + (f.pts == null ? '…' : f.pts) + '</u></li>').join('') + '</ol>' : '') + '</div>';
+        }
         return '<span' + (full ? ' class="full"' : '') + '>' + (n ? '<em class="ic' + (was === 0 ? ' new' : '') + '" title="' + esc(name) + '" style="color:' + col + '">' + DiveFX.svg(icon, 14) + '</em>' : '<i style="background:' + col + '"></i>') + '<u>' + name + '</u> ' + (res ? n + '/' : '') + l.length + (full ? ' ✓' : '') + '</span>'; }).join('');
     if (res) finds.catchUp();
     foundGroups = new Set(mine.map(f => f.group));
     const nud = mine.filter(f => f.group === 'nudi').length, medals = nud ? '<span class="medals" title="Nudibranch medals">' + medalArt.replace(/mdG/g, 'mdS') + '<b>' + nud + '</b> nudibranch medal' + (nud > 1 ? 's' : '') + '</span>' : '';
-    const pts = res ? finds.total(res.slug) : 0, rare = mine.filter(f => /rare/i.test(f.tier || '')).length, more = !res && !mine.length ? '' : '<div class="mine"><b>' + (res ? pts.toLocaleString('en-NZ') + ' point' + (pts === 1 ? '' : 's') : mine.length + ' species card' + (mine.length > 1 ? 's' : '')) + '</b>' + medals + '<ol>' +
+    const pts = res ? finds.total(res.slug) : 0, rare = mine.filter(f => /rare/i.test(f.tier || '')).length, more = !res && !mine.length ? '' : '<div class="mine"><b>' + (res ? pts.toLocaleString('en-NZ') + ' point' + (pts === 1 ? '' : 's') : mine.length + ' species card' + (mine.length > 1 ? 's' : '')) + '</b>' + medals + (res ? '' : '<ol>' +
       mine.map(f => '<li title="' + esc(f.name + (f.tier ? ': ' + f.tier.toLowerCase() : '') + (f.n != null ? ', ' + f.n.toLocaleString('en-NZ') + ' records in New Zealand' : '')) + '"><i style="background:' + (L.groups[f.group] || ['', '#fff'])[1] + '"></i><a href="' + esc(f.href) + '" target="_blank" rel="noopener">' + esc(f.common || f.name) + '</a>' + (res ? '<u>' + (f.pts == null ? '…' : f.pts) + '</u>' : '') + '</li>').join('') +
-      '</ol>' + (res ? '<em>' + (rare ? rare + ' rare card' + (rare > 1 ? 's' : '') + '. ' : '') + 'The rarer in New Zealand, the more a card is worth.</em><span class="btns"><button type="button" class="lb">Leaderboard</button><button type="button" class="again">Start again</button></span>' : '') + '</div>';
+      '</ol>') + (res ? '<em>' + (rare ? rare + ' rare card' + (rare > 1 ? 's' : '') + '. ' : '') + 'The rarer in New Zealand, the more a card is worth.</em><span class="btns"><button type="button" class="lb">Leaderboard</button><button type="button" class="again">Start again</button></span>' : '') + '</div>';
     if (box.dataset.html !== html + more) {
-      const ol = box.querySelector('ol'), down = ol && ol.children.length === mine.length ? ol.scrollTop : 0; box.innerHTML = html + more; box.dataset.html = html + more;
-      if (more) box.querySelector('ol').scrollTop = down;
+      const ol = box.querySelector('.mine ol'), down = ol && ol.children.length === mine.length ? ol.scrollTop : 0; box.innerHTML = html + more; box.dataset.html = html + more;
+      if (more && box.querySelector('.mine ol')) box.querySelector('.mine ol').scrollTop = down;
+      for (const b of box.querySelectorAll('.stack .lab')) b.onclick = () => { const g = b.parentNode.dataset.g; openG.has(g) ? openG.delete(g) : openG.add(g); score(L); };
       if (res) {
         box.querySelector('.lb').onclick = () => { letGo(); scoreBoard(res.slug); };
         box.querySelector('.again').onclick = () => { letGo(); if (!confirm('Start this Dive Challenge again? Your cards and points here are cleared.')) return; finds.clear(res.slug); uncatch(); for (const r of L.list) if (r.open) { r.open = false; dropSprite(r); } score(L); };
