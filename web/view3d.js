@@ -1045,12 +1045,12 @@
     const k = r.kind, res = swim.res, f = finds.add(k, r.href, res && res.slug), gain = f.here, // a kind you have already still counts once in each reserve
        e = f.entry, box = $('v3dCard'), relock = document.pointerLockElement === view.renderer.domElement;
     if (swim) { const gg = ground(swim.x, swim.z); if (gg && swim.h >= -.3 && swim.h - gg[0] < SWIM.tall + .3) swim.bend = performance.now(); } // standing: bend down to pick it up
-    r.open = true; dropSprite(r); caught = r; r.h0 = swim ? swim.h : 0; r.relock = relock; r.side = null; r.held = false; letGo(); if (relock) document.exitPointerLock(); // the mouse is freed to use the card (its photos, its link); you can still swim on with it up
+    r.open = true; dropSprite(r); caught = r; r.h0 = swim ? swim.h : 0; r.relock = relock; r.side = null; r.held = false; letGo(); // you keep steering with the mouse; F opens its page, and Esc frees the mouse to use the card
     const obs = r.ph ? [{ id: r.inat, ph: r.ph }, ...k.obs.filter(o => o.id !== r.inat)] : k.obs, col = L.groups[k.group][1];
     const words = () => {
       box.querySelector('.say').innerHTML = '<span class="tag"><i style="background:' + col + '"></i>' + esc(L.groups[k.group][0]) + (res && !gain ? ' · in your collection' : '') + '</span><b>' + esc(k.common || k.name) + '</b>' + (k.common ? '<em>' + esc(k.name) + '</em>' : '') +
         (!r.pulled && (r.who || r.by !== 'GBIF') ? '<p class="cred">' + (r.who ? 'Seen here by ' + esc(r.who) : '') + (r.by === 'GBIF' ? '' : (r.who ? ' · ' : '') + '<a href="' + esc(r.href) + '" target="_blank" rel="noopener">' + r.by + '</a>') + '</p>' : '') + // just whose it is: the photos are theirs
-        (k.inat || k.more ? '<a class="more" href="https://www.inaturalist.org/taxa/' + (k.inat || k.more) + (k.about === false ? '#map-tab' : '#articles-tab') + '" target="_blank" rel="noopener">Find out more</a>' : ''); // its species page on iNaturalist; GBIF's has nothing more to tell
+        (FINE.matches ? '<p class="cardkeys"><b>F</b> find out more · <b>E</b> or click: close · <b>Esc</b>: use the mouse on the card</p>' : '') + (k.inat || k.more ? '<a class="more" href="https://www.inaturalist.org/taxa/' + (k.inat || k.more) + (k.about === false ? '#map-tab' : '#articles-tab') + '" target="_blank" rel="noopener">Find out more</a>' : ''); // its species page on iNaturalist; GBIF's has nothing more to tell
       box.dataset.tier = res && e.tier ? e.tier.toLowerCase().replace(/\s+/g, '-') : ''; // the card's edge shows its rarity
     };
     box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><div class="spv"></div><div class="say"></div>'; words(); box.classList.remove('going'); box.style.visibility = 'hidden'; box.hidden = false; $('v3dHud').classList.add('carded');
@@ -1268,6 +1268,7 @@
     $('v3dMini').addEventListener('wheel', miniWheel, { passive: false });
     const key = (ev) => {
       if (swim && ev.code === 'KeyM' && ev.type === 'keydown' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) { miniZoom(); return; }
+      if (swim && caught && ev.code === 'KeyF' && ev.type === 'keydown' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { const a = $('v3dCard').querySelector('a.more'); if (a) window.open(a.href, '_blank', 'noopener'); return; } // the species' page, without letting go of the mouse
       if (swim && ev.code === 'KeyE' && ev.type === 'keydown' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) { if (caught) { const back = caught.relock; uncatch(); if (back) lockMouse(); } else tryOpen(); return; }
       const once = { BracketLeft: () => weigh(-1), BracketRight: () => weigh(1), Minus: () => weigh(-1), Equal: () => weigh(1), NumpadSubtract: () => weigh(-1), NumpadAdd: () => weigh(1), KeyN: () => setNight(!night.on), KeyT: () => { if (!night.on) return; night.torch = !night.torch; say(night.torch ? 'Torch on' : 'Torch off', 1500); } }[ev.code];
       if (swim && once && ev.type === 'keydown' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) { if (!ev.repeat) once(); return; }

@@ -188,7 +188,7 @@ window.ReefGL = (() => {
           // Cliffs: big patches, rock layers and streaks down the face, and the small pattern warped by them, so it doesn't show as a grid
           float steep = 1. - w.y, hz = mix(P.z, P.x, w.z / (w.x + w.z + 1e-4)), big = .5, mid = .5, streak = 0., band = .5;
           if (steep > .03) { big = texture2D(uNoise, vec2(hz / 57., P.y / 41.) + .13).b; mid = texture2D(uNoise, vec2(hz / 17., P.y / 23.) + .57).a;
-            streak = texture2D(uNoise, vec2(hz / 7.3, P.y / 95.) + .21).r; band = .5 + .5 * sin(P.y * 1.1 + big * 9. + mid * 4.); }
+            streak = texture2D(uNoise, vec2(hz / 9., P.y / 16.) + .21).r; band = .5 + .5 * sin(P.y * 1.1 + big * 9. + mid * 4.); }
           vec3 Pw = P + (vec3(big, mid, 1. - big) - .5) * 1.6 * steep; // a gentle warp: more made the grain swirl
           vec3 n1, n2; vec4 r1 = rockAt(Pw${inst ? ' + vR' : ''}, w, 3.4, n1), r2 = rockAt(Pw * vec3(1., .83, 1.), w, 13.7, n2);
           float m1 = mix(texture2D(uNoise, P.xz / 71.).b, big, steep), m2 = texture2D(uNoise, P.xz / 29. + .4).a, m3 = texture2D(uNoise, P.xz / 47. + .7).a, hgt = r1.b * .6 + r2.b * .4;
@@ -208,8 +208,8 @@ window.ReefGL = (() => {
           vec3 bump = mix(n1 * .85 + n2 * .7 + n3 * .55 * near, vec3(s1.r - .5, 0., s1.g - .5) * 1.3 + vec3(s2.r - .5, 0., s2.g - .5) * .9, sand); vec3 n = normalize(N + bump * fade);
           float dry = smoothstep(.05, -.35, d), rough = mix(.62, .9, max(sand, dry)), ao = mix(.45, 1., smoothstep(.1, .55, hgt)); ao = mix(ao, 1., sand * .8);
           if (dry > 0.) { // ashore: coloured from the aerial photo, or grass past it, with a beach between
-            vec3 land = mix(vec3(.30, .26, .19), vec3(.085, .135, .038) * (.7 + .9 * m2 * r2.b + .3 * r1.b), smoothstep(-.9, -2.6, d + (m1 - .5) * 1.5)); float lev = smoothstep(.62, .85, N.y); land = mix(c * 1.2, land, lev);
-            if (uAerOn > 0.) { vec2 t = (P.xz - uAerC) / uAerS + .5; vec4 a = texture2D(uAer, vec2(t.x, 1. - t.y)); land = mix(land, pow(a.rgb, vec3(2.2)) * 1.25 * (.8 + .4 * r1.b), a.a * lev * smoothstep(0., .06, min(min(t.x, t.y), min(1. - t.x, 1. - t.y))) * .9); }
+            vec3 land = mix(vec3(.30, .26, .19), vec3(.085, .135, .038) * (.7 + .9 * m2 * r2.b + .3 * r1.b), smoothstep(-.9, -2.6, d + (m1 - .5) * 1.5)); float lev = smoothstep(.55, .78, N.y), flat = smoothstep(.82, .94, N.y); // plants up to about 50°, steeper is bare cliff; the photo, looked down on, only where it's gentle (else it smears down the slope) land = mix(c * 1.2, land, lev);
+            if (uAerOn > 0.) { vec2 t = (P.xz - uAerC) / uAerS + .5; vec4 a = texture2D(uAer, vec2(t.x, 1. - t.y)); land = mix(land, pow(a.rgb, vec3(2.2)) * 1.25 * (.8 + .4 * r1.b), a.a * flat * smoothstep(0., .06, min(min(t.x, t.y), min(1. - t.x, 1. - t.y))) * .9); }
             c = mix(c, land, dry);
           }
           c *= mix(1., .55, smoothstep(.0, -.12, d) * (1. - smoothstep(-.25, -.6, d))); // wet above the waterline

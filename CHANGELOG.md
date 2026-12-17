@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.35.0
+- Opening a card no longer lets go of the mouse: you keep steering. F opens the species' page, E or a click closes the card, and Esc frees the mouse to use the card (its photos and links). The card says so.
+
+## 1.34.7
+- Cliffs no longer look stretched: the streaks down their faces are short, not long smears. The aerial photo is only on gentle ground (up to about 25°), so it doesn't smear down slopes; steeper hillsides are plain bush up to about 50°, and only cliffs are bare rock.
+
 ## 1.34.6
 - Cathedral Cove's cliffs and rock are the pale cream of its ignimbrite, and its sand a warmer gold; its rock colour is no longer darkened from the aerial photo.
 
