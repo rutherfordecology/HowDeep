@@ -782,11 +782,11 @@
     const wet = s.h < -.15 ? true : s.h > 0 ? false : s.wet;
      if (wet !== s.wet) DiveFX.under(!!wet); if (wet) DiveFX.depth(Math.max(0, -s.h)); if (s.wet != null && wet !== s.wet && !calm.matches) (HD && HD.splash ? HD.splash(wet) : DiveFX.splash($('v3dHud'), wet)); s.wet = wet; // a splash, going in and coming out
     background();
-    if (HD) { if (v.more !== HD.weedMore) plant(); v.stones.userData.step(s.x, s.z, ground, standY); topLayer(); }
+    if (HD) { if (v.more !== HD.weedMore) plant(); v.stones.visible = !look.mud; if (!look.mud) v.stones.userData.step(s.x, s.z, ground, standY); topLayer(); }
     else { const u = v.water.material.uniforms; v.water.position.set(s.x, (SEA - b.mid) * v3.exag, s.z); v.weed.userData.sea.value = v.water.position.y;
     u.uT.value = now / 1000 % 3600; CONT.uT.value = u.uT.value; /* the seabed's light keeps time with the surface */ u.uUnder.value = eh < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear; }
     if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
-    lifeStep(now); cardStep(now); miniMap(); v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag, model.life && model.life.kinds);
+    lifeStep(now); cardStep(now); miniMap(); v.weed.visible = !look.mud; if (!look.mud) v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag, model.life && model.life.kinds);
     if (now - s.hud > 100) {
       s.hud = now; breathHud(s); $('v3dHud').classList.toggle('ashore', !!g && g[0] >= 0); // no mask on dry land
       $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : !g || g[0] <= -SWIM.wade ? 'At the surface' : g[0] < 0 ? 'Wading' : 'On the shore') + '</b>' + (g && g[0] >= 0 ? ' · ground ' + g[0].toFixed(1) + ' m above the sea' : g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here') + (model.tide ? ' · high tide, +' + model.tide + ' m' : '');
@@ -1161,10 +1161,15 @@
     ['horoirangi', { see: .7, green: .5, rock: [[.035, .04, .035], [.15, .155, .14]], sand: [[.14, .13, .11], [.24, .22, .19]] }], // dark boulders, river silt
     ['taputeranga', { see: .9, green: .35, rock: [[.04, .045, .045], [.17, .175, .17]], sand: [[.17, .16, .14], [.29, .27, .24]] }], // Wellington greywacke
     ['orau', { see: 1.25, green: .15, ocean: .45, cloud: .45, bubbles: 1, rock: [[.03, .03, .03], [.14, .135, .13]], sand: [[.22, .18, .12], [.36, .30, .21]] }], // Otago, off Dunedin: little silt, so clear and blue, but often overcast; tiny bubbles rising in the swell; basalt
-    ['okaihae', { see: 1.2, green: .2, ocean: .4, cloud: .45, bubbles: 1, rock: [[.04, .04, .035], [.16, .15, .14]], sand: [[.20, .17, .12], [.33, .28, .20]] }]];
+    ['okaihae', { see: 1.2, green: .2, ocean: .4, cloud: .45, bubbles: 1, rock: [[.04, .04, .035], [.16, .15, .14]], sand: [[.20, .17, .12], [.33, .28, .20]] }],
+    ['waikaraka', { see: .45, green: .75, mud: true, rock: [[.06, .056, .048], [.15, .14, .12]], sand: [[.07, .064, .052], [.15, .138, .11]] }]]; // Whangārei Harbour's tidal mudflats: rippled grey-brown mud, silty water, no seaweed or stones
   const PLAIN = { see: 1, green: 0, ocean: 0, rock: [[.045, .047, .05], [.19, .19, .188]], sand: [[.20, .185, .155], [.34, .32, .275]] };
   let look = PLAIN;
-  function setLook(res) { const f = res && LOOKS.find(([k]) => res.slug.includes(k)); look = { ...PLAIN, ...(f ? f[1] : {}) }; look.toned = false; if (HD && HD.look) HD.look(look); }
+  const part = (res) => { // Whangārei Harbour is two places: Waikaraka, mudflats up the harbour (west), and Motukaroro, a rocky passage
+    if (!res || !res.slug.includes('whangarei') || !swim) return res && res.slug;
+    return toLonLat(swim.x + model.d.ox, -swim.z + model.d.oy)[0] < 174.42 ? 'waikaraka' : res.slug;
+  };
+  function setLook(res) { const p = part(res), f = p && LOOKS.find(([k]) => p.includes(k)); look = { ...PLAIN, ...(f ? f[1] : {}) }; look.toned = false; if (HD && HD.look) HD.look(look); }
   /* The shore's rock in the aerial photo, a few metres above the sea, leaving out green (plants): its colour, half and half with the table's */
   function shoreTone() {
     if (look.toned || !AER.cv || !AER.at) return; look.toned = true;

@@ -26,7 +26,7 @@ window.ReefGL = (() => {
     SUN = [-.566, .6, -.566]; // where the sun is: the north-west, as for the map's shading
 
   const COMMON = `
-    uniform float uT, uSea, uOver, uChop, uLift, uNight, uMoon, uTorch; uniform vec3 uSun, uSunW, uSunC, uSkyC, uAbs, uKd, uScat, uBed, uRockD, uRockL, uSandD, uSandL, uTorchD; uniform vec2 uMoonL;
+    uniform float uT, uSea, uOver, uChop, uLift, uNight, uMoon, uTorch, uMud; uniform vec3 uSun, uSunW, uSunC, uSkyC, uAbs, uKd, uScat, uBed, uRockD, uRockL, uSandD, uSandL, uTorchD; uniform vec2 uMoonL;
     uniform sampler2D uCaus, uSlope, uNoise, uSand;
     float sat(float x) { return clamp(x, 0., 1.); }
     /* The torch's beam, 0 to 1, along dir from your eye */
@@ -112,7 +112,7 @@ window.ReefGL = (() => {
     const gl = renderer.getContext(); if (!renderer.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float')) return null;
     let tier, scale = 1, auto = false, size = [0, 0, 0], own = { res: 0, shadows: true, beams: true, weed: 1 }; const V2 = THREE.Vector2, V3 = THREE.Vector3;
     const U = { uT: { value: 0 }, uSea: { value: 0 }, uOver: { value: 0 }, uChop: { value: 0 }, uLift: { value: 1 }, uNight: { value: 0 }, uMoon: { value: 1 }, uTorch: { value: 0 }, uTorchD: { value: new V3(0, 0, -1) }, uMoonL: { value: new V2(0, 1) }, uSun: { value: new V3(...SUN).normalize() }, uSunW: { value: new V3() }, uSunC: { value: new V3() }, uSkyC: { value: new V3() },
-      uAbs: { value: new V3() }, uKd: { value: new V3() }, uScat: { value: new V3() }, uBed: { value: new V3(.1, .1, .09) }, uRockD: { value: new V3(.045, .047, .05) }, uRockL: { value: new V3(.19, .19, .188) }, uSandD: { value: new V3(.20, .185, .155) }, uSandL: { value: new V3(.34, .32, .275) }, uCaus: { value: null }, uSlope: { value: null }, uNoise: { value: null }, uSand: { value: null },
+      uAbs: { value: new V3() }, uKd: { value: new V3() }, uScat: { value: new V3() }, uBed: { value: new V3(.1, .1, .09) }, uMud: { value: 0 }, uRockD: { value: new V3(.045, .047, .05) }, uRockL: { value: new V3(.19, .19, .188) }, uSandD: { value: new V3(.20, .185, .155) }, uSandL: { value: new V3(.34, .32, .275) }, uCaus: { value: null }, uSlope: { value: null }, uNoise: { value: null }, uSand: { value: null },
       uShad: { value: null }, uShadM: { value: new THREE.Matrix4() }, uShadPx: { value: 1 / 2048 }, uAer: air.uAer, uAerC: air.uAerC, uAerS: air.uAerS, uAerOn: air.uAerOn };
     { const s = U.uSun.value, x = s.x / 1.333, z = s.z / 1.333; U.uSunW.value.set(x, Math.sqrt(1 - x * x - z * z), z); } // bent as it goes into the water
 
@@ -176,19 +176,19 @@ window.ReefGL = (() => {
           float steep = 1. - w.y, hz = mix(P.z, P.x, w.z / (w.x + w.z + 1e-4)), big = .5, mid = .5, streak = 0., band = .5;
           if (steep > .03) { big = texture2D(uNoise, vec2(hz / 57., P.y / 41.) + .13).b; mid = texture2D(uNoise, vec2(hz / 17., P.y / 23.) + .57).a;
             streak = texture2D(uNoise, vec2(hz / 7.3, P.y / 95.) + .21).r; band = .5 + .5 * sin(P.y * 1.1 + big * 9. + mid * 4.); }
-          vec3 Pw = P + (vec3(big, mid, 1. - big) - .5) * 5. * steep;
+          vec3 Pw = P + (vec3(big, mid, 1. - big) - .5) * 1.6 * steep; // a gentle warp: more made the grain swirl
           vec3 n1, n2; vec4 r1 = rockAt(Pw${inst ? ' + vR' : ''}, w, 3.4, n1), r2 = rockAt(Pw * vec3(1., .83, 1.), w, 13.7, n2);
           float m1 = mix(texture2D(uNoise, P.xz / 71.).b, big, steep), m2 = texture2D(uNoise, P.xz / 29. + .4).a, m3 = texture2D(uNoise, P.xz / 47. + .7).a, hgt = r1.b * .6 + r2.b * .4;
           vec3 n3 = vec3(0.); float near = 1. - smoothstep(3., 11., dist); if (near > 0.) { vec4 r3 = rockAt(P${inst ? ' * 1.7' : ''}, w, .62, n3); hgt += (r3.b - .5) * .35 * near; } // the grain, close up
           // sand lies in the flat places, and fills the hollows first
-          float sand = ${inst ? '0.' : 'sat(smoothstep(.95, .998, N.y) * 1.1 + (m1 - .55) * 3. - smoothstep(.36, .66, hgt) * .9 - .25)'}; sand = smoothstep(.25, .6, sand);
+          float sand = ${inst ? '0.' : 'sat(smoothstep(.95, .998, N.y) * 1.1 + (m1 - .55) * 3. - smoothstep(.36, .66, hgt) * .9 - .25)'}; sand = smoothstep(.25, .6, sand); sand = max(sand, uMud); // a mudflat: mud everywhere
           vec3 c = mix(uRockD, uRockL, smoothstep(.25, .8, hgt)); // New Zealand rock: greywacke and basalt, near black to mid grey
           c = mix(c, vec3(.17, .145, .12), smoothstep(.55, .95, r2.a) * .35); // a little rust-grey
           float under = smoothstep(-.1, .6, d), up = smoothstep(.2, .85, N.y);
           vec3 turf = mix(vec3(.055, .058, .022), vec3(.12, .105, .045), r1.a); c = mix(c, turf, under * up * smoothstep(.42, .75, m2 * .6 + r1.b * .45) * .75); // olive-brown turf on top
           vec3 pink = mix(vec3(.30, .15, .17), vec3(.40, .25, .25), r1.b); c = mix(c, pink, under * smoothstep(.55, .85, m3 * .55 + r1.a * .45) * (1. - .4 * up) * .55); // pink coralline crust
-          c *= .55 + .75 * smoothstep(.15, .62, hgt);
-          c *= mix(1., (.62 + .5 * big + .22 * band) * mix(1., .6, smoothstep(.55, .85, streak)) * (.85 + .3 * mid), steep); // the cliff's own light and dark
+          c *= mix(.55 + .75 * smoothstep(.15, .62, hgt), .8 + .35 * smoothstep(.15, .62, hgt), steep); // less contrast in the grain on cliffs
+          c *= mix(1., (.8 + .3 * big + .06 * band) * mix(1., .88, smoothstep(.55, .85, streak)) * (.93 + .14 * mid), steep); // the cliff's own light and dark
           vec4 s1 = texture2D(uSand, P.xz / 2.3), s2 = texture2D(uSand, mat2(.8, .6, -.6, .8) * P.xz / 7.9);
           vec3 sc = mix(uSandD, uSandL, s1.b * .6 + s2.a * .5); c = mix(c, sc, sand);
           float fade = 1. - smoothstep(25., 120., dist);
@@ -423,7 +423,7 @@ window.ReefGL = (() => {
       torch(on, dir) { U.uTorch.value = on ? 1 : 0; if (dir) U.uTorchD.value.copy(dir); },
       /* A place's own look: green 0 to 1, how green its water is even on a clear day; ocean 0 to 1, how deep a blue; rock and sand,
          [dark, light] colours each, linear */
-      look({ green = 0, ocean = 0, rock, sand, bubbles = 0 } = {}) { tone = { green, ocean }; fleckU.uRise.value = bubbles; if (rock) { U.uRockD.value.set(...rock[0]); U.uRockL.value.set(...rock[1]); } if (sand) { U.uSandD.value.set(...sand[0]); U.uSandL.value.set(...sand[1]); } },
+      look({ green = 0, ocean = 0, rock, sand, bubbles = 0, mud = false } = {}) { tone = { green, ocean }; U.uMud.value = mud ? 1 : 0; fleckU.uRise.value = bubbles; if (rock) { U.uRockD.value.set(...rock[0]); U.uRockL.value.set(...rock[1]); } if (sand) { U.uSandD.value.set(...sand[0]); U.uSandL.value.set(...sand[1]); } },
       /* Open water's colour on screen, looking level from d metres down: what far markers fade into */
       fog(col, d) { const e = last.uniforms.uExp.value, s = U.uScat.value, k = U.uKd.value; col.setRGB(...['x', 'y', 'z'].map(a => film(s[a] * Math.exp(-k[a] * d) * 1.02 * e))); return col; },
       /* A splash: bubbles rising past you as you go under (down), drops on the mask as you come up */

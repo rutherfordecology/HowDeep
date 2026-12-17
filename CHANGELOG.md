@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.31.1
+- Cliffs are calmer: less contrast in their light and dark patches and streaks, and the rock grain no longer swirls.
+
+## 1.31.0
+- Waikaraka (Whangārei Harbour) is tidal mudflats: the seabed is rippled grey-brown mud all over, the water silty, and there are no seaweeds or stones. Motukaroro Passage keeps its rocky look.
+
 ## 1.30.1
 - Species cards no longer explain where the record came from (dates, counts, moved records, OBIS depths): just who saw it, with a link to the record.
 
