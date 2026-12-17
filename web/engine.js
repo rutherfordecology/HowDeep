@@ -364,11 +364,16 @@ window.ReefGL = (() => {
     }
     /* Auto: starts at medium. Too slow, it gives up sharpness, then a whole step of quality, until it keeps up; with room, it goes up to high */
     const ORDER = ['low', 'medium', 'high'], SC = [1, .85, .72]; let step = 5, tAt = 0, slow = 0, n = 0, roomy = 0, wait = 0, worst = 99; // worst: the step that was too slow, not tried again
+    /* Auto quality: by the typical frame (the median of 50), so a stutter while the seabed loads doesn't count. Two slow spells in a row
+       before it steps down; up again after six quick ones. A step that was too slow isn't tried again for 20 s */
+    const dts = []; let slowRuns = 0, worstAt = 0;
     function pace(now) {
       const dt = now - tAt; tAt = now; if (!auto || dt > 400 || dt <= 0) return; if (wait-- > 0) return; // not while it settles, or after a pause
-      slow += dt; if (++n < 50) return; const ms = slow / n; slow = n = 0;
+      dts.push(dt); if (dts.length < 50) return; const ms = dts.sort((a, b) => a - b)[25]; dts.length = 0;
+      if (worst < 99 && now - worstAt > 2e4) worst = 99;
       const by = own.res ? 3 : 1; // with the resolution fixed, only whole steps of quality change anything
-      if (ms > 23 && step > 0) { worst = step; step = Math.max(0, step - by); go(); roomy = 0; } else if (ms < 17.6 && step + by < Math.min(9, worst)) { if (++roomy >= 6) { roomy = 0; step += by; go(); } } else roomy = 0;
+      if (ms > 23 && step > 0) { roomy = 0; if (++slowRuns >= 2) { slowRuns = 0; worst = step; worstAt = now; step = Math.max(0, step - by); go(); } }
+      else { slowRuns = 0; if (ms < 17.6 && step + by < Math.min(9, worst)) { if (++roomy >= 6) { roomy = 0; step += by; go(); } } else roomy = 0; }
     }
     function go() { const name = ORDER[Math.floor(step / 3)]; scale = SC[2 - step % 3]; if (!tier || tier.name !== name) apply(name); wait = 40; }
 
@@ -383,7 +388,7 @@ window.ReefGL = (() => {
     }
     const mood = { green: new V3(.075, .20, .17), blue: new V3(.032, .205, .36), ocean: new V3(.018, .16, .42) }; let tone = { green: 0, ocean: 0 };
     const E = { OVER, CAST, ground, stone, weed, sky, sea, flecks, U, weedMore: 1, get quality() { return (auto ? 'auto: ' : '') + tier.name + (scale < 1 && !own.res ? ' ' + Math.round(scale * 100) + '%' : ''); },
-      set(q) { auto = q === 'auto' || !TIERS[q]; if (auto) { step = 5; worst = 99; tier = null; go(); } else { scale = 1; apply(q); } },
+      set(q) { auto = q === 'auto' || !TIERS[q]; if (auto) { step = 5; worst = 99; slowRuns = 0; dts.length = 0; tier = null; go(); } else { scale = 1; apply(q); } },
       tune(o) { const was = own; own = { ...own, ...o }; if (tier && (own.shadows !== was.shadows || own.beams !== was.beams || own.weed !== was.weed)) apply(tier.name); if (own.res !== was.res) { worst = 99; wait = 40; } },
       get size() { return size.slice(0, 2); }, get tier() { return tier.name; },
       swell(x, z) { let y = 0; for (const [a, l, h] of SWELL) { const k = 6.2832 / l; y += h * Math.sin((x * Math.cos(a) + z * Math.sin(a)) * k - U.uT.value * Math.sqrt(9.8 * k)); } return y * U.uLift.value; },
