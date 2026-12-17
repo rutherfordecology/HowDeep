@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.28.1
+- Offline is only in Explore outside the reserves now, not on the game's start panel.
+
 ## 1.28.0
 - The game is the quickest thing to get to. The big yellow Dive Challenge button takes you straight into the water, in the reserve that's open, else the one you dived in last, else any. The start panel lists every reserve you can dive in, and pressing one dives there.
 - The extras are out of the way: the species list is folded up until you open it or pick a kind on the map, a reserve's 3D model is a small button under its dive, and Explore outside the reserves is a link at the bottom of the start panel.
