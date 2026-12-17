@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.26.0
+- Bubbles and drips are out of focus now, as things that close to your eyes would be: soft blurred blobs, bubbles a touch brighter round the edge and stand out a bit more, in sizes from tiny to big, drips a touch darker, with no hard rims or sharp lenses.
+- Every diveable reserve has its own look: how clear and how blue or green its water is, and the colour of its rock and sand. Tuhua is clear deep blue over dark obsidian; Whangārei Harbour and Te Tapuwae o Rongokako green and silty; Tapuae black ironsand; Tonga Island golden granite sand; Cathedral Cove pale rock and white sand. The shore rock's colour is also taken from the aerial photo.
+- The species orbs are translucent pearls: milky, tinted by their group, with a rainbow lustre round the edge, a soft sheen and a glint.
+- Guarded against a glitch at the waterline: a line of green or black squares when coming up out of the water (a bad pixel spread by the glow).
+
 ## 1.25.1
 - Bubbles and drips are water now, not white circles. Going under, bubbles rise past you, clear in the middle with a silver rim and a glint, bending the view behind them; coming up, drops cling to the mask and run down, each showing the view behind small and upside down, as real drops do. (In the original look the bubbles are glassier too.)
 

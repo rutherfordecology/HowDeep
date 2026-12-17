@@ -26,7 +26,7 @@ window.ReefGL = (() => {
     SUN = [-.566, .6, -.566]; // where the sun is: the north-west, as for the map's shading
 
   const COMMON = `
-    uniform float uT, uSea, uOver, uChop, uLift; uniform vec3 uSun, uSunW, uSunC, uSkyC, uAbs, uKd, uScat, uBed;
+    uniform float uT, uSea, uOver, uChop, uLift; uniform vec3 uSun, uSunW, uSunC, uSkyC, uAbs, uKd, uScat, uBed, uRockD, uRockL, uSandD, uSandL;
     uniform sampler2D uCaus, uSlope, uNoise, uSand;
     float sat(float x) { return clamp(x, 0., 1.); }
     /* The colour of open water, looking along dir from d metres down */
@@ -97,7 +97,7 @@ window.ReefGL = (() => {
     const gl = renderer.getContext(); if (!renderer.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float')) return null;
     let tier, scale = 1, auto = false, size = [0, 0, 0], own = { res: 0, shadows: true, beams: true, weed: 1 }; const V2 = THREE.Vector2, V3 = THREE.Vector3;
     const U = { uT: { value: 0 }, uSea: { value: 0 }, uOver: { value: 0 }, uChop: { value: 0 }, uLift: { value: 1 }, uSun: { value: new V3(...SUN).normalize() }, uSunW: { value: new V3() }, uSunC: { value: new V3() }, uSkyC: { value: new V3() },
-      uAbs: { value: new V3() }, uKd: { value: new V3() }, uScat: { value: new V3() }, uBed: { value: new V3(.1, .1, .09) }, uCaus: { value: null }, uSlope: { value: null }, uNoise: { value: null }, uSand: { value: null },
+      uAbs: { value: new V3() }, uKd: { value: new V3() }, uScat: { value: new V3() }, uBed: { value: new V3(.1, .1, .09) }, uRockD: { value: new V3(.045, .047, .05) }, uRockL: { value: new V3(.19, .19, .188) }, uSandD: { value: new V3(.20, .185, .155) }, uSandL: { value: new V3(.34, .32, .275) }, uCaus: { value: null }, uSlope: { value: null }, uNoise: { value: null }, uSand: { value: null },
       uShad: { value: null }, uShadM: { value: new THREE.Matrix4() }, uShadPx: { value: 1 / 2048 }, uAer: air.uAer, uAerC: air.uAerC, uAerS: air.uAerS, uAerOn: air.uAerOn };
     { const s = U.uSun.value, x = s.x / 1.333, z = s.z / 1.333; U.uSunW.value.set(x, Math.sqrt(1 - x * x - z * z), z); } // bent as it goes into the water
 
@@ -161,14 +161,14 @@ window.ReefGL = (() => {
           vec3 n3 = vec3(0.); float near = 1. - smoothstep(3., 11., dist); if (near > 0.) { vec4 r3 = rockAt(P${inst ? ' * 1.7' : ''}, w, .62, n3); hgt += (r3.b - .5) * .35 * near; } // the grain, close up
           // sand lies in the flat places, and fills the hollows first
           float sand = ${inst ? '0.' : 'sat(smoothstep(.95, .998, N.y) * 1.1 + (m1 - .55) * 3. - smoothstep(.36, .66, hgt) * .9 - .25)'}; sand = smoothstep(.25, .6, sand);
-          vec3 c = mix(vec3(.045, .047, .05), vec3(.19, .19, .188), smoothstep(.25, .8, hgt)); // New Zealand rock: greywacke and basalt, near black to mid grey
+          vec3 c = mix(uRockD, uRockL, smoothstep(.25, .8, hgt)); // New Zealand rock: greywacke and basalt, near black to mid grey
           c = mix(c, vec3(.17, .145, .12), smoothstep(.55, .95, r2.a) * .35); // a little rust-grey
           float under = smoothstep(-.1, .6, d), up = smoothstep(.2, .85, N.y);
           vec3 turf = mix(vec3(.055, .058, .022), vec3(.12, .105, .045), r1.a); c = mix(c, turf, under * up * smoothstep(.42, .75, m2 * .6 + r1.b * .45) * .75); // olive-brown turf on top
           vec3 pink = mix(vec3(.30, .15, .17), vec3(.40, .25, .25), r1.b); c = mix(c, pink, under * smoothstep(.55, .85, m3 * .55 + r1.a * .45) * (1. - .4 * up) * .55); // pink coralline crust
           c *= .55 + .75 * smoothstep(.15, .62, hgt);
           vec4 s1 = texture2D(uSand, P.xz / 2.3), s2 = texture2D(uSand, mat2(.8, .6, -.6, .8) * P.xz / 7.9);
-          vec3 sc = mix(vec3(.20, .185, .155), vec3(.34, .32, .275), s1.b * .6 + s2.a * .5); c = mix(c, sc, sand);
+          vec3 sc = mix(uSandD, uSandL, s1.b * .6 + s2.a * .5); c = mix(c, sc, sand);
           float fade = 1. - smoothstep(25., 120., dist);
           vec3 bump = mix(n1 * .85 + n2 * .7 + n3 * .55 * near, vec3(s1.r - .5, 0., s1.g - .5) * 1.3 + vec3(s2.r - .5, 0., s2.g - .5) * .9, sand); vec3 n = normalize(N + bump * fade);
           float dry = smoothstep(.05, -.35, d), rough = mix(.62, .9, max(sand, dry)), ao = mix(.45, 1., smoothstep(.1, .55, hgt)); ao = mix(ao, 1., sand * .8);
@@ -293,36 +293,39 @@ window.ReefGL = (() => {
     const blurU = { uS: { value: null }, uD: D, uDir: { value: new V2() }, uNear: cam.uNear, uFar: cam.uFar };
     const blur = pass(blurU, 'uniform sampler2D uS, uD; uniform vec2 uDir; uniform float uNear, uFar; float lin(float z) { return uNear * uFar / (uFar - z * (uFar - uNear)); } void main() { float z = lin(texture2D(uD, vUv).r), w = 1.; vec4 s = texture2D(uS, vUv); for (int i = -3; i <= 3; i++) { if (i == 0) continue; vec2 q = vUv + uDir * float(i); float k = exp(-float(i * i) / 7.) / (1. + abs(lin(texture2D(uD, q).r) - z) / (z * .03 + .04)); s += texture2D(uS, q) * k; w += k; } gl_FragColor = s / w; }');
     const downU = { uS: { value: null }, uPx: { value: new V2() }, uFirst: { value: 0 } };
-    const down = pass(downU, 'uniform sampler2D uS; uniform vec2 uPx; uniform float uFirst; vec3 g(vec2 o) { vec3 c = clamp(texture2D(uS, vUv + o * uPx).rgb, 0., 40.); return uFirst > .5 ? c / (1. + max(c.r, max(c.g, c.b)) * .25) : c; } void main() { gl_FragColor = vec4(g(vec2(0.)) * .25 + (g(vec2(-1., -1.)) + g(vec2(1., -1.)) + g(vec2(-1., 1.)) + g(vec2(1., 1.))) * .1875, 1.); }');
+    const down = pass(downU, 'uniform sampler2D uS; uniform vec2 uPx; uniform float uFirst; vec3 g(vec2 o) { vec3 c = texture2D(uS, vUv + o * uPx).rgb; if (!(c.r >= 0. && c.r < 1e4 && c.g >= 0. && c.g < 1e4 && c.b >= 0. && c.b < 1e4)) c = vec3(0.); c = min(c, 40.); return uFirst > .5 ? c / (1. + max(c.r, max(c.g, c.b)) * .25) : c; } void main() { gl_FragColor = vec4(g(vec2(0.)) * .25 + (g(vec2(-1., -1.)) + g(vec2(1., -1.)) + g(vec2(-1., 1.)) + g(vec2(1., 1.))) * .1875, 1.); }');
     const up = pass(downU, 'uniform sampler2D uS; uniform vec2 uPx; void main() { vec3 s = texture2D(uS, vUv).rgb * .25; s += (texture2D(uS, vUv + vec2(uPx.x, 0.)).rgb + texture2D(uS, vUv - vec2(uPx.x, 0.)).rgb + texture2D(uS, vUv + vec2(0., uPx.y)).rgb + texture2D(uS, vUv - vec2(0., uPx.y)).rgb) * .125; s += (texture2D(uS, vUv + uPx).rgb + texture2D(uS, vUv - uPx).rgb + texture2D(uS, vUv + vec2(uPx.x, -uPx.y)).rgb + texture2D(uS, vUv - vec2(uPx.x, -uPx.y)).rgb) * .0625; gl_FragColor = vec4(s * .85, 1.); }', { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
     const FILM = 'vec3 film(vec3 x) { x *= .82; return pow(clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.), vec3(.4545)); }';
     const film = (x) => { x *= .82; return Math.pow(Math.max(0, Math.min(1, (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14))), .4545); };
     /* Bubbles going under and drops on the mask coming up: each a little lens over the picture. x, y on screen (0 to 1), z its size (a drop's
-       is negative), w how much it shows. A bubble is air in water: it spreads what's behind it outwards and has a silver rim; a drop is water
-       in air: it shows what's behind it small and upside down, with a dark edge */
+       is negative), w how much it shows. Both are too close to the eye to be in focus,
+       so each blurs what's behind it, with a soft edge: a bubble a little brighter round the rim, a drop a little darker */
     const DROPS = 28, dropU = { value: Array.from({ length: DROPS }, () => new THREE.Vector4()) }, aspU = { value: 1 }, flashU = { value: 0 };
     const last = pass({ ...cam, uS: S, uD: D, uH: half, uB: bloomU, uSlope: U.uSlope, uSea: U.uSea, uExp: { value: 1 }, uUnder: beams.uniforms.uUnder, uDrops: dropU, uAsp: aspU, uFlash: flashU }, 'uniform sampler2D uS, uD, uH, uB, uSlope; uniform float uExp, uUnder, uSea, uAsp, uFlash; uniform vec4 uDrops[' + DROPS + '];\n' + WORLD + FILM + `
       void main() {
-        vec2 uv = vUv; float z = texture2D(uD, uv).r; float rim = 0., dark = 0., glint = 0.;
+        vec2 uv = vUv; float z = texture2D(uD, uv).r; float rim = 0., dark = 0., glint = 0., bl = 0., br = 0.;
         for (int i = 0; i < ${DROPS}; i++) {
           vec4 d = uDrops[i]; if (d.w <= 0.) continue;
           bool drip = d.z < 0.; float r = abs(d.z); vec2 q = (vUv - d.xy) * vec2(uAsp, 1.);
           if (drip) { q.y /= 2.3; q.x /= mix(.75, 1.15, smoothstep(r, -r, q.y)); } // long, fuller at the bottom
           float f = length(q) / r; if (f >= 1.) continue;
-          vec2 n = q / r; float h = sqrt(1. - f * f);
-          if (drip) { uv = mix(uv, d.xy - q * vec2(1. / uAsp, 1.) * .55, d.w); dark += smoothstep(.7, 1., f) * d.w; } // shrunk and turned over
-          else { uv += n * (1. - h) * r * .9 / vec2(uAsp, 1.) * d.w; rim += pow(f, 6.) * d.w; } // spread outwards, bright where the light can't get out
-          glint += smoothstep(.3, .0, length(n - vec2(-.38, .42))) * d.w;
+          vec2 n = q / r; float m = smoothstep(1., .25, f) * d.w; // too close to the eye to be sharp: a soft blur with no hard edge
+          if (drip) { uv.y += .25 * r * m; dark += smoothstep(.4, 1., f) * smoothstep(1., .8, f) * m * .5; }
+          else { uv += n * f * f * r * .25 / vec2(uAsp, 1.) * m; rim += smoothstep(.4, .92, f) * m * .7; }
+          glint += smoothstep(.75, .0, length(n - vec2(-.3, .35))) * m * (drip ? .25 : .45);
+          bl = max(bl, m); br = max(br, r);
         }
         uv = clamp(uv, .001, .999);
         if (uUnder < .5) { // the seabed wavers, seen through the surface
           vec3 p = viewAt(uv, z), w = (uViewI * vec4(p, 1.)).xyz, dir = normalize(w - uCam); if (w.y < uSea && dir.y < -.01) { float t = (uCam.y - uSea) / -dir.y; vec2 q = (uCam + dir * t).xz; vec2 o = texture2D(uSlope, q / 8.).xy * min(.028, .05 * (uSea - w.y) / (t + 2.)); vec2 u2 = clamp(uv + o, .001, .999); if ((uViewI * vec4(viewAt(u2, texture2D(uD, u2).r), 1.)).y < uSea) uv = u2; }
         }
-        vec4 h = texture2D(uH, uv); vec3 c = clamp(texture2D(uS, uv).rgb, 0., 100.) * mix(1., h.a, .9) + h.rgb; c = mix(c, texture2D(uB, uv).rgb, .07);
+        vec4 h = texture2D(uH, uv); vec3 c = clamp(texture2D(uS, uv).rgb, 0., 100.) * mix(1., h.a, .9) + h.rgb; c = mix(c, texture2D(uB, uv).rgb, .07); if (!(c.r >= 0. && c.r < 1e5 && c.g >= 0. && c.g < 1e5 && c.b >= 0. && c.b < 1e5)) c = vec3(.02, .06, .08); // a bad value (at the waterline) mustn't show, or spread
+        if (bl > 0.) { vec3 b = vec3(0.); for (int k = 0; k < 16; k++) { float a = float(k) * 2.39996, t = sqrt((float(k) + .5) / 16.) * br * .7; vec2 u2 = clamp(uv + vec2(cos(a) / uAsp, sin(a)) * t, .001, .999); vec4 h2 = texture2D(uH, u2); b += clamp(texture2D(uS, u2).rgb, 0., 100.) * mix(1., h2.a, .9) + h2.rgb; }
+          c = mix(c, b / 16. * 1.12, bl); }
         vec2 e = vUv - .5; c *= uExp * (1. - dot(e, e) * .42); c = film(c);
         float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.1);
         c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.; // no bands in the blue
-        c = c * (1. - .45 * dark) + rim * vec3(.75, .88, .95) * .7 + glint * .85 + uFlash * vec3(.9, .96, 1.);
+        c = c * (1. - .3 * dark) + rim * vec3(.75, .88, .95) * .45 + glint * .35 + uFlash * vec3(.9, .96, 1.);
         gl_FragColor = vec4(c, 1.); gl_FragDepthEXT = z;
       }`, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth }); last.extensions = { fragDepth: true };
 
@@ -361,7 +364,7 @@ window.ReefGL = (() => {
         if (d.up) { const y = -.08 + t * d.v; v.set(d.x + Math.sin(t * 9 + d.ph) * .012, y, d.r * (1 + .12 * Math.sin(t * 13 + d.ph)), Math.min(1, t * 6) * (1 - Math.max(0, (y - .75) / .4))); }
         else { const go = t < .45 ? t * .2 : .09 + Math.pow(t - .45, 1.6) * d.v; v.set(d.x + Math.sin(t * 2 + d.ph) * .004, d.y - go, -d.r, Math.min(1, t * 8) * Math.max(0, 1 - t / (d.life / 1000))); } }); // a drop clings, then runs
     }
-    const mood = { green: new V3(.075, .20, .17), blue: new V3(.032, .205, .36) };
+    const mood = { green: new V3(.075, .20, .17), blue: new V3(.032, .205, .36), ocean: new V3(.018, .16, .42) }; let tone = { green: 0, ocean: 0 };
     const E = { OVER, CAST, ground, stone, weed, sky, sea, flecks, U, weedMore: 1, get quality() { return (auto ? 'auto: ' : '') + tier.name + (scale < 1 && !own.res ? ' ' + Math.round(scale * 100) + '%' : ''); },
       set(q) { auto = q === 'auto' || !TIERS[q]; if (auto) { step = 5; worst = 99; tier = null; go(); } else { scale = 1; apply(q); } },
       tune(o) { const was = own; own = { ...own, ...o }; if (tier && (own.shadows !== was.shadows || own.beams !== was.beams || own.weed !== was.weed)) apply(tier.name); if (own.res !== was.res) { worst = 99; wait = 40; } },
@@ -373,16 +376,19 @@ window.ReefGL = (() => {
         const k = 2.9 / see, m = mk * .9; U.uAbs.value.set(k * 1.05 + .05, k * .92, k * (.92 + .3 * m)); // seen through: red goes in a few metres
         U.uKd.value.set(.085 + .04 * m, .036 + .035 * m, .034 + .06 * m); // and down from the surface
         U.uSunC.value.set(3.3, 3.05, 2.7).multiplyScalar(.05 + .95 * sun); U.uSkyC.value.set(.50, .62, .74).multiplyScalar(1.05 - .05 * sun);
-        U.uScat.value.copy(mood.blue).lerp(mood.green, m * .8).multiplyScalar(.6 + .45 * sun);
+        U.uScat.value.copy(mood.blue).lerp(mood.ocean, tone.ocean * (1 - m)).lerp(mood.green, Math.min(1, m * .8 + tone.green * .45)).multiplyScalar(.6 + .45 * sun);
         beams.uniforms.uUnder.value = h < 0 ? 1 : 0; beams.uniforms.uSee.value = see; fleckU.uMurk.value = mk; flecks.visible = h < 0; sea.position.set(x, seaY, z);
         last.uniforms.uExp.value = h < 0 ? 1.12 + .75 * Math.min(1, -h / 22) : .95; // your eyes adjust a little as you go down
       },
+      /* A place's own look: green 0 to 1, how green its water is even on a clear day; ocean 0 to 1, how deep a blue; rock and sand,
+         [dark, light] colours each, linear */
+      look({ green = 0, ocean = 0, rock, sand } = {}) { tone = { green, ocean }; if (rock) { U.uRockD.value.set(...rock[0]); U.uRockL.value.set(...rock[1]); } if (sand) { U.uSandD.value.set(...sand[0]); U.uSandL.value.set(...sand[1]); } },
       /* Open water's colour on screen, looking level from d metres down: what far markers fade into */
       fog(col, d) { const e = last.uniforms.uExp.value, s = U.uScat.value, k = U.uKd.value; col.setRGB(...['x', 'y', 'z'].map(a => film(s[a] * Math.exp(-k[a] * d) * 1.02 * e))); return col; },
       /* A splash: bubbles rising past you as you go under (down), drops on the mask as you come up */
       splash(down) {
         const now = performance.now(); if (!down) flashAt = now;
-        drops = Array.from({ length: down ? DROPS : 16 }, () => down ? { up: true, x: Math.random(), r: .012 + Math.random() * .035, v: .9 + Math.random() * .8, at: now + Math.random() * 350, life: 1800, ph: Math.random() * 6 }
+        drops = Array.from({ length: down ? DROPS : 16 }, () => down ? { up: true, x: Math.random(), r: .006 + Math.pow(Math.random(), 2.2) * .08, v: .9 + Math.random() * .8, at: now + Math.random() * 350, life: 1800, ph: Math.random() * 6 }
           : { up: false, x: Math.random(), y: .55 + Math.random() * .45, r: .008 + Math.random() * .014, v: .18 + Math.random() * .25, at: now + Math.random() * 900, life: 2600 + Math.random() * 1800, ph: Math.random() * 6 });
       },
       render(scene, camera) {

@@ -668,7 +668,7 @@
     swim = { x: here ? t.x : d.X[best], z: here ? t.z : -d.Y[best], h: SWIM.eye, yaw: Math.atan2(-dir.x, -dir.z), pitch: -.12, vx: 0, vz: 0, vh: 0, at: performance.now(), lod: 0, hud: 0, air: DIVE.air, owe: 0, dizzy: 0, faint: false, spent: false, warned: false,
       was: { pos: c.position.clone(), target: v.controls.target.clone(), fov: c.fov, near: c.near } };
     if (at && at.face) swim.yaw = Math.atan2(swim.x - (at.face[0] - d.ox), swim.z + (at.face[1] - d.oy));
-    placeFence(); swim.res = fenceAt(swim.x, swim.z); if (swim.res) { finds.clear(swim.res.slug); groupsWere.clear(); foundGroups = new Set(); if (model.life) for (const r of model.life.list) if (r.open) { r.open = false; dropSprite(r); } } // each dive starts from no points; the leaderboard keeps your best
+    placeFence(); swim.res = fenceAt(swim.x, swim.z); setLook(swim.res); if (swim.res) { finds.clear(swim.res.slug); groupsWere.clear(); foundGroups = new Set(); if (model.life) for (const r of model.life.list) if (r.open) { r.open = false; dropSprite(r); } } // each dive starts from no points; the leaderboard keeps your best
     $('v3dAir').hidden = !swim.res; tideStart(); weigh(0); breathHud(swim); // started in a marine reserve: its challenge, inside its boundary. Anywhere else is just exploring
     CONT.uRock.value = 1; $('v3dFoot').textContent = (model.foot || '').replace(/^Paler[^.]*\. /, ''); v.controls.enabled = false; c.fov = 70; c.near = .1; c.updateProjectionMatrix();
     dress(); if (v.sea) v.sea.visible = false;
@@ -727,7 +727,7 @@
     const c = v.camera, y = standY(s.h, g) - dip * .9, cp = Math.cos(s.pitch - dip * .7);
     c.position.set(s.x, y, s.z);
     const ch = DiveFX.chop(s.x, s.z), pm = DiveFX.murk(s.x, s.z), wx = s.wx = DiveFX.weather(), mk = Math.max(pm, 1 - wx.viz), sun = .15 + .85 * wx.sun; // patches of choppy and murky sea, and the day's viz and sun
-    s.clear = Math.max(.2, (.25 + 1.75 * Math.pow(wx.viz, 1.4)) * (1 - .3 * pm)); // how far you see, times SWIM.see: about 5 to 40 m, mostly 15 to 30
+    s.clear = Math.min(2.4, Math.max(.2, (.25 + 1.75 * Math.pow(wx.viz, 1.4)) * (1 - .3 * pm) * look.see)); // a place's own water: see LOOKS // how far you see, times SWIM.see: about 5 to 40 m, mostly 15 to 30
     CONT.uSun.value = sun; const L = v.scene.userData; if (L.hemi) { L.hemi.intensity = .4 + .4 * sun; L.sun.intensity = .2 + .6 * sun; } // bright sun: light dancing on the seabed; overcast: flat and dim
     const rock = s.h >= -.3 && top <= SWIM.eye && !calm.matches ? ch : 0; s.camY = y; // bobbing and rolling in the chop, on two uneven swells: floating, not on your feet
     if (rock) c.position.y += (Math.sin(now / 520) * .3 + Math.sin(now / 310 + 1.3) * .12) * rock;
@@ -848,10 +848,17 @@
                 float lit = clamp(dot(n, normalize(vec3(-.5, 1., -.4))) * .5 + .5, 0., 1.);
                 vec3 c = mix(vec3(.62, .36, .02), vec3(1., .82, .16), smoothstep(.1, .6, lit)); c = mix(c, vec3(1., .97, .75), smoothstep(.72, 1., lit) * .7 + shine);
                 gl_FragColor = vec4(min(c, 1.), clamp(.3 + rim * 1.6 + shine, 0., 1.) * mix(.7, 1., uA));
-              } else gl_FragColor = vec4(mix(uCol * (.82 + sky), vec3(1.), clamp(rim * .55 + shine, 0., 1.)), clamp((.1 + rim * .9 + shine) * uA, 0., 1.));
+              } else { // a translucent pearl: milky and tinted, a rainbow lustre where it turns away, a soft sheen and a sharp glint, glowing through on its shaded side
+                vec3 L = normalize(vec3(-.5, 1., -.4)); float nv = max(dot(n, v), 0.), lit = dot(n, L) * .5 + .5, edge = 1. - nv;
+                vec3 c = mix(uCol, vec3(1., .97, .94), .42) * (.62 + .48 * lit) + uCol * smoothstep(.55, .0, lit) * .18;
+                vec3 irid = .5 + .5 * cos(6.2832 * (edge * 1.3 + vec3(0., .33, .67))); c = mix(c, c * (.7 + .7 * irid), smoothstep(.15, .85, edge) * .45);
+                float soft = pow(max(dot(reflect(-v, n), L), 0.), 9.) * .3, sharp = pow(max(dot(reflect(-v, n), L), 0.), 140.) * 1.3;
+                c = c * mix(1., .78, edge * edge * edge) + soft + sharp + sky * .3;
+                gl_FragColor = vec4(min(c, 1.), clamp((.42 + .45 * smoothstep(0., .85, edge) + sharp) * uA, 0., 1.));
+              }
               #include <fog_fragment>
             }` }) };
-      m.back = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(gold ? 1 : .86), transparent: true, opacity: gold ? (open ? .7 : .97) : open ? .4 : .82, depthWrite: false, side: THREE.BackSide }); // most of the colour, behind the mark so it stands out
+      m.back = new THREE.MeshBasicMaterial({ color: gold ? new THREE.Color(col) : new THREE.Color(col).lerp(new THREE.Color(0xfff6ee), .3).multiplyScalar(.8), transparent: true, opacity: gold ? (open ? .7 : .97) : open ? .4 : .82, depthWrite: false, side: THREE.BackSide }); // most of the colour, behind the mark so it stands out
       solids.mats.set(k, m);
     }
     const g = new THREE.Group(), glyph = new THREE.Group(); g.userData.glyph = glyph; g.add(glyph);
@@ -1097,6 +1104,38 @@
   const mercator = (E, N) => { const q = toLonLat(E, N); return [(q[0] + 180) / 360, (1 - Math.asinh(Math.tan(q[1] * Math.PI / 180)) / Math.PI) / 2]; }; // 0 to 1 across the world
   /* The ground's colours from the aerial photos: one picture, 1024 px over 3 km round you (3 m a pixel, about the photos' own at zoom 15: low-res, but enough for hills and paddocks),
      drawn again when you've gone a quarter of the way to its edge, or as its photos come in. Where a photo hasn't come, it's see-through */
+  /* Each diveable reserve's own water and seabed, from what's known of it: see, how far you see against the usual; green, how green
+     its water stays (river silt, plankton); ocean, how deep a blue; rock and sand, [dark, light] in linear colour. The shore's rock
+     colour is then nudged from the aerial photo (shoreTone). Matched on the reserve's slug */
+  const LOOKS = [
+    ['whangarei', { see: .55, green: .7, rock: [[.04, .042, .04], [.16, .16, .15]], sand: [[.13, .12, .10], [.22, .20, .16]] }], // a harbour: tide and silt
+    ['okakari', { see: .85, green: .4, rock: [[.06, .055, .045], [.22, .20, .17]], sand: [[.22, .20, .17], [.36, .33, .28]] }], // Goat Island: Waitematā sandstone
+    ['tawharanui', { see: .95, green: .35, rock: [[.04, .045, .045], [.17, .175, .17]], sand: [[.26, .23, .19], [.42, .38, .32]] }], // greywacke, pale sand
+    ['hei', { see: 1.05, green: .25, ocean: .25, rock: [[.10, .095, .08], [.32, .30, .26]], sand: [[.30, .28, .24], [.48, .45, .39]] }], // Cathedral Cove: pale ignimbrite, white sand
+    ['tuhua', { see: 1.6, green: 0, ocean: 1, rock: [[.025, .025, .028], [.14, .13, .125]], sand: [[.20, .20, .19], [.36, .35, .33]] }], // off shore, no rivers: clear and blue; obsidian and rhyolite
+    ['rongokako', { see: .6, green: .65, rock: [[.10, .10, .09], [.26, .26, .23]], sand: [[.15, .14, .12], [.25, .23, .20]] }], // pale papa mudstone, river silt
+    ['tapuae', { see: .7, green: .5, rock: [[.035, .035, .035], [.15, .145, .14]], sand: [[.04, .04, .042], [.09, .09, .095]] }], // andesite boulders, black ironsand
+    ['tonga', { see: 1.1, green: .3, ocean: .15, rock: [[.09, .08, .07], [.30, .26, .22]], sand: [[.30, .22, .12], [.48, .37, .22]] }], // granite and golden sand
+    ['horoirangi', { see: .7, green: .5, rock: [[.035, .04, .035], [.15, .155, .14]], sand: [[.14, .13, .11], [.24, .22, .19]] }], // dark boulders, river silt
+    ['taputeranga', { see: .9, green: .35, rock: [[.04, .045, .045], [.17, .175, .17]], sand: [[.17, .16, .14], [.29, .27, .24]] }], // Wellington greywacke
+    ['orau', { see: .75, green: .5, rock: [[.03, .03, .03], [.14, .135, .13]], sand: [[.22, .18, .12], [.36, .30, .21]] }], // Otago: basalt, cold green water
+    ['okaihae', { see: .7, green: .55, rock: [[.04, .04, .035], [.16, .15, .14]], sand: [[.20, .17, .12], [.33, .28, .20]] }]];
+  const PLAIN = { see: 1, green: 0, ocean: 0, rock: [[.045, .047, .05], [.19, .19, .188]], sand: [[.20, .185, .155], [.34, .32, .275]] };
+  let look = PLAIN;
+  function setLook(res) { const f = res && LOOKS.find(([k]) => res.slug.includes(k)); look = { ...PLAIN, ...(f ? f[1] : {}) }; look.toned = false; if (HD && HD.look) HD.look(look); }
+  /* The shore's rock in the aerial photo, a few metres above the sea, leaving out green (plants): its colour, half and half with the table's */
+  function shoreTone() {
+    if (look.toned || !AER.cv || !AER.at) return; look.toned = true;
+    let px; try { px = AER.cv.getContext('2d').getImageData(0, 0, AER.W, AER.W).data; } catch (e) { return; }
+    const sum = [0, 0, 0]; let n = 0;
+    for (let j = 0; j < AER.W; j += 16) for (let i = 0; i < AER.W; i += 16) {
+      const o = (j * AER.W + i) * 4; if (px[o + 3] < 250) continue; const R = px[o], G = px[o + 1], B = px[o + 2];
+      if (G > R * 1.08 && G > B * 1.05) continue; const g = ground(AER.at[0] + (i / AER.W - .5) * AER.M, AER.at[1] + (j / AER.W - .5) * AER.M);
+      if (!g || g[0] < .3 || g[0] > 5) continue; sum[0] += (R / 255) ** 2.2; sum[1] += (G / 255) ** 2.2; sum[2] += (B / 255) ** 2.2; n++;
+    }
+    if (n < 30) return; const a = sum.map(v => v / n), L = look.rock[1].map((v, k) => v * .5 + Math.min(.4, a[k] * 1.1) * .5);
+    look.rock = [L.map(v => v * .24), L]; if (HD && HD.look) HD.look(look);
+  }
   const AER = { W: 1024, M: 3000, z: 15, cv: null, tex: null, at: null, done: false, next: 0 };
   function aerial(s) {
     const now = performance.now(), moved = !AER.at || Math.hypot(s.x - AER.at[0], s.z - AER.at[1]) > AER.M / 4;
@@ -1113,7 +1152,7 @@
     for (let ty = Math.floor((Y0 - ry) / 256); ty <= Math.floor((Y0 + ry) / 256); ty++) for (let tx = Math.floor((X0 - rx) / 256); tx <= Math.floor((X0 + rx) / 256); tx++) {
       const t = photo(AER.z, tx, ty, true); if (t && t.ok) g.drawImage(t.img, tx * 256 - X0, ty * 256 - Y0, 256.6, 256.6); else if (!t || !t.bad) all = false;
     }
-    AER.done = all; AER.tex.needsUpdate = true; CONT.uAerC.value[0] = x0; CONT.uAerC.value[1] = z0; CONT.uAerS.value = AER.M; CONT.uAerOn.value = 1;
+    AER.done = all; if (all) shoreTone(); AER.tex.needsUpdate = true; CONT.uAerC.value[0] = x0; CONT.uAerC.value[1] = z0; CONT.uAerS.value = AER.M; CONT.uAerOn.value = 1;
   }
   function miniZoom() { MINI.reach = MINI.steps.find(m => m > MINI.reach * 1.05) || MINI.steps[0]; }
   function miniWheel(ev) { // the mouse's wheel, over the round map or the view
