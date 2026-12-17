@@ -26,13 +26,17 @@ window.ReefGL = (() => {
     SUN = [-.566, .6, -.566]; // where the sun is: the north-west, as for the map's shading
 
   const COMMON = `
-    uniform float uT, uSea, uOver, uChop, uLift; uniform vec3 uSun, uSunW, uSunC, uSkyC, uAbs, uKd, uScat, uBed, uRockD, uRockL, uSandD, uSandL;
+    uniform float uT, uSea, uOver, uChop, uLift, uNight, uMoon, uTorch; uniform vec3 uSun, uSunW, uSunC, uSkyC, uAbs, uKd, uScat, uBed, uRockD, uRockL, uSandD, uSandL, uTorchD; uniform vec2 uMoonL;
     uniform sampler2D uCaus, uSlope, uNoise, uSand;
     float sat(float x) { return clamp(x, 0., 1.); }
+    /* The torch's beam, 0 to 1, along dir from your eye */
+    float beam(vec3 dir) { return uTorch * smoothstep(.86, .975, dot(dir, uTorchD)); }
+    /* The torch's light on p, facing n: from your eye, losing its red in the water on the way */
+    vec3 torchAt(vec3 p, vec3 n) { vec3 v = cameraPosition - p; float d = max(length(v), .05); v /= d; return vec3(5., 4.7, 4.2) * beam(-v) * max(dot(n, v), 0.) * exp(-uAbs * d) / (1. + d * d * .12); }
     /* The colour of open water, looking along dir from d metres down */
     vec3 waterCol(vec3 dir, float d) {
       vec3 c = uScat * exp(-uKd * max(0., d - dir.y * 4.)) * mix(.5, 1.3, smoothstep(-1., .8, dir.y));
-      float s = max(dot(dir, uSunW), 0.); return c * (1. + (pow(s, 5.) * .9 + pow(s, 40.) * 1.2) * exp(-d / 12.) * (1. - uOver));
+      float s = max(dot(dir, uSunW), 0.); return c * (1. + (pow(s, 5.) * .9 + pow(s, 40.) * 1.2) * exp(-d / 12.) * (1. - uOver)) + beam(dir) * (vec3(.02, .035, .04) + uAbs * .03); // the beam lights the water it goes through
     }
     /* A colour at p as it reaches the eye: what the water between takes, and the light it adds. lag: seaweed keeps dark a while before
        it's lost in the water, or it would look blue */
@@ -85,6 +89,17 @@ window.ReefGL = (() => {
       float cl = smoothstep(mix(.53, .2, uOver), mix(.72, .5, uOver), n) * smoothstep(.0, .16, h);
       vec3 cc = mix(vec3(.95, .96, .98), vec3(.52, .57, .62), uOver * .8) * (1. - .35 * smoothstep(.5, .9, n)) + vec3(1., .85, .65) * pow(s, 12.) * .5 * (1. - uOver);
       c = mix(c, vec3(.55, .61, .66), uOver * .85); c = mix(c, cc, cl * .9);
+      if (uNight > 0.) { // night: dark blue, stars, and the moon where the sun would be, lit as it is tonight
+        c *= mix(vec3(1.), vec3(.010, .016, .032) * (.35 + .65 * uMoon), uNight);
+        vec3 g = floor(d * 420.); float st = fract(sin(dot(g, vec3(12.9898, 78.233, 37.719))) * 43758.5);
+        c += vec3(.9, .95, 1.) * smoothstep(.9975, 1., st) * smoothstep(.02, .2, h) * (1. - cl) * (1. - uOver) * uNight * .35;
+        vec3 rt = normalize(cross(uSun, vec3(0., 1., 0.))), up = cross(rt, uSun); float R = .024; vec2 q = vec2(dot(d, rt), dot(d, up)) / R; float rr = dot(q, q);
+        if (rr < 1.2 && dot(d, uSun) > 0.) { float z = sqrt(max(0., 1. - rr)), lit = smoothstep(-.06, .06, q.x * uMoonL.x + z * uMoonL.y);
+          float mare = .8 + .2 * texture2DLodEXT(uSand, q * .12 + .5, 0.).a;
+          c += vec3(.85, .88, .9) * (lit * mare * 2.2 + .015) * smoothstep(1.05, .95, rr) * (1. - cl * .9) * (1. - uOver) * uNight; }
+        c += vec3(.6, .65, .75) * pow(s, 60.) * .05 * uMoon * (1. - uOver) * uNight; // its glow
+        return c;
+      }
       return c + vec3(1., .93, .8) * smoothstep(.99955, .9998, s) * 60. * disc * (1. - smoothstep(.15, .6, uOver)) * pow(1. - cl, 3.); // hidden by cloud
     }
   `;
@@ -96,7 +111,7 @@ window.ReefGL = (() => {
   return function (THREE, renderer, want, air) { // air: the aerial photo's uniforms (view3d.js), to colour the land
     const gl = renderer.getContext(); if (!renderer.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float')) return null;
     let tier, scale = 1, auto = false, size = [0, 0, 0], own = { res: 0, shadows: true, beams: true, weed: 1 }; const V2 = THREE.Vector2, V3 = THREE.Vector3;
-    const U = { uT: { value: 0 }, uSea: { value: 0 }, uOver: { value: 0 }, uChop: { value: 0 }, uLift: { value: 1 }, uSun: { value: new V3(...SUN).normalize() }, uSunW: { value: new V3() }, uSunC: { value: new V3() }, uSkyC: { value: new V3() },
+    const U = { uT: { value: 0 }, uSea: { value: 0 }, uOver: { value: 0 }, uChop: { value: 0 }, uLift: { value: 1 }, uNight: { value: 0 }, uMoon: { value: 1 }, uTorch: { value: 0 }, uTorchD: { value: new V3(0, 0, -1) }, uMoonL: { value: new V2(0, 1) }, uSun: { value: new V3(...SUN).normalize() }, uSunW: { value: new V3() }, uSunC: { value: new V3() }, uSkyC: { value: new V3() },
       uAbs: { value: new V3() }, uKd: { value: new V3() }, uScat: { value: new V3() }, uBed: { value: new V3(.1, .1, .09) }, uRockD: { value: new V3(.045, .047, .05) }, uRockL: { value: new V3(.19, .19, .188) }, uSandD: { value: new V3(.20, .185, .155) }, uSandL: { value: new V3(.34, .32, .275) }, uCaus: { value: null }, uSlope: { value: null }, uNoise: { value: null }, uSand: { value: null },
       uShad: { value: null }, uShadM: { value: new THREE.Matrix4() }, uShadPx: { value: 1 / 2048 }, uAer: air.uAer, uAerC: air.uAerC, uAerS: air.uAerS, uAerOn: air.uAerOn };
     { const s = U.uSun.value, x = s.x / 1.333, z = s.z / 1.333; U.uSunW.value.set(x, Math.sqrt(1 - x * x - z * z), z); } // bent as it goes into the water
@@ -182,6 +197,7 @@ window.ReefGL = (() => {
           vec3 sun = sunAt(P), sky = skyAt(P);
           vec3 o = c * (sun * nl * sh + sky * ao * mix(.38, 1., n.y * .5 + .5) + uBed * sun * .16 * (1. - n.y * .5));
           o += sun * sh * nl * pow(max(dot(n, H), 0.), mix(60., 10., rough)) * mix(.16, .02, rough) * ao;
+          o += c * torchAt(P, n) * ao;
           float wash = d + .05 * sin(uT * .9 + P.x * .35 + P.z * .22) + .09 * sin(uT * .55 + P.x * .11 - P.z * .16); // foam where the sea meets the shore
           float fm = smoothstep(.16, .03, wash) * smoothstep(-.09, .0, wash) * smoothstep(.35, .62, texture2D(uNoise, P.xz / 1.9 + uT * .01).b + .2 * texture2D(uNoise, P.xz / 9. - uT * .006).b); o = mix(o, (uSunC * .22 + uSkyC * .7), fm * .85);
           gl_FragColor = vec4(through(o, P, 1.), 1.);
@@ -211,6 +227,7 @@ window.ReefGL = (() => {
           vec3 c = max(vC, 0.) * mix(.75, 1.15, vein * .5 + e * .5) * mix(1., .6, rib) * mix(.5, 1.15, vS); vec3 glow = c * vec3(1.5, 1.25, .45) * (1. - rib * .6); // what comes through is yellower
           vec3 o = c * (sun * max(nl, 0.) * .95 + sky * (.45 + .4 * n.y) * 1.15) * root + glow * sun * (max(-nl, 0.) * .85 + .22 + pow(max(dot(-V, L), 0.), 6.) * 1.1) * root;
           o += sun * pow(max(dot(n, normalize(L + V)), 0.), 34.) * .13 * root + sky * pow(1. - clamp(dot(n, V), 0., 1.), 4.) * .07;
+          o += c * torchAt(vP, n) * (.4 + .6 * root);
           gl_FragColor = vec4(through(o, vP, 1.45), 1.);
         }` }, { side: THREE.DoubleSide, vertexColors: true });
     weed.userData.cast = mk({ vertexShader: 'uniform float uT;\n' + SWAY + 'void main() { gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(sway(position, instanceMatrix), 1.); }' }, depthOnly);
@@ -253,7 +270,7 @@ window.ReefGL = (() => {
     const fleckU = { ...U, uPx: { value: 1 }, uMurk: { value: 0 } };
     const flecks = new THREE.Points(fg, mk({
       vertexShader: 'uniform float uT, uPx, uSea, uMurk; varying float vA; varying vec3 vP; void main() { vec3 b = position; float id = fract(b.x * 7.13 + b.y * 3.7); b += vec3(uT * .06 + sin(uT * .5 + b.z * 9.) * .12, -uT * .02 + sin(uT * .31 + b.x * 5.) * .06, uT * .03 + cos(uT * .4 + b.y * 8.) * .12); vec3 h = vec3(' + (BOX / 2).toFixed(2) + '); vP = cameraPosition - h + mod(b - cameraPosition, ' + BOX.toFixed(1) + '); vec4 m = viewMatrix * vec4(vP, 1.); float z = max(-m.z, .05), s = (.0035 + .006 * id * id) * uPx / z, blur = uPx * .004 * max(0., .9 - z) / z; gl_PointSize = clamp(s + blur, 1.2, 46.); vA = (.25 + .5 * uMurk + .35 * id) * min(1., s * s / 1.44) * (s / (s + blur)) * (s / (s + blur)) * smoothstep(' + (BOX / 2).toFixed(2) + ', 2., z) * smoothstep(.08, .35, z) * step(vP.y, uSea - .05); gl_Position = projectionMatrix * m; }',
-      fragmentShader: COMMON + 'varying float vA; varying vec3 vP; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = dot(q, q); if (r > 1. || vA < .004) discard; gl_FragColor = vec4((sunAt(vP) * .3 + skyAt(vP) * .5 + uScat * .4), vA * smoothstep(1., .3, r)); }' }, { transparent: true, depthWrite: false }));
+      fragmentShader: COMMON + 'varying float vA; varying vec3 vP; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = dot(q, q); if (r > 1. || vA < .004) discard; vec3 tv = vP - cameraPosition; gl_FragColor = vec4((sunAt(vP) * .3 + skyAt(vP) * .5 + uScat * .4 + vec3(.9, .85, .8) * beam(normalize(tv)) / (1. + dot(tv, tv) * .3)), vA * smoothstep(1., .3, r)); }' }, { transparent: true, depthWrite: false }));
     flecks.material.uniforms = fleckU; flecks.frustumCulled = false; flecks.renderOrder = 4;
 
     /* ---------- the picture ---------- */
@@ -375,11 +392,21 @@ window.ReefGL = (() => {
         U.uT.value = t; U.uSea.value = seaY; U.uOver.value = Math.max(0, Math.min(1, 1 - sun * 1.15)); U.uChop.value = chop; U.uLift.value = .8 + chop * 1.3;
         const k = 2.9 / see, m = mk * .9; U.uAbs.value.set(k * 1.05 + .05, k * .92, k * (.92 + .3 * m)); // seen through: red goes in a few metres
         U.uKd.value.set(.085 + .04 * m, .036 + .035 * m, .034 + .06 * m); // and down from the surface
-        U.uSunC.value.set(3.3, 3.05, 2.7).multiplyScalar(.05 + .95 * sun); U.uSkyC.value.set(.50, .62, .74).multiplyScalar(1.05 - .05 * sun);
-        U.uScat.value.copy(mood.blue).lerp(mood.ocean, tone.ocean * (1 - m)).lerp(mood.green, Math.min(1, m * .8 + tone.green * .45)).multiplyScalar(.6 + .45 * sun);
+        const nt = U.uNight.value, dim = 1 - nt + nt * (.012 + .03 * U.uMoon.value * (1 - U.uOver.value * .7)); // by night: what the moon gives, less under cloud
+        U.uSunC.value.set(3.3, 3.05, 2.7).lerp(new V3(2.4, 2.8, 3.4), nt).multiplyScalar((.05 + .95 * sun) * dim); U.uSkyC.value.set(.50, .62, .74).multiplyScalar((1.05 - .05 * sun) * dim);
+        U.uScat.value.copy(mood.blue).lerp(mood.ocean, tone.ocean * (1 - m)).lerp(mood.green, Math.min(1, m * .8 + tone.green * .45)).multiplyScalar((.6 + .45 * sun) * dim);
         beams.uniforms.uUnder.value = h < 0 ? 1 : 0; beams.uniforms.uSee.value = see; fleckU.uMurk.value = mk; flecks.visible = h < 0; sea.position.set(x, seaY, z);
-        last.uniforms.uExp.value = h < 0 ? 1.12 + .75 * Math.min(1, -h / 22) : .95; // your eyes adjust a little as you go down
+        last.uniforms.uExp.value = (h < 0 ? 1.12 + .75 * Math.min(1, -h / 22) : .95) * (1 + nt * .8); // your eyes adjust a little as you go down, and in the dark
       },
+      /* Night or day (on true or false). The moon is as it is tonight: its phase from a known new moon, and lit from the side it is in the
+         southern hemisphere (the left while it's waxing) */
+      night(on) {
+        const p = (((Date.now() / 864e5 - 10962.7598) / 29.530588853) % 1 + 1) % 1, a = p * 2 * Math.PI; // days since 6 Jan 2000 18:14 UTC, a new moon
+        U.uNight.value = on ? 1 : 0; U.uMoon.value = (1 - Math.cos(a)) / 2; U.uMoonL.value.set(-Math.sin(a), -Math.cos(a));
+        return { phase: p, lit: U.uMoon.value };
+      },
+      /* The torch: on or off, pointing along dir (where you look) */
+      torch(on, dir) { U.uTorch.value = on ? 1 : 0; if (dir) U.uTorchD.value.copy(dir); },
       /* A place's own look: green 0 to 1, how green its water is even on a clear day; ocean 0 to 1, how deep a blue; rock and sand,
          [dark, light] colours each, linear */
       look({ green = 0, ocean = 0, rock, sand } = {}) { tone = { green, ocean }; if (rock) { U.uRockD.value.set(...rock[0]); U.uRockL.value.set(...rock[1]); } if (sand) { U.uSandD.value.set(...sand[0]); U.uSandL.value.set(...sand[1]); } },

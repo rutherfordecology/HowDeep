@@ -564,10 +564,27 @@
   /* The settings behind the cog: tide, sound and graphics. The dive waits while they're open, but it's still drawn, so each change shows at once.
      The graphics are kept on this device; the tide and sound only till the page is closed */
   let box = null, rate = 0;
+  /* Night dives: dark but for the moon, as it is tonight, and your torch (T). Deep finds show only in its beam; shallow ones faintly by moonlight */
+  const night = { on: false, torch: true, deep: 8, moon: null }; let aim = null; // where you look, for the torch
+  const MOONS = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
+  function setNight(on) {
+    if (!HD) return; night.on = on; const m = night.moon = HD.night(on), cb = $('gsN'); if (cb) cb.checked = on;
+    const name = MOONS[Math.round(m.phase * 8) % 8], say1 = name + ', ' + Math.round(m.lit * 100) + '% lit'; if ($('gsNs')) $('gsNs').textContent = say1;
+    if (swim) say(on ? 'Night dive. ' + say1 + '. T turns your torch ' + (night.torch ? 'off' : 'on') + '; deep finds show only in its beam' : 'Day dive', 4000);
+  }
+  function nightSee(r, s) { // how much of a marker shows at night: 1 in the torch's beam, less the deeper it is by moonlight
+    if (!night.on || !HD || !aim || r.h >= 0) return 1;
+    const moon = Math.max(0, 1 + r.h / night.deep) * (.25 + .5 * night.moon.lit);
+    if (!night.torch || r.far > LIFE.see * (s.clear || 1)) return moon;
+    const p = r.sp.position, c = view.camera.position, d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) || 1;
+    const cos = ((p.x - c.x) * aim.x + (p.y - c.y) * aim.y + (p.z - c.z) * aim.z) / d;
+    return Math.max(moon, Math.min(1, (cos - .86) / .08));
+  }
   const keepOwn = () => { try { localStorage.setItem('howdeep.hd.q', gfx); localStorage.setItem('howdeep.hd.own', JSON.stringify(own)); } catch (e) {} };
   function settingsBox() { // made with the dive's view
     document.body.insertAdjacentHTML('beforeend', '<dialog id="gfxSet" aria-labelledby="gfxSetH"><h2 id="gfxSetH">Settings</h2><button type="button" class="x" aria-label="Close">✕</button>' +
       '<div id="v3dTide"><label for="gsT"><span>Tide</span> <b></b></label><input type="range" id="gsT" step="0.05"><small></small></div>' +
+      '<h3>Dive</h3><label>Night dive (N) <input type="checkbox" id="gsN"></label><small id="gsNs"></small>' +
       '<h3>Sound</h3><label for="gsM">Music <output id="gsMv">Off</output></label><input type="range" id="gsM" min="0" max="100" step="5" value="0"><label for="gsF2">Sea <output id="gsF2v">Off</output></label><input type="range" id="gsF2" min="0" max="100" step="5" value="0">' +
       '<h3>Graphics</h3>' +
       '<label>Quality <select id="gsQ">' + [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['original', 'Original look']].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label>' +
@@ -577,6 +594,7 @@
       '<p class="now" id="gsNow"></p><button type="button" class="btn" id="gsReset">Reset graphics</button></dialog>');
     box = $('gfxSet'); box.querySelector('.x').onclick = () => box.close(); box.onclick = (e) => { if (e.target === box) { const r = box.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) box.close(); } };
     for (const t of ['keydown', 'keyup']) box.addEventListener(t, e => e.stopPropagation()); // not for swimming
+    $('gsN').disabled = !HD; $('gsN').onchange = (e) => setNight(e.target.checked); if (HD) { const m = HD.night(night.on); $('gsNs').textContent = 'Tonight: ' + MOONS[Math.round(m.phase * 8) % 8].toLowerCase() + ', ' + Math.round(m.lit * 100) + '% lit'; night.moon = m; } else $('gsNs').textContent = 'Needs a quality other than Original look';
     for (const i of [$('gsM'), $('gsF2')]) i.oninput = () => { $(i.id + 'v').textContent = +i.value ? i.value + '%' : 'Off'; DiveFX.volumes(+$('gsM').value, +$('gsF2').value); }; // either up from 0 starts the sound; nothing plays till then
     const tune = (o) => { Object.assign(own, o); keepOwn(); if (HD) { HD.tune(own); if (swim && view.more !== HD.weedMore) plant(); } fill(); };
     $('gsQ').onchange = (e) => { gfx = e.target.value; keepOwn(); if (swim) { undress(); dress(); swim.redo = true; } fill(); };
@@ -737,6 +755,7 @@
     const surf = (SEA - b.mid) * v3.exag + (HD ? HD.swell(s.x, s.z) : 0), eh = s.eh = c.position.y - surf; // the eye's own height from the surface over it: drawn above or under by that, so a bob under shows the water
     if (HD) HD.env({ t: now / 1000 % 3600, seaY: (SEA - b.mid) * v3.exag, h: eh, sun, see: SWIM.see * s.clear, mk, chop: ch, x: s.x, z: s.z });
     v.controls.target.set(s.x - sin * cp * 10, y + Math.sin(s.pitch - dip * .7) * 10, s.z - cos * cp * 10); c.lookAt(v.controls.target);
+    if (HD) HD.torch(night.on && night.torch, (aim || (aim = new THREE.Vector3())).subVectors(v.controls.target, c.position).normalize());
     if (rock) { c.rotateZ((Math.sin(now / 900) * .1 + Math.sin(now / 470 + .8) * .04) * rock); c.rotateX(Math.sin(now / 700 + 2) * .03 * rock); } // tipping side to side
     if (s.dizzy && !calm.matches) { c.rotateZ(Math.sin(now / 900) * .16 * s.dizzy); c.rotateY(Math.sin(now / 1300) * .07 * s.dizzy); }
     // Underwater: blue closing in, darker with depth; above, a surface you can see, and the seabed through it fading the same way
@@ -939,9 +958,10 @@
         r.ball.position.copy(r.sp.position); r.ball.scale.setScalar(size / 1.25);
         r.ball.userData.glyph.rotation.y = Math.atan2(s.x - r.x, s.z - r.z) + Math.sin(now / 900 + r.N) * (r.open ? .25 : .7);
       }
-      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / Math.max(6, see * .4))) * shows * (r.open ? .6 : 1) * (r.near && r.group !== 'nudi' && !r.open ? .55 : 1);
+      const ns = r.vis = nightSee(r, s); if (r.ball) r.ball.visible = ns > .15;
+      r.sp.material.opacity = Math.max(0, Math.min(1, (see - r.far) / Math.max(6, see * .4))) * shows * (r.open ? .6 : 1) * (r.near && r.group !== 'nudi' && !r.open ? .55 : 1) * ns;
       if (!s.res && r.far < 60) named.push([r, size, shows]); else dropName(r);
-      if (close && !r.open && r.far < nd && onScreen(r) && !hiddenBy(r)) { nd = r.far; near = r; }
+      if (close && ns > .15 && !r.open && r.far < nd && onScreen(r) && !hiddenBy(r)) { nd = r.far; near = r; }
     }
     // Exploring, the nearest have their names on
     named.sort((a, q) => a[0].far - q[0].far).forEach(([r, size, shows], i) => {
@@ -1207,7 +1227,7 @@
     const key = (ev) => {
       if (swim && ev.code === 'KeyM' && ev.type === 'keydown' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) { miniZoom(); return; }
       if (swim && ev.code === 'KeyE' && ev.type === 'keydown' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) { if (caught) { const back = caught.relock; uncatch(); if (back) lockMouse(); } else tryOpen(); return; }
-      const once = { BracketLeft: () => weigh(-1), BracketRight: () => weigh(1) }[ev.code];
+      const once = { BracketLeft: () => weigh(-1), BracketRight: () => weigh(1), KeyN: () => setNight(!night.on), KeyT: () => { if (!night.on) return; night.torch = !night.torch; say(night.torch ? 'Torch on' : 'Torch off', 1500); } }[ev.code];
       if (swim && once && ev.type === 'keydown' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) { if (!ev.repeat) once(); return; }
       const k = MOVES[ev.code]; if (!swim || !k) return;
       if (ev.type === 'keyup') { held.delete(k); ev.preventDefault(); return; }
