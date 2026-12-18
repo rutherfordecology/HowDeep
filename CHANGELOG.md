@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.42.1
+- A species card stays up until you swim away from its orb (about 12 m), so its slideshow can run. It no longer goes after 5 seconds.
+
 ## 1.42.0
 - Phones start on the plain look (Original look), drawn at one pixel a dot with no smoothing, so diving on a phone is steady instead of glitchy. A settings cog ⚙ on the phone's dive bar opens the settings, where the quality can be raised. A choice already made on the phone is kept.
 - No target circle in the middle of a phone's dive view: you tap an orb to open it.

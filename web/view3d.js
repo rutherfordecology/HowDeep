@@ -1104,7 +1104,7 @@
       beside(r, '<b>+' + bo.pts + '</b> bonus<small>' + say + '</small>', 'gold', true); DiveFX.chime(bo.pts * 2);
     }, 1300);
     box.querySelector('.v3d-info-x').onclick = () => { uncatch(); if (r.relock) lockMouse(); }; // back to looking round with the mouse
-    r.shut = performance.now() + 5000; box.onpointerenter = box.onpointerdown = box.onfocusin = () => { r.shut = Infinity; }; // goes back in its bubble after 5 s, unless you've touched it
+    r.shut = Infinity; // it stays till you swim away from it (cardStep), however long its photos take
     const look = { name: k.name, common: k.common, id: k.id, inat: k.inat, gbifKey: k.gbifKey, obs };
     if (window.spViewer) spViewer(box.querySelector('.spv'), look, { slide: 2000 }); // its photos go by on their own, 2 s each
     if (k.inat && k.about == null) { k.about = true; // "Find out more" opens its About tab, unless that's empty: then its Map tab
@@ -1143,7 +1143,7 @@
     if (!caught) { if (!$('v3dFind').hidden) $('v3dFind').hidden = true; }
     const box = $('v3dCard');
     if (!caught || box.hidden) return;
-    if (now > caught.shut) { uncatch(); return; }
+    if (now > caught.shut || (swim && caught.x != null && Math.hypot(caught.x - swim.x, caught.z - swim.z, (caught.h || 0) - swim.h) > LIFE.reach + 2)) { uncatch(); return; } // swum away: back in its bubble
     moreAt(box);
     if (caught.held && swim && swim.bend && now - swim.bend < 1200) return; // bending to pick it up tips the view: the card stays put till you're up again
     caught.held = true;
