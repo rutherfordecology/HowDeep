@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.43.3
+- The front page always opens on the reserves you can dive, fitted beside the Dive Challenge box and big enough for their names. Reloading used to keep the last view, which could leave names such as Goat Island's under the box.
+- No reserve's name goes under the Dive Challenge box or button. A name with no room on any side of its dot (right, left, above, below) uses the short name in its brackets, so Cape Rodney-Okakari Point shows as Goat Island when it's crowded.
+
 ## 1.43.2
 - The reserves map's key (reserves with coastal LiDAR, and those without yet) is in the Dive Challenge box on the front page, not on the map.
 

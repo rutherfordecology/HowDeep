@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=1.43.2">
+<link rel="stylesheet" href="howdeep.css?v=1.43.3">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -219,20 +219,20 @@ body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-data.js?v=1.43.2"></script>
-<script src="depth-core.js?v=1.43.2"></script>
-<script src="web/photos.js?v=1.43.2"></script>
-<script src="web/reserves/reserves.js?v=1.43.2"></script>
-<script src="web/place3d.js?v=1.43.2"></script>
-<script src="web/species.js?v=1.43.2"></script>
-<script src="web/sealife.js?v=1.43.2"></script>
-<script src="web/finds.js?v=1.43.2"></script>
-<script src="web/scores.js?v=1.43.2"></script>
-<script src="web/divefx.js?v=1.43.2"></script>
-<script src="web/engine.js?v=1.43.2"></script>
-<script src="web/view3d.js?v=1.43.2"></script>
+<script src="depth-data.js?v=1.43.3"></script>
+<script src="depth-core.js?v=1.43.3"></script>
+<script src="web/photos.js?v=1.43.3"></script>
+<script src="web/reserves/reserves.js?v=1.43.3"></script>
+<script src="web/place3d.js?v=1.43.3"></script>
+<script src="web/species.js?v=1.43.3"></script>
+<script src="web/sealife.js?v=1.43.3"></script>
+<script src="web/finds.js?v=1.43.3"></script>
+<script src="web/scores.js?v=1.43.3"></script>
+<script src="web/divefx.js?v=1.43.3"></script>
+<script src="web/engine.js?v=1.43.3"></script>
+<script src="web/view3d.js?v=1.43.3"></script>
 <script>
-const VERSION = '1.43.2';
+const VERSION = '1.43.3';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
@@ -673,9 +673,9 @@ async function drawReserves() {
   if (mrDrawn) { mrDrawn.layer.remove(); mrDrawn.key.remove(); mrDrawn = null; }
   for (const b of $('mrSeg').children) b.classList.toggle('on', (b.dataset.v === '1') === mrShown);
   if (!mrShown || !MR.length) return;
-  mrDrawn = await mrDrawAll(map, MR, { pane: 'mr', lidarLayer: false, keyAt: 'bottomright', onPick: pickReserve });
+  mrDrawn = await mrDrawAll(map, MR, { pane: 'mr', lidarLayer: false, keyAt: 'bottomright', onPick: pickReserve, keepOut: () => [$('panel'), $('mrBar')].filter(e => e && e.getClientRects().length).map(e => e.getBoundingClientRect()) });
   shade(area && area.sh.kind === 'reserve' && area.sh.r.slug);
-  placeKey();
+  placeKey(); if (refit) { refit = false; showAllReserves(); }
 }
 $('mrSeg').onclick = (e) => { if (!e.target.dataset.v) return; mrShown = e.target.dataset.v === '1'; store.set('web.reserves', mrShown ? '1' : '0'); drawReserves(); };
 /* The game or exploring: the game is the start; exploring (the depth anywhere, areas, profiles, layers) is the way out of it */
@@ -689,10 +689,13 @@ function setMode(on) {
   if (on) { if (area && area.sh.kind !== 'reserve') clearArea(); if (spot) clearSpot(); if (profile) $('pClear').click(); }
   setHash();
 }
+var refit = false;
 function showAllReserves() {
   if (area) clearArea(); setMode(true); sheet();
   if (!mrShown) { mrShown = true; store.set('web.reserves', '1'); drawReserves(); }
-  map.flyToBounds(L.latLngBounds(MR_NZ), { paddingTopLeft: [wide() ? $('panel').offsetWidth + 20 : 10, 60], paddingBottomRight: [10, wide() ? 10 : $('panel').offsetHeight + 10], duration: 1.2 });
+  const dive = canDive(); if (!dive.length && mrShown) refit = true; // which can be dived isn't known till they're drawn: again then
+  const b = dive.length ? L.latLngBounds(dive.map(r => [r.lat, east(r.lon)])) : L.latLngBounds(MR_NZ); // the diveable ones, big enough for their names; else all New Zealand's
+  map.flyToBounds(b, { paddingTopLeft: [wide() ? $('panel').offsetWidth + 30 : 10, 60], paddingBottomRight: [wide() ? 190 : 10, wide() ? 80 : $('panel').offsetHeight + 10], duration: 1.2 }); // right: room for the names, which sit right of their dots; bottom: the Dive Challenge button
 }
 $('exploreBtn').onclick = () => { setMode(false); sheet(); };
 $('mrBtn').onclick = showAllReserves;
@@ -735,7 +738,7 @@ addEventListener('hashchange', openHash);
 {
   var hadView = /v=/.test(location.hash); const qs = new URLSearchParams(location.search), want = qs.get('r');
   if (qs.has('explore') || /[#&](d|p|a|c)=/.test(location.hash)) setMode(false);
-  if (want || qs.has('reserves') || (game && !hadView)) mrReady.then(() => {
+  if (want || qs.has('reserves') || game) mrReady.then(() => { // the game's front page always opens on all the reserves, clear of the box, not on the last view (which left names under it)
     const r = MR.find(q => q.slug === want);
     if (r) selectReserve(r, { fit: !hadView }); else showAllReserves();
   });

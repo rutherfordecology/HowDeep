@@ -102,7 +102,7 @@ function mrPicker(sel, list, current, base) {
 }
 
 /* Every reserve on a map: yellow where LINZ's coastal LiDAR reaches it, white where it doesn't yet, with LiDAR itself in pink
-   and a key. opts: { except: slug not to draw, pane, keyAt: 'bottomleft', onPick(r): instead of going to its page }.
+   and a key. opts: { except: slug not to draw, pane, keyAt: 'bottomleft', onPick(r): instead of going to its page, keepOut(): DOMRects no name goes under }.
    Returns { layer, lidar: Set of slugs, key }. Outlines can be clicked when zoomed out (closer in, a click is for the depth). */
 const mrInRing = (x, y, r) => { let o = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
 let mrSurveyP = null;
@@ -137,11 +137,15 @@ async function mrDrawAll(map, list, opts = {}) {
   const tips = []; layer.eachLayer(m => { const t = m.getTooltip && m.getTooltip(); if (t && t.options.permanent) tips.push([m, t]); });
   tips.sort((a, b) => b[0].getLatLng().lat - a[0].getLatLng().lat);
   const clear = () => {
-    const boxes = [], hit = (r) => boxes.some(q => r.left < q.right + 4 && r.right + 4 > q.left && r.top < q.bottom + 2 && r.bottom + 2 > q.top);
+    const boxes = opts.keepOut ? opts.keepOut() : [], hit = // keepOut: what's over the map, such as a panel: no names under it
+      (r) => boxes.some(q => r.left < q.right + 4 && r.right + 4 > q.left && r.top < q.bottom + 2 && r.bottom + 2 > q.top);
     for (const [m, t] of tips) { const el = t.getElement(); if (!el) continue; el.style.display = ''; boxes.push(m._path ? m._path.getBoundingClientRect() : el.getBoundingClientRect()); } // the dots first: no name on another's dot
     for (const [, t] of tips) {
       const el = t.getElement(); if (!el) continue; let ok = false;
-      for (const dir of ['right', 'left']) { t.options.direction = dir; t.options.offset = dir === 'right' ? [8, 0] : [-8, 0]; t.update(); const r = el.getBoundingClientRect(); if (!hit(r)) { boxes.push(r); ok = true; break; } }
+      if (t.full == null) { t.full = t.getContent(); const b = /\(([^)]+)\)\s*$/.exec(t.full); t.brief = b ? b[1] : null; } // 'Cape Rodney-Okakari Point (Goat Island)': 'Goat Island' if it's crowded
+      if (t.getContent() !== t.full) t.setContent(t.full);
+      for (const name of t.brief ? [t.full, t.brief] : [t.full]) { if (ok) break; if (t.getContent() !== name) t.setContent(name);
+      for (const dir of ['right', 'left', 'top', 'bottom']) { t.options.direction = dir; t.options.offset = { right: [8, 0], left: [-8, 0], top: [0, -8], bottom: [0, 8] }[dir]; t.update(); const r = el.getBoundingClientRect(); if (!hit(r)) { boxes.push(r); ok = true; break; } } }
       el.style.display = ok ? '' : 'none';
     }
   };
