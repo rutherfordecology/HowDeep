@@ -428,7 +428,7 @@
     if (s.h < 0) {
       const card = $('v3dCard'); if (caught && !card.hidden && card.style.visibility !== 'hidden' || !document.hasFocus()) return; // time stands still while you read a card, or are away reading more about it
       s.air = Math.max(0, s.air - dt * (fast ? DIVE.hard : 1)); s.owe = Math.min(DIVE.faint, s.owe + dt * DIVE.rest); if (s.owe >= DIVE.faint) s.faint = true;
-      if (s.air < 7 && !s.warned) { s.warned = true; say('Head up now', 2500); }
+      if (s.air < 10 && !s.warned) { s.warned = true; say('Head up now', 2500); }
       if (!s.air && !s.spent) { s.spent = true; s.out = s.lastOut = performance.now(); DiveFX.faint(true); if (s.cap > DIVE.air) { s.cap = DIVE.air; s.air = Math.min(s.air, s.cap); } } // out of breath you black out where you are
     } else {
       s.spent = s.warned = false;
@@ -437,7 +437,10 @@
     }
     if (s.out && performance.now() - s.out > 5000) { // and come to at the surface, brought up, with the longest rest to do
       s.out = 0; DiveFX.faint(false); s.spent = false; s.h = SWIM.eye; s.vh = s.vx = s.vz = 0; s.owe = DIVE.faint; s.faint = true;
-      say('You blacked out. Someone brought you up. Rest now', 6000);
+      if (s.res && Math.random() < .8) { // most times it costs you this reserve's challenge: cards, points and medals; you start again
+        const slug = s.res.slug, L = lifeOf(); finds.clear(slug); if (window.missions) missions.clear(slug); uncatch(); if (L) { for (const r of L.list) if (r.open) { r.open = false; dropSprite(r); } score(L); }
+        say('You blacked out. Close call: your dive buddy brought you up. But your points here are gone: start again', 8000);
+      } else say('You blacked out. Close call: your dive buddy brought you up. Lucky this time: rest now', 6000);
     }
     s.dizzy = Math.max(0, Math.min(1, (s.owe - DIVE.giddy) / (DIVE.faint - DIVE.giddy)));
   }
@@ -448,7 +451,7 @@
     const up = s.h >= 0, left = Math.ceil(s.air), box = $('v3dAir');
     $('v3dSafe').classList.toggle('on', kg >= DIVE.heavy || s.dizzy > 0 || !up && !!s.res && s.air < 7);
     // Running out: the view narrows, fading in and out, quicker and closer as the breath goes, before it goes black
-    const dim = $('v3dDim'), near = up || !s.res ? 0 : Math.min(1, Math.max(0, 1 - s.air / 8)), t = performance.now();
+    const dim = $('v3dDim'), near = up || !s.res ? 0 : Math.min(1, Math.max(0, 1 - s.air / 12)), t = performance.now(); // pulsing from 12 s left
     const pulse = near ? .7 + .3 * Math.sin(t / (420 - 220 * near)) : 0, shut = near * (.7 + .3 * pulse);
     dim.classList.toggle('out', !!s.out); dim.style.setProperty('--in', (25 - 22 * shut).toFixed(1) + '%'); dim.style.setProperty('--out', (78 - 45 * shut).toFixed(1) + '%');
     dim.style.opacity = !s.res ? 0 : s.out ? 1 : Math.max(s.dizzy * .6, near * pulse).toFixed(2);

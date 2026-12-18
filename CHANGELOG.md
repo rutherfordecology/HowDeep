@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.45.0
+- Black out and it's a close call: your dive buddy brings you up. Four times in five you lose this reserve's cards, points and medals and start again; the fifth you're lucky. Your best on the leaderboard stays.
+- More warning before a blackout: the view starts pulsing dark with 12 seconds of breath left (it was 8), and "Head up now" comes at 10 (it was 7).
+
 ## 1.44.3
 - The species card in a dive has no ‹ › arrows or ✕: its photos play by themselves, and it goes when you swim away.
 
