@@ -96,7 +96,7 @@
     contours(); key();
   }
   // Contours are drawn by the sheet's own shader, so they stay sharp at any zoom; where they'd crowd together they fade out
-  const CONT = { uSun: { value: 1 }, uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 }, uT: { value: 0 }, uEye: { value: -1 }, uWetSee: { value: 20 }, uWet: { value: null }, uAer: { value: null }, uAerC: { value: [0, 0] }, uAerS: { value: 3000 }, uAerOn: { value: 0 } }; // uAer: the aerial photo round you while swimming (see aerial) // uWet's colour is made with the first sheet, once THREE is loaded // uEye: m above the sea, looking down into it while swimming; -1 otherwise
+  const CONT = { uSun: { value: 1 }, uStep: { value: 0 }, uMid: { value: 0 }, uRock: { value: 0 }, uT: { value: 0 }, uEye: { value: -1 }, uWetSee: { value: 20 }, uWet: { value: null }, uAer: { value: null }, uAerSand: { value: null }, uAerC: { value: [0, 0] }, uAerS: { value: 3000 }, uAerOn: { value: 0 } }; // uAer: the aerial photo round you while swimming (see aerial) // uWet's colour is made with the first sheet, once THREE is loaded // uEye: m above the sea, looking down into it while swimming; -1 otherwise
   /* While swimming the seabed is rock coloured, not coloured by depth: grey to black, mottled with olive, rust and paler patches, darker where it's steep. It's
      for looks: the LiDAR doesn't say what the bottom is made of. The grain is worked out in the shader, and goes once it's finer than the pixels */
   const ROCK = `
@@ -806,11 +806,11 @@
     const wet = s.h < -.15 ? true : s.h > 0 ? false : s.wet;
      eyeIn.value = wet ? 1 : 0; if (wet !== s.wet) DiveFX.under(!!wet); if (wet) DiveFX.depth(Math.max(0, -s.h)); if (s.wet != null && wet !== s.wet && !calm.matches) (HD && HD.splash ? HD.splash(wet) : DiveFX.splash($('v3dHud'), wet)); s.wet = wet; // a splash, going in and coming out
     background();
-    if (HD) { if (v.more !== HD.weedMore) plant(); v.stones.visible = !look.mud; if (!look.mud) v.stones.userData.step(s.x, s.z, ground, standY); topLayer(); }
+    if (HD) { if (v.more !== HD.weedMore) plant(); v.stones.visible = !look.mud; if (!look.mud) v.stones.userData.step(s.x, s.z, rockGround, standY); topLayer(); }
     else { const u = v.water.material.uniforms; v.water.position.set(s.x, (SEA - b.mid) * v3.exag, s.z); v.weed.userData.sea.value = v.water.position.y;
     u.uT.value = now / 1000 % 3600; CONT.uT.value = u.uT.value; /* the seabed's light keeps time with the surface */ u.uUnder.value = eh < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear; }
     if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
-    lifeStep(now); cardStep(now); miniMap(); v.weed.visible = !look.mud; if (!look.mud) v.weed.userData.step(s.x, s.z, now / 1000 % 3600, ground, standY, v3.exag, model.life && model.life.kinds);
+    lifeStep(now); cardStep(now); miniMap(); v.weed.visible = !look.mud; if (!look.mud) v.weed.userData.step(s.x, s.z, now / 1000 % 3600, rockGround, standY, v3.exag, model.life && model.life.kinds);
     if (now - s.hud > 100) {
       s.hud = now; breathHud(s); $('v3dHud').classList.toggle('ashore', !!g && g[0] >= 0); // no mask on dry land
       $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : !g || g[0] <= -SWIM.wade ? 'At the surface' : g[0] < 0 ? 'Wading' : 'On the shore') + '</b>' + (g && g[0] >= 0 ? ' · ground ' + g[0].toFixed(1) + ' m above the sea' : g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here') + (model.tide ? ' · high tide, +' + model.tide + ' m' : '');
@@ -1246,11 +1246,46 @@
     look.rock = [L.map(v => v * .24), L]; if (HD && HD.look) HD.look(look);
   }
   const AER = { W: 1024, M: 3000, z: 15, cv: null, tex: null, at: null, done: false, next: 0 };
+  /* Sand, from the aerial photo: through the water, sand is a smooth even patch, no darker than round it; reef and weed are mottled
+     or darker. One cell is 4 of the photo's pixels (about 12 m); it's worked out once the photo round you is all in, then softened */
+  const SANDM = { W: 256, cv: null, tex: null, val: null, at: null };
+  const sandAt = (x, z) => { // 0 to 1, from the sand map: how surely it's sand here
+    const S = SANDM; if (!S.val || !S.at) return 0; const i = Math.floor(((x - S.at[0]) / AER.M + .5) * S.W), j = Math.floor(((z - S.at[1]) / AER.M + .5) * S.W);
+    return i < 0 || j < 0 || i >= S.W || j >= S.W ? 0 : S.val[j * S.W + i];
+  };
+  const rockGround = (x, z) => HD && sandAt(x, z) > .4 ? null : ground(x, z); // where seaweed and stones may go: not on the sand
+  function sandMap() {
+    let px; try { px = AER.cv.getContext('2d').getImageData(0, 0, AER.W, AER.W).data; } catch (e) { return; }
+    const W = SANDM.W, k = AER.W / W, L = new Float32Array(W * W), V = new Float32Array(W * W), ok = new Uint8Array(W * W);
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { // each cell: its mean brightness, and how much it varies inside
+      let s = 0, s2 = 0, n = 0;
+      for (let y = j * k; y < j * k + k; y++) for (let x = i * k; x < i * k + k; x++) { const o = (y * AER.W + x) * 4; if (px[o + 3] < 250) continue; const l = px[o] * .3 + px[o + 1] * .55 + px[o + 2] * .15; s += l; s2 += l * l; n++; }
+      const c = j * W + i; if (n < k * k / 2) continue; ok[c] = 1; L[c] = s / n; V[c] = Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2));
+    }
+    const R = 4, raw = new Float32Array(W * W);
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+      const c = j * W + i; if (!ok[c]) continue; let m = 0, n = 0, d = 0, dn = 0;
+      for (let y = Math.max(0, j - R); y <= Math.min(W - 1, j + R); y++) for (let x = Math.max(0, i - R); x <= Math.min(W - 1, i + R); x++) {
+        const q = y * W + x; if (!ok[q]) continue; m += L[q]; n++; if (Math.abs(x - i) <= 1 && Math.abs(y - j) <= 1 && q !== c) { d += Math.abs(L[q] - L[c]); dn++; }
+      }
+      m /= n; const ref = Math.max(8, m), rough = (V[c] + (dn ? d / dn : 0)) / ref, lift = (L[c] - m) / ref; // rough: mottled inside or against its neighbours; lift: lighter than round it
+      const a = Math.max(0, Math.min(1, (.16 - rough) / .1)), b = Math.max(0, Math.min(1, (lift + .06) / .1));
+      raw[c] = a * b;
+    }
+    if (!SANDM.cv) { SANDM.cv = document.createElement('canvas'); SANDM.cv.width = SANDM.cv.height = W; SANDM.tex = new THREE.CanvasTexture(SANDM.cv); CONT.uAerSand.value = SANDM.tex; }
+    const g = SANDM.cv.getContext('2d'), im = g.createImageData(W, W), val = new Float32Array(W * W);
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { // softened: the mean of the 3 by 3 round it
+      let s = 0, n = 0; for (let y = Math.max(0, j - 1); y <= Math.min(W - 1, j + 1); y++) for (let x = Math.max(0, i - 1); x <= Math.min(W - 1, i + 1); x++) { s += raw[y * W + x]; n++; }
+      const o = (j * W + i) * 4; val[j * W + i] = ok[j * W + i] ? s / n : 0; im.data[o] = Math.round(s / n * 255); im.data[o + 3] = ok[j * W + i] ? 255 : 0;
+    }
+    g.putImageData(im, 0, 0); SANDM.tex.needsUpdate = true; SANDM.val = val; SANDM.at = AER.at.slice();
+    const v = view; if (v && v.stones) v.stones.userData.redo(); if (v && v.weed && v.weed.userData.redo) v.weed.userData.redo(); // planted again, off the sand
+  }
   function aerial(s) {
     const now = performance.now(), moved = !AER.at || Math.hypot(s.x - AER.at[0], s.z - AER.at[1]) > AER.M / 4;
     if (!moved && (AER.done || now < AER.next)) return;
     if (!AER.cv) { AER.cv = document.createElement('canvas'); AER.cv.width = AER.cv.height = AER.W; AER.tex = new THREE.CanvasTexture(AER.cv); CONT.uAer.value = AER.tex; }
-    if (moved) AER.at = [s.x, s.z]; AER.next = now + 400;
+    if (moved) { AER.at = [s.x, s.z]; if (SANDM.cv) { SANDM.cv.getContext('2d').clearRect(0, 0, SANDM.W, SANDM.W); SANDM.tex.needsUpdate = true; } SANDM.val = null; } AER.next = now + 400; // the old sand map would be in the wrong place
     const d = model.d, [x0, z0] = AER.at, E = x0 + d.ox, N = -z0 + d.oy, P = 2 ** AER.z * 256, m0 = mercator(E, N), mE = mercator(E + 100, N), mN = mercator(E, N + 100);
     // a metre east and a metre south in the view, in the photos' pixels; NZTM's grid is turned a little from theirs
     const a = (mE[0] - m0[0]) * P / 100, b = -(mN[0] - m0[0]) * P / 100, c = (mE[1] - m0[1]) * P / 100, e = -(mN[1] - m0[1]) * P / 100, det = a * e - b * c, k = AER.W / AER.M;
@@ -1261,7 +1296,7 @@
     for (let ty = Math.floor((Y0 - ry) / 256); ty <= Math.floor((Y0 + ry) / 256); ty++) for (let tx = Math.floor((X0 - rx) / 256); tx <= Math.floor((X0 + rx) / 256); tx++) {
       const t = photo(AER.z, tx, ty, true); if (t && t.ok) g.drawImage(t.img, tx * 256 - X0, ty * 256 - Y0, 256.6, 256.6); else if (!t || !t.bad) all = false;
     }
-    AER.done = all; if (all) shoreTone(); AER.tex.needsUpdate = true; CONT.uAerC.value[0] = x0; CONT.uAerC.value[1] = z0; CONT.uAerS.value = AER.M; CONT.uAerOn.value = 1;
+    AER.done = all; if (all) { shoreTone(); sandMap(); } AER.tex.needsUpdate = true; CONT.uAerC.value[0] = x0; CONT.uAerC.value[1] = z0; CONT.uAerS.value = AER.M; CONT.uAerOn.value = 1;
   }
   function miniZoom() { MINI.reach = MINI.steps.find(m => m > MINI.reach * 1.05) || MINI.steps[0]; }
   function miniMax() { // out far enough to see the whole reserve from where you are, its farthest boundary just inside the rim

@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=1.42.2">
+<link rel="stylesheet" href="howdeep.css?v=1.43.1">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -48,7 +48,7 @@
 @media (max-width: 1100px) { .mrbar { top: auto; bottom: calc(var(--safe-b, 0px) + 14px); } }
 @media (max-width: 760px) { .mrbar { display: none; } } /* on phones it's in the panel */
 @media (min-width: 761px) { .divecta { display: none; } }
-@media (max-width: 760px) { #divesBox { display: none !important; } } /* phones: the map is the list, tap a reserve on it */
+#divesBox { display: none !important; } /* the map is the list: the reserves' names are on it */
 .mrtag { display: inline-block; margin: 12px 0 4px; padding: 3px 9px; background: #ffd23f; color: #17242c; border-radius: 3px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .aname { font-size: 19px; line-height: 1.2; margin: 2px 0 4px; }
 .facts { font-size: 13px; color: var(--grey); line-height: 1.45; margin: 0 0 6px; } .facts a { color: inherit; }
@@ -217,18 +217,18 @@ body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-data.js?v=1.42.2"></script>
-<script src="depth-core.js?v=1.42.2"></script>
-<script src="web/photos.js?v=1.42.2"></script>
-<script src="web/reserves/reserves.js?v=1.42.2"></script>
-<script src="web/place3d.js?v=1.42.2"></script>
-<script src="web/species.js?v=1.42.2"></script>
-<script src="web/sealife.js?v=1.42.2"></script>
-<script src="web/finds.js?v=1.42.2"></script>
-<script src="web/scores.js?v=1.42.2"></script>
-<script src="web/divefx.js?v=1.42.2"></script>
-<script src="web/engine.js?v=1.42.2"></script>
-<script src="web/view3d.js?v=1.42.2"></script>
+<script src="depth-data.js?v=1.43.1"></script>
+<script src="depth-core.js?v=1.43.1"></script>
+<script src="web/photos.js?v=1.43.1"></script>
+<script src="web/reserves/reserves.js?v=1.43.1"></script>
+<script src="web/place3d.js?v=1.43.1"></script>
+<script src="web/species.js?v=1.43.1"></script>
+<script src="web/sealife.js?v=1.43.1"></script>
+<script src="web/finds.js?v=1.43.1"></script>
+<script src="web/scores.js?v=1.43.1"></script>
+<script src="web/divefx.js?v=1.43.1"></script>
+<script src="web/engine.js?v=1.43.1"></script>
+<script src="web/view3d.js?v=1.43.1"></script>
 <script>
 const VERSION = '1.41.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
@@ -391,10 +391,11 @@ function busiest(from) {
   const w = from.map(a => { let n = 0; for (const b of from) if (Math.abs(a.x - b.x) < 100 && Math.abs(a.y - b.y) < 100 && Math.hypot(a.x - b.x, a.y - b.y) <= 100) n++; return n * n; });
   let r = Math.random() * w.reduce((t, v) => t + v, 0); for (let i = 0; i < from.length; i++) if ((r -= w[i]) <= 0) return from[i]; return from[from.length - 1];
 }
-async function diveInReserve(R, btn = diveB) { // true if it found somewhere. btn null: straight in, wherever the map is
+async function diveInReserve(R, btn = diveB, part) { // true if it found somewhere. btn null: straight in, wherever the map is. part: start in that part only
   await sharpen([R]); R = MR.find(q => q.slug === R.slug) || R;
-  const g = shapeNztm({ kind: 'reserve', r: R }); let seen = [];
-  try { seen = await seenIn(R.slug, R.rings, g); } catch (e) { console.warn('sightings', e); }
+  const P = part && mrSpots(R).find(s => s.part === part), Rp = P ? { ...R, rings: P.rings } : R;
+  const g = shapeNztm({ kind: 'reserve', r: Rp }); let seen = [];
+  try { seen = await seenIn(R.slug + (P ? '#' + part : ''), Rp.rings, g); } catch (e) { console.warn('sightings', e); }
   const b = map.getBounds(), here = seen.filter(s => b.contains(s.ll)), from = here.length >= 5 ? here : seen, m = middle(), [mx, my] = toNztm(west(m.lng), m.lat);
   let best = null;
   const some = () => { for (let i = 0; i < 300; i++) { const x = g.x0 + Math.random() * (g.x1 - g.x0), y = g.y0 + Math.random() * (g.y1 - g.y0); if (insideG(g, x, y)) return { x, y }; } return { x: (g.x0 + g.x1) / 2, y: (g.y0 + g.y1) / 2 }; };
@@ -417,11 +418,11 @@ function listDives() {
   const all = canDive().sort((a, b) => a.short.localeCompare(b.short, 'en-NZ'));
   $('divesBox').hidden = !all.length; $('dives').innerHTML = all.map(r => '<button type="button" data-r="' + r.slug + '">' + esc(r.short) + '</button>').join(''); diveNext();
 }
-async function quickDive(r, b) {
+async function quickDive(r, b, part) { // part: one part of a reserve in parts (Waikaraka), to dive there
   if (diving) return; if (!r) { showAllReserves(); return; }
   const was = b.innerHTML, err = $('diveErr'); err.hidden = true; diving = true; b.disabled = true; b.textContent = 'Finding a spot…'; busy(1);
   let miss = '';
-  try { if (!await diveInReserve(r, null)) miss = 'couldn’t find shallow water to start in'; } catch (e) { console.warn('dive', e); miss = e.message; }
+  try { if (!await diveInReserve(r, null, part)) miss = 'couldn’t find shallow water to start in'; } catch (e) { console.warn('dive', e); miss = e.message; }
   finally { busy(-1); diving = false; b.disabled = false; b.innerHTML = was; diveNext(); placeDive(); }
   if (miss) { if (area) clearArea(); if (!game) setMode(true); err.textContent = r.short + ': ' + miss + '. Try again, or choose another reserve.'; err.hidden = false; }
 }
@@ -665,7 +666,7 @@ async function selectReserve(r, opts = {}) {
   } catch (e) { $('areaBox').innerHTML = '<p class="note err">Couldn’t get the reserve’s boundary from DOC (' + esc(e.message) + '). Try again.</p>'; }
 }
 /* In the game, clicking a reserve you can dive in goes straight into its Dive Challenge; the others open their panel */
-const pickReserve = (r) => game && r.lidar === true ? quickDive(r, $('mrBar')) : selectReserve(r);
+const pickReserve = (r, part) => game && r.lidar === true ? quickDive(r, $('mrBar'), part) : selectReserve(r);
 async function drawReserves() {
   if (mrDrawn) { mrDrawn.layer.remove(); mrDrawn.key.remove(); mrDrawn = null; }
   for (const b of $('mrSeg').children) b.classList.toggle('on', (b.dataset.v === '1') === mrShown);

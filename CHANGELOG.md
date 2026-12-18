@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.43.1
+- The front page no longer lists the reserves under the Dive Challenge button on computers either: their names are on the map.
+- No seaweed or stones on the sand the aerial photo shows. They're placed again once the photo round you has loaded.
+
+## 1.43.0
+- The seabed is sand where the aerial photo shows sand: smooth, even patches no darker than round them, such as Tāwharanui's big flat sandy stretches. Reef and weed, mottled or darker in the photo, stay rock. In HD, worked out once the photo round you has loaded.
+
+## 1.42.3
+- Clicking Waikaraka on the reserves map dives at Waikaraka. It used to start wherever most of Whangārei Harbour's sightings are, which is Motukaroro Passage. Each named part of a reserve in parts now starts its dive in that part.
+
 ## 1.42.2
 - The ✕ that closes the 3D view asks "Do you want to finish your dive?" while you're diving, so it isn't hit by mistake when you meant to close a card.
 

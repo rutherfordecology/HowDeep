@@ -115,7 +115,7 @@ function mrSpots(r) {
   if (!names || r.rings.length < names.length) return [{ lat: r.lat, lon: r.lon, name: r.short }];
   const cs = r.rings.map(mid), lo = Math.min(...cs.map(c => c[0])), hi = Math.max(...cs.map(c => c[0])), groups = names.map(() => []);
   r.rings.forEach((g, i) => groups[Math.min(names.length - 1, Math.floor((cs[i][0] - lo) / ((hi - lo) || 1) * names.length))].push(g));
-  return names.map((name, i) => { if (!groups[i].length) return null; const [lon, lat] = mid(groups[i].flat()); return { lat, lon, name }; }).filter(Boolean);
+  return names.map((name, i) => { if (!groups[i].length) return null; const [lon, lat] = mid(groups[i].flat()); return { lat, lon, name, part: name, rings: groups[i] }; }).filter(Boolean); // part: its own name and rings, to dive in that one
 }
 async function mrDrawAll(map, list, opts = {}) {
   const survey = await mrSurveys(), layer = L.featureGroup(), lidar = new Set();
@@ -124,13 +124,13 @@ async function mrDrawAll(map, list, opts = {}) {
     const lid = r.rings.flat().some(([x, y]) => survey.some(sr => mrInRing(mrEast(x), y, sr)));
     if (lid) lidar.add(r.slug);
     if (r.slug === opts.except) continue;
-    const go = (e) => { if (e) L.DomEvent.stop(e); opts.onPick ? opts.onPick(r) : (location.href = '?r=' + r.slug); };
+    const go = (e, s) => { if (e) L.DomEvent.stop(e); opts.onPick ? opts.onPick(r, s && s.part) : (location.href = '?r=' + r.slug); }; // s: the part whose name was clicked
     r.lidar = lid;
     r.poly = L.polygon(r.rings.map(g => g.map(([x, y]) => [y, mrEast(x)])), { pane: opts.pane, color: lid ? '#ffd23f' : '#fff', opacity: lid ? 1 : .5, weight: 2, fillOpacity: lid ? .12 : .05, dashArray: '6 4' })
       .on('click', (e) => { if (map.getZoom() < 12 || document.body.classList.contains('game')) go(e); }).addTo(layer); // in the game a click is always for the reserve
     // The ones you can dive have their names on; the rest are faded, named when you point at one
-    for (const s of mrSpots(r)) L.circleMarker([s.lat, s.lon], { pane: opts.pane, radius: lid ? 7 : 4, color: lid ? '#111' : '#6b757c', weight: lid ? 1.5 : 1, fillColor: lid ? '#ffd23f' : '#d5dbde', fillOpacity: lid ? 1 : .75 }).on('click', go)
-      .bindTooltip(esc(s.name) + (lid ? '' : ' · no dive yet'), { permanent: lid, direction: 'right', offset: [8, 0], className: 'mrlabel' + (lid ? '' : ' faded'), interactive: lid }).addTo(layer).getTooltip().on('click', go); // the name is a way in too
+    for (const s of mrSpots(r)) L.circleMarker([s.lat, s.lon], { pane: opts.pane, radius: lid ? 7 : 4, color: lid ? '#111' : '#6b757c', weight: lid ? 1.5 : 1, fillColor: lid ? '#ffd23f' : '#d5dbde', fillOpacity: lid ? 1 : .75 }).on('click', (e) => go(e, s))
+      .bindTooltip(esc(s.name) + (lid ? '' : ' · no dive yet'), { permanent: lid, direction: 'right', offset: [8, 0], className: 'mrlabel' + (lid ? '' : ' faded'), interactive: lid }).addTo(layer).getTooltip().on('click', (e) => go(e, s)); // the name is a way in too
   }
   layer.addTo(map);
   // Names that would land on each other: north to south, each to the right, else the left, else hidden till you zoom in or point at its dot

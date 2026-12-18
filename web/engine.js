@@ -115,7 +115,7 @@ window.ReefGL = (() => {
     let tier, scale = 1, auto = false, size = [0, 0, 0], own = { res: 0, shadows: true, beams: true, weed: 1 }; const V2 = THREE.Vector2, V3 = THREE.Vector3;
     const U = { uT: { value: 0 }, uSea: { value: 0 }, uOver: { value: 0 }, uChop: { value: 0 }, uLift: { value: 1 }, uNight: { value: 0 }, uMoon: { value: 1 }, uTorch: { value: 0 }, uTorchD: { value: new V3(0, 0, -1) }, uMoonL: { value: new V2(0, 1) }, uSun: { value: new V3(...SUN).normalize() }, uSunW: { value: new V3() }, uSunC: { value: new V3() }, uSkyC: { value: new V3() },
       uAbs: { value: new V3() }, uKd: { value: new V3() }, uScat: { value: new V3() }, uBed: { value: new V3(.1, .1, .09) }, uMud: { value: 0 }, uEyeH: { value: 1 }, uRockD: { value: new V3(.045, .047, .05) }, uRockL: { value: new V3(.19, .19, .188) }, uSandD: { value: new V3(.20, .185, .155) }, uSandL: { value: new V3(.34, .32, .275) }, uCaus: { value: null }, uSlope: { value: null }, uNoise: { value: null }, uSand: { value: null },
-      uShad: { value: null }, uShadM: { value: new THREE.Matrix4() }, uShadPx: { value: 1 / 2048 }, uAer: air.uAer, uAerC: air.uAerC, uAerS: air.uAerS, uAerOn: air.uAerOn };
+      uShad: { value: null }, uShadM: { value: new THREE.Matrix4() }, uShadPx: { value: 1 / 2048 }, uAer: air.uAer, uAerSand: air.uAerSand, uAerC: air.uAerC, uAerS: air.uAerS, uAerOn: air.uAerOn };
     { const s = U.uSun.value, x = s.x / 1.333, z = s.z / 1.333; U.uSunW.value.set(x, Math.sqrt(1 - x * x - z * z), z); } // bent as it goes into the water
 
     /* ---------- full-screen passes ---------- */
@@ -177,7 +177,7 @@ window.ReefGL = (() => {
     const groundSrc = (inst) => ({
       vertexShader: 'varying vec3 vP, vN;\n' + (inst ? 'varying float vR;\n' : '') + 'void main() { vec4 p = vec4(position, 1.); vec3 n = normal;\n' + (inst ? 'p = instanceMatrix * p; n = mat3(instanceMatrix) * n; vR = instanceMatrix[3].x * 3.1 + instanceMatrix[3].z * 1.7;\n' : '') + 'p = modelMatrix * p; vP = p.xyz; vN = normalize(mat3(modelMatrix) * n); gl_Position = projectionMatrix * viewMatrix * p; }',
       fragmentShader: COMMON + SHADOW + `
-        uniform sampler2D uAer; uniform float uAerS, uAerOn; uniform vec2 uAerC; varying vec3 vP, vN; ${inst ? 'varying float vR;' : ''}
+        uniform sampler2D uAer, uAerSand; uniform float uAerS, uAerOn; uniform vec2 uAerC; varying vec3 vP, vN; ${inst ? 'varying float vR;' : ''}
         vec4 rockAt(vec3 p, vec3 w, float s, out vec3 n) { // the rock from three sides, so steep faces aren't smeared
           vec4 y = texture2D(uNoise, p.xz / s); n = vec3(y.r - .5, 0., y.g - .5) * 2. * w.y; vec4 c = y * w.y;
           if (w.x > .02) { vec4 x = texture2D(uNoise, p.zy / s + .31); n += vec3(0., x.g - .5, x.r - .5) * 2. * w.x; c += x * w.x; }
@@ -196,7 +196,9 @@ window.ReefGL = (() => {
           float m1 = mix(texture2D(uNoise, P.xz / 71.).b, big, steep), m2 = texture2D(uNoise, P.xz / 29. + .4).a, m3 = texture2D(uNoise, P.xz / 47. + .7).a, hgt = r1.b * .6 + r2.b * .4;
           vec3 n3 = vec3(0.); float near = 1. - smoothstep(3., 11., dist); if (near > 0.) { vec4 r3 = rockAt(P${inst ? ' * 1.7' : ''}, w, .62, n3); hgt += (r3.b - .5) * .35 * near; } // the grain, close up
           // sand lies in the flat places, and fills the hollows first
-          float sand = ${inst ? '0.' : 'sat(smoothstep(.95, .998, N.y) * 1.1 + (m1 - .55) * 3. - smoothstep(.36, .66, hgt) * .9 - .25)'}; sand = smoothstep(.25, .6, sand); sand = max(sand, uMud); // a mudflat: mud everywhere
+          float sand = ${inst ? '0.' : 'sat(smoothstep(.95, .998, N.y) * 1.1 + (m1 - .55) * 3. - smoothstep(.36, .66, hgt) * .9 - .25)'}; sand = smoothstep(.25, .6, sand);${inst ? '' : `
+          if (uAerOn > 0.) { vec2 ts = (P.xz - uAerC) / uAerS + .5; vec4 am = texture2D(uAerSand, vec2(ts.x, 1. - ts.y)); sand = max(sand, am.r * am.a * smoothstep(.8, .93, N.y) * smoothstep(0., .04, min(min(ts.x, ts.y), min(1. - ts.x, 1. - ts.y)))); } // where the aerial photo shows sand (view3d.js sandMap), on the flat`}
+          sand = max(sand, uMud); // a mudflat: mud everywhere
           vec3 c = mix(uRockD, uRockL, smoothstep(.25, .8, hgt)); // New Zealand rock: greywacke and basalt, near black to mid grey
           c = mix(c, vec3(.17, .145, .12), smoothstep(.55, .95, r2.a) * .35); // a little rust-grey
           float under = smoothstep(-.1, .6, d), up = smoothstep(.2, .85, N.y);
