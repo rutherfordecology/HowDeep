@@ -42,7 +42,9 @@ window.ReefGL = (() => {
        it's lost in the water, or it would look blue */
     vec3 through(vec3 c, vec3 p, float lag) {
       vec3 v = p - cameraPosition; float L = max(length(v), 1e-3), cd = uSea - cameraPosition.y, pd = uSea - p.y; vec3 dir = v / L;
-      if (cd <= 0. && pd <= 0.) return mix(c, uSkyC * 1.1, 1. - exp(-L / 7000.));
+      if (cd <= 0. && pd <= 0.) { // in the air: a sea haze, thicker low down and far off, whatever the weather, then the sky's own
+        float lo = max(0., (cameraPosition.y + p.y) * .5 - uSea), hz = (1. - exp(-L / 1400.)) * exp(-lo / 90.) * .6; vec3 hc = mix(uSkyC * 1.1, vec3(dot(uSkyC, vec3(.36))) * 1.2, .45);
+        return mix(mix(c, hc, hz), uSkyC * 1.1, 1. - exp(-L / 7000.)); }
       float l = cd > 0. ? (pd > 0. ? L : L * cd / (cd - pd)) : L * pd / (pd - cd); vec3 T = exp(-uAbs * l);
       vec3 w = cd > 0. ? waterCol(dir, cd) : waterCol(normalize(vec3(dir.x, -.6, dir.z)), pd * .35);
       return c * T + w * pow(1. - T, vec3(lag));

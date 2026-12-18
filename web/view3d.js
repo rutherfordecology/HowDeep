@@ -419,13 +419,16 @@
     if (by) say(kg + ' kg: ' + (kg >= DIVE.heavy ? 'too heavy. You sink fast, and coming up is hard work' : kg > DIVE.kg ? 'sinks faster, slower to come up' : kg === DIVE.kg ? 'about right' : 'floats more, slower to get down'), 2500);
   }
   function breathe(s, dt, fast) { // the Dive Challenge's breath and rest
-    s.play = (s.play || 0) + dt; if (!s.cap) s.cap = DIVE.air;
-    if (s.play > 300 && s.cap < 40) { s.cap = 40; say('Five minutes in, you\'re relaxed and diving well: 40 seconds of breath now', 4500); } // you get better at it
+    // Diving well: 6 or more dives in the last 5 minutes with no blackout, and you're relaxed enough for 40 s. Black out and it's back to 30
+    const now = performance.now(); s.play = (s.play || 0) + dt; if (!s.cap) s.cap = DIVE.air; s.dives = s.dives || [];
+    if ((s.h < 0) !== !!s.down) { s.down = s.h < 0; if (s.down) s.dives.push(now); }
+    while (s.dives.length && now - s.dives[0] > 300000) s.dives.shift();
+    if (s.cap < 40 && s.play > 300 && s.dives.length >= 6 && !(now - (s.lastOut || -1e9) < 300000)) { s.cap = 40; say('Lots of good dives, no blackouts: you\'re relaxed and diving well. 40 seconds of breath now', 4500); }
     if (s.h < 0) {
       const card = $('v3dCard'); if (caught && !card.hidden && card.style.visibility !== 'hidden' || !document.hasFocus()) return; // time stands still while you read a card, or are away reading more about it
       s.air = Math.max(0, s.air - dt * (fast ? DIVE.hard : 1)); s.owe = Math.min(DIVE.faint, s.owe + dt * DIVE.rest); if (s.owe >= DIVE.faint) s.faint = true;
       if (s.air < 7 && !s.warned) { s.warned = true; say('Head up now', 2500); }
-      if (!s.air && !s.spent) { s.spent = true; s.out = performance.now(); DiveFX.faint(true); } // out of breath you black out where you are
+      if (!s.air && !s.spent) { s.spent = true; s.out = s.lastOut = performance.now(); DiveFX.faint(true); if (s.cap > DIVE.air) { s.cap = DIVE.air; s.air = Math.min(s.air, s.cap); } } // out of breath you black out where you are
     } else {
       s.spent = s.warned = false;
       s.air = Math.min(s.cap, s.air + dt * s.cap / DIVE.fill); s.owe = Math.max(0, s.owe - dt);
@@ -800,7 +803,7 @@
     } else { v.scene.fog = null; v.renderer.setClearColor(new THREE.Color(0xa9b3b9).lerp(new THREE.Color(0xc4dfec), wx.sun)); } // the sky: grey when it's overcast
     if (!HD) flecks(v, s, now, mk);
     const wet = s.h < -.15 ? true : s.h > 0 ? false : s.wet;
-     if (wet !== s.wet) DiveFX.under(!!wet); if (wet) DiveFX.depth(Math.max(0, -s.h)); if (s.wet != null && wet !== s.wet && !calm.matches) (HD && HD.splash ? HD.splash(wet) : DiveFX.splash($('v3dHud'), wet)); s.wet = wet; // a splash, going in and coming out
+     eyeIn.value = wet ? 1 : 0; if (wet !== s.wet) DiveFX.under(!!wet); if (wet) DiveFX.depth(Math.max(0, -s.h)); if (s.wet != null && wet !== s.wet && !calm.matches) (HD && HD.splash ? HD.splash(wet) : DiveFX.splash($('v3dHud'), wet)); s.wet = wet; // a splash, going in and coming out
     background();
     if (HD) { if (v.more !== HD.weedMore) plant(); v.stones.visible = !look.mud; if (!look.mud) v.stones.userData.step(s.x, s.z, ground, standY); topLayer(); }
     else { const u = v.water.material.uniforms; v.water.position.set(s.x, (SEA - b.mid) * v3.exag, s.z); v.weed.userData.sea.value = v.water.position.y;
@@ -810,7 +813,7 @@
     if (now - s.hud > 100) {
       s.hud = now; breathHud(s); $('v3dHud').classList.toggle('ashore', !!g && g[0] >= 0); // no mask on dry land
       $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : !g || g[0] <= -SWIM.wade ? 'At the surface' : g[0] < 0 ? 'Wading' : 'On the shore') + '</b>' + (g && g[0] >= 0 ? ' · ground ' + g[0].toFixed(1) + ' m above the sea' : g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here') + (model.tide ? ' · high tide, +' + model.tide + ' m' : '');
-      const sky = wx.sun > .7 ? 'sunny' : wx.sun > .35 ? 'cloudy' : 'overcast', sea = s.h < 0 ? 'viz ' + Math.round(SWIM.see * s.clear) + ' m' + (pm > .5 ? ', murky here' : '') : ch > .5 ? 'choppy here' : '';
+      const sky = wx.sun > .7 ? 'sunny' : wx.sun > .35 ? 'cloudy' : 'overcast', sea = s.h < 0 ? 'viz ' + Math.round(SWIM.see * s.clear) + ' m' : ch > .5 ? 'choppy here' : '';
       $('v3dDepth').insertAdjacentText('beforeend', ' · ' + sky + (sea ? ' · ' + sea : ''));
     }
   }
@@ -857,7 +860,8 @@
   LIFE.on = true; // always: it's the game
   let caught = null; // the marker whose card is open
   const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = seaLife()) : null;
-  const clearFog = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', 'vec3 pre = gl_FragColor.rgb;\n#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor = vec4(pre, gl_FragColor.a * (1. - fogFactor));\n#endif'); }; // the flat picture fades the same way as the bubble, so the two match
+  const eyeIn = { value: 1 }; // 1 while your eye is under the water
+  const clearFog = (sh) => { sh.uniforms.uEyeIn = eyeIn; sh.fragmentShader = 'uniform float uEyeIn;\n' + sh.fragmentShader.replace('#include <fog_fragment>', 'vec3 pre = gl_FragColor.rgb;\n#include <fog_fragment>\n#ifdef USE_FOG\nif (uEyeIn > .5) gl_FragColor = vec4(pre, gl_FragColor.a * (1. - fogFactor));\n#endif'); }; // the flat picture fades the same way as the bubble, so the two match
   const faces = new Map(); // the markers' pictures, by colour and mark
   function face(col, mark) {
     const k = col + mark; if (faces.has(k)) return faces.get(k);
@@ -888,10 +892,10 @@
       const gold = col === GOLD;
       m = { glyph: new THREE.MeshPhongMaterial({ color: gold ? 0x4a2c00 : 0xffffff, emissive: gold ? 0x2a1700 : 0x8a9499, specular: 0x666666, shininess: 60, transparent: true }), // transparent only to be drawn late
         bubble: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, // fogged like the rest, so it comes out of the murk
-          uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uCol: { value: new THREE.Color(col) }, uA: { value: open ? .55 : 1 }, uGold: { value: gold ? 1 : 0 } }]),
+          uniforms: Object.assign(THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uCol: { value: new THREE.Color(col) }, uA: { value: open ? .55 : 1 }, uGold: { value: gold ? 1 : 0 } }]), { uEyeIn: eyeIn }),
           vertexShader: '#include <fog_pars_vertex>\nvarying vec3 vN, vP; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
           fragmentShader: `#include <fog_pars_fragment>
-            uniform vec3 uCol; uniform float uA, uGold; varying vec3 vN, vP;
+            uniform vec3 uCol; uniform float uA, uGold, uEyeIn; varying vec3 vN, vP;
             void main() {
               vec3 n = normalize(vN), v = normalize(cameraPosition - vP); float rim = pow(1. - max(dot(n, v), 0.), 2.2);
               float shine = pow(max(dot(reflect(-v, n), normalize(vec3(-.5, 1., -.4))), 0.), 50.), sky = smoothstep(.2, 1., n.y) * .25;
@@ -910,7 +914,7 @@
               vec3 pre = gl_FragColor.rgb;
               #include <fog_fragment>
               #ifdef USE_FOG
-              gl_FragColor = vec4(pre, gl_FragColor.a * (1. - fogFactor)); // into the murk it goes see-through, not dark: it keeps its colour as it fades
+              if (uEyeIn > .5) gl_FragColor = vec4(pre, gl_FragColor.a * (1. - fogFactor)); // under, into the murk it goes see-through, not dark; seen from the surface, the water tints it
               #endif
             }` }) };
       m.back = new THREE.MeshBasicMaterial({ color: gold ? new THREE.Color(col) : new THREE.Color(col).lerp(new THREE.Color(0xfff6ee), .3).multiplyScalar(.8), transparent: true, opacity: gold ? (open ? .7 : .97) : open ? .4 : .82, depthWrite: false, side: THREE.BackSide }); // most of the colour, behind the mark so it stands out

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.40.1
+- Seen from the surface, orbs under the water are tinted by it again, so they no longer look as if they sit on top of it (since 1.39.4).
+- Diving well (40 s of breath) is earned: at least 6 dives in the last 5 minutes and no blackout in that time. Black out and it's back to 30 s.
+- The depth line no longer says "murky here".
+
+## 1.40.0
+- A sea haze over the land in all weather, sunny too: thicker the further off and the nearer sea level, so distant hills and headlands soften into a pale blue-grey.
+
 ## 1.39.4
 - Fixed: since 1.36.1, in murky water orbs popped up as bubbles without their question mark, because the bubble barely faded while the "?" picture behind it was lost in the murk. Now both fade by going see-through, the same way: an orb comes slowly out of the murk with its question mark, in its own colour.
 
