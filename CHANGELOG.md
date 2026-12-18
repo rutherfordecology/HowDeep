@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.39.0
+- Bottom fish (triplefins, blennies, gobies, scorpionfish, flounder, stargazers, rays, eels, blue cod, gurnard and the like) rest on the seabed; other fish, such as mullet, moki and snapper, swim at a random height in the water column.
+
 ## 1.38.1
 - Deeper bubbles: they start lower (180–600 Hz, was 500–1800) and rise less, for a rounder gurgle.
 

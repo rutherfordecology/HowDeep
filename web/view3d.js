@@ -955,6 +955,8 @@
   }
   const dropSprite = (r) => { if (!r.sp) return; dropSolid(r); dropName(r); view.scene.remove(r.sp); r.sp.material.dispose(); r.sp = null; };
   function dropLife() { uncatch(); if (model && model.life) model.life.list.forEach(dropSprite); $('v3dLife').hidden = $('v3dAsk').hidden = $('v3dLock').hidden = true; }
+  // fish that live on the bottom, by scientific or common name; other fish swim up in the water
+  const BOTTOM = /triplefin|tripterygi|forsterygion|ruanoho|notoclinus|blenny|blennius|parablennius|goby|gobi|clingfish|gobiesoc|scorpion|scorpaen|flounder|sole\b|rhombosolea|peltorhamphus|stargazer|uranoscop|leptoscopus|\bray\b|stingray|eagle ray|myliobat|dasyat|bathytoshia|torpedo|eel|conger|moray|gymnothorax|blue cod|parapercis|rock ?cod|lotella|hiwihiwi|chironemus|kelpfish|weedfish|cristiceps|seahorse|hippocampus|pipefish|stigmatopora|toadstool|gurnard|chelidonichthys|skate|zearaja|horned|carpet shark|cephaloscyllium/i;
   function lifeStep(now) {
     const L = lifeOf(), s = swim, b = view.base; if (!L) return;
     if (!(now - s.look < 2000)) { // what's round here, and places for the new ones
@@ -976,9 +978,12 @@
       if (d2 > lim) { dropSprite(r); continue; }
       if (!r.g || !(now < r.again)) { r.g = ground(r.x, r.z); r.again = now + 400 + Math.random() * 200; } // the ground sharpens as you near it
       const g = r.g; if (!g) { dropSprite(r); continue; }
-      const free = r.up > .5; // fish swim: at the depth they were recorded, if that's known
+      if (r.lvl == null) r.lvl = r.group !== 'fish' ? -1 : BOTTOM.test((r.kind && (r.kind.name + ' ' + (r.kind.common || ''))) || '') ? 0 : .15 + Math.random() * .7; // a fish: on the bottom (triplefins and the like), or somewhere up in the water
+      const free = r.up > .5, sway = Math.sin(now / 900 + r.E) * .15;
       r.h = bird ? Math.max(0, g[0]) + .5 + Math.sin(now / 800 + r.E) * .07 // bobbing on the water
-        : Math.max(g[0] + .4, Math.min(-.4, free && r.depth && -r.depth > g[0] + .4 ? -r.depth : g[0] + r.up + (free ? Math.sin(now / 900 + r.E) * .15 : 0)));
+        : r.lvl === 0 ? g[0] + .3 // resting on the seabed
+        : r.lvl > 0 ? Math.max(g[0] + .6, Math.min(-.6, g[0] * (1 - r.lvl) + sway)) // that far up from the seabed to the surface
+        : Math.max(g[0] + .4, Math.min(-.4, free && r.depth && -r.depth > g[0] + .4 ? -r.depth : g[0] + r.up + (free ? sway : 0)));
       r.far = Math.hypot(d2, r.h - s.h); if (across && r.far > lim) { dropSprite(r); continue; }
       if (!r.sp) { r.sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: null, transparent: true, depthWrite: false })); r.sp.renderOrder = 6; view.scene.add(r.sp); r.near = null; r.mk = null; } // a new picture: set its face below
       r.sp.position.set(r.x, standY(r.h, g), r.z);
