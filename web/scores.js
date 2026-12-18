@@ -14,7 +14,7 @@
 #scores .x { position: absolute; right: 10px; top: 10px; width: 32px; height: 32px; border: 0; background: none; color: var(--grey); font-size: 16px; cursor: pointer; }
 #scores ol { list-style: none; margin: 8px 0; padding: 0; } #scores li { display: flex; gap: 10px; align-items: baseline; padding: 5px 8px; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
 #scores li.you { background: var(--wash); font-weight: 600; } #scores li i { font-style: normal; width: 22px; flex: none; text-align: right; color: var(--grey); } #scores li b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
-#scores li span { text-align: right; white-space: nowrap; } #scores li small { display: block; color: var(--grey); font-weight: 400; font-size: 11.5px; } #scores li.gap { border: 0; padding: 0 8px; color: var(--grey); }
+#scores li span { text-align: right; white-space: nowrap; } #scores li .md { font-style: normal; margin-right: 6px; letter-spacing: 1px; } #scores li .md i { width: auto; color: inherit; } #scores li small { display: block; color: var(--grey); font-weight: 400; font-size: 11.5px; } #scores li.gap { border: 0; padding: 0 8px; color: var(--grey); }
 #scores select { width: 100%; min-height: 38px; padding: 0 8px; border: 1px solid var(--rule); background: var(--bg); color: var(--text); font: 600 15px var(--font); }
 #scores form { display: flex; gap: 8px; margin: 10px 0 4px; } #scores input { flex: 1; min-width: 0; padding: 0 10px; min-height: 38px; border: 1px solid var(--rule); background: var(--bg); color: var(--text); font: 16px var(--font); } #scores form .btn { flex: none; }
 #scores .said { min-height: 1.4em; color: var(--text); } #scores .off { border: 0; background: none; padding: 0; color: var(--grey); text-decoration: underline; font: inherit; font-size: 12.5px; cursor: pointer; }`;
@@ -28,8 +28,9 @@
     let r, j; try { r = await fetch(AT + '?board=' + at, { method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(me.on[at] ? { 'X-Player': me.id } : {}) }, body: body && JSON.stringify(body) }); j = await r.json(); } catch (e) { throw new Error('Couldn’t reach the leaderboard. Try again in a while.'); }
     if (!r.ok) throw new Error(j.error || 'The leaderboard isn’t working just now'); return j;
   }
+  const medalsOf = (s) => window.missions && s.medals ? '<em class="md" title="Mission medals">' + String(s.medals).split(' ').map(id => missions.byId(id)).filter(Boolean).map(m => '<i title="' + esc(m.say) + '">' + m.icon + '</i>').join('') + '</em> ' : ''; // beside the points
   const num = (n) => Number(n).toLocaleString('en-NZ'), day = (d) => new Date(d + 'T12:00').toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
-  const row = (s, place, you) => '<li' + (you ? ' class="you"' : '') + '><i>' + place + '</i><b>' + esc(s.name) + '<small>' + day(s.date) + '</small></b><span>' + num(s.points) + ' point' + (s.points === 1 ? '' : 's') + '<small>' + num(s.kinds) + ' kind' + (s.kinds === 1 ? '' : 's') + (s.nudis ? ', ' + num(s.nudis) + ' nudibranch' + (s.nudis === 1 ? '' : 's') : '') + '</small></span></li>';
+  const row = (s, place, you) => '<li' + (you ? ' class="you"' : '') + '><i>' + place + '</i><b>' + esc(s.name) + '<small>' + day(s.date) + '</small></b><span>' + medalsOf(s) + num(s.points) + ' point' + (s.points === 1 ? '' : 's') + '<small>' + num(s.kinds) + ' kind' + (s.kinds === 1 ? '' : 's') + (s.nudis ? ', ' + num(s.nudis) + ' nudibranch' + (s.nudis === 1 ? '' : 's') : '') + '</small></span></li>';
   let box = null;
   const say = (t) => { box.querySelector('.said').textContent = t || ''; };
   function list(j) {
@@ -46,7 +47,7 @@
       b.disabled = true; say('Saving…');
       try {
         if (!me.id) me.id = newId(); me.name = name; keep();
-        const j = await call('POST', { v: 2, id: me.id, name, finds: got.map(f => [f.name, f.pts, f.group === 'nudi' ? 1 : 0]) });
+        const j = await call('POST', { v: 2, id: me.id, name, finds: got.map(f => [f.name, f.pts, f.group === 'nudi' ? 1 : 0]), medals: window.missions ? missions.medals(board) : [] }); // medals: the missions done here (missions.js), each worth missions.PTS
         me.on[board] = true; me.name = j.you.name; keep(); if (at !== board) return; list(j); mine(); say('You’re number ' + num(j.you.place) + ' of ' + num(j.players) + '.' + (j.you.points > pts ? ' Your best, ' + num(j.you.points) + ', still stands.' : ''));
       } catch (er) { say(er.message); b.disabled = false; }
     };

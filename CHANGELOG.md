@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.44.3
+- The species card in a dive has no ‹ › arrows or ✕: its photos play by themselves, and it goes when you swim away.
+
+## 1.44.2
+- Under the cards collected, "Learn about what you’ve collected" opens LookLike in a new tab, with photos of every species you have a card for in this reserve.
+
+## 1.44.1
+- On a night dive the torch's beam swings with your strokes as you swim forward: side to side, with a little up and down, more the faster you go. It settles to a slight drift when you stop.
+
+## 1.44.0
+- Random mission, in the Dive Challenge box: one that can be done in this reserve, from find 5 nudibranchs, find 10 kinds of fish, find 10 seaweeds, find 5 crabs and dive to 20 m. You have 3 minutes, counted down at the top of the view. Done in time: 25 points and the mission's medal, once in each reserve. Medals show beside your points, and on the leaderboards, where their points count too.
+- A card's photos are found while you swim towards it: the nearest unopened orb within 30 m has its photos looked up and the first two fetched, so the card comes up with its photo.
+- Orbs stay under the surface in shallow water: none sits higher than about half a metre down, and in water less than a metre deep they're smaller. Seen from above in HD, the sea's surface now lies over them, ripples and all.
+
+## 1.43.4
+- Piper (and garfish, halfbeaks, needlefish and flying fish) swim just under the surface. Goatfish rest on the bottom.
+
 ## 1.43.3
 - The front page always opens on the reserves you can dive, fitted beside the Dive Challenge box and big enough for their names. Reloading used to keep the last view, which could leave names such as Goat Island's under the box.
 - No reserve's name goes under the Dive Challenge box or button. A name with no room on any side of its dot (right, left, above, below) uses the short name in its brackets, so Cape Rodney-Okakari Point shows as Goat Island when it's crowded.

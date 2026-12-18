@@ -60,7 +60,7 @@
     },
     bonus: (slug) => slug ? (combos[slug] || {}).bonus || 0 : Object.values(combos).reduce((t, c) => t + (c.bonus || 0), 0),
     named(name, common) { const f = list.find(q => q.name === name); if (f && !f.common) { f.common = common; save(); } },
-    total: (slug) => window.finds.in(slug).reduce((t, f) => t + (f.pts || 0), 0) + window.finds.bonus(slug),
+    total: (slug) => window.finds.in(slug).reduce((t, f) => t + (f.pts || 0), 0) + window.finds.bonus(slug) + (window.missions ? missions.points(slug) : 0), // missions.js: its medals' points
     clear(slug) { for (const f of list) f.at = (f.at || []).filter(a => a !== slug); delete combos[slug]; saveC(); save(); } // that reserve's challenge again; they stay on the list of what you've seen
   };
 })();

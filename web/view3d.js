@@ -59,7 +59,7 @@
       '<label>Points <input type="range" id="v3dSize" min="1" max="6" step="0.5" value="2"><span id="v3dSizeVal">2</span></label>' +
       '<label class="v3d-lifeon" id="v3dLifeL" hidden title="Markers where sea life has been recorded, to swim to and open"><input type="checkbox" id="v3dLifeOn"> Sea life</label><label><input type="checkbox" id="v3dDark"> Dark</label></span><button class="btn ghost v3d-gfx" type="button" id="v3dCog" aria-label="Settings" aria-haspopup="dialog" title="Settings: tide, sound and graphics"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="' + COG + '"/><circle cx="12" cy="12" r="3.2"/></svg></button><button class="btn ghost" type="button" id="v3dSwim" title="Swim at the surface and dive to the seabed">Swim</button><button class="btn" type="button" id="v3dClose">Close</button></div>' +
       '<div class="v3d-view" id="v3dView"><div class="v3d-msg" id="v3dMsg" hidden></div><div id="v3dLod" hidden style="position:absolute;left:10px;top:10px;background:rgba(255,255,255,.85);color:#123;font-size:12px;padding:3px 7px;border-radius:3px;pointer-events:none"></div><div class="v3d-info" id="v3dInfo" hidden></div>' +
-      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-depth" id="v3dDepth"></div><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Q</b> (hold) up · <b>Shift</b> faster · <b>+ −</b> weights · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>wheel</b> or <b>M</b> map zoom · <b>Esc</b> frees the mouse</div>' +
+      '<div class="v3d-swim" id="v3dHud" hidden><div class="v3d-depth" id="v3dDepth"></div><div class="v3d-mission" id="v3dMission" hidden></div><div class="v3d-keys"><b>W A S D</b> swim · <b>Space</b> (hold) dive · <b>Q</b> (hold) up · <b>Shift</b> faster · <b>+ −</b> weights · <b>mouse</b> look, click to lock it · <b>E</b> or click opens a marker · <b>wheel</b> or <b>M</b> map zoom · <b>Esc</b> frees the mouse</div>' +
       '<button class="v3d-mini" type="button" id="v3dMini" aria-label="Map of where you are: change how far it shows" title="Change how far the map shows (mouse wheel, or M)"><canvas></canvas><span id="v3dMiniSay"></span></button>' +
       '<div class="v3d-stick" id="v3dStick" aria-label="Swim"><i></i></div><button class="v3d-dive" type="button" id="v3dDive">Dive</button><button class="v3d-dive v3d-up" type="button" id="v3dUp">Up</button>' +
       '<div class="v3d-dim" id="v3dDim"></div><div class="v3d-air" id="v3dAir" hidden><b></b><span></span></div>' +
@@ -725,7 +725,7 @@
       $('v3dExit').onclick = () => { if (swim && !confirm('Do you want to finish your dive?')) return; if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); close3d(); };
     }
   }
-  function stopSwim() { DiveFX.faint(false);
+  function stopSwim() { DiveFX.faint(false); if (window.missions) { missions.stop(); $('v3dMission').hidden = true; }
     if (!swim) return;
     dropLife(); noMedal(); $('v3dSay').hidden = $('v3dPop').hidden = true; CONT.uRock.value = CONT.uAerOn.value = 0; AER.at = null; tidePort = null; setTide(0); $('v3dFoot').textContent = model && model.foot || '';
     const v = view, c = v.camera, w = swim.was; swim = null; letGo(); game(false);
@@ -789,7 +789,14 @@
     const surf = (SEA - b.mid) * v3.exag + (HD ? HD.swell(s.x, s.z) : 0), eh = s.eh = c.position.y - surf; // the eye's own height from the surface over it: drawn above or under by that, so a bob under shows the water
     if (HD) HD.env({ t: now / 1000 % 3600, seaY: (SEA - b.mid) * v3.exag, h: eh, sun, see: SWIM.see * s.clear, mk, chop: ch, x: s.x, z: s.z });
     v.controls.target.set(s.x - sin * cp * 10, y + Math.sin(s.pitch - dip * .7) * 10, s.z - cos * cp * 10); c.lookAt(v.controls.target);
-    if (HD) HD.torch(night.on && night.torch, (aim || (aim = new THREE.Vector3())).subVectors(v.controls.target, c.position).normalize());
+    if (HD) { // the torch, in a hand that swings with each kick: more the faster you swim, settling when you stop
+      const dt = Math.min(.1, (now - (s.tAt || now)) / 1000), moved = s.tX == null ? 0 : Math.hypot(s.x - s.tX, s.z - s.tZ); s.tAt = now; s.tX = s.x; s.tZ = s.z;
+      const v1 = dt > 0 ? Math.min(3, moved / dt) : 0; s.tSp = (s.tSp || 0) + (v1 - (s.tSp || 0)) * Math.min(1, dt * 3); s.tPh = (s.tPh || 0) + moved * 2.2 + dt * .6; // a stroke about every 3 m, and a little drift at rest
+      const a = .025 + .07 * Math.min(1, s.tSp / 1.6);
+      aim = (aim || new THREE.Vector3()).subVectors(v.controls.target, c.position).normalize();
+      aim.x += Math.cos(s.yaw) * Math.sin(s.tPh) * a; aim.z -= Math.sin(s.yaw) * Math.sin(s.tPh) * a; aim.y += Math.sin(s.tPh * 2 + .7) * a * .5; aim.normalize(); // side to side, and up and down twice a stroke
+      HD.torch(night.on && night.torch, aim);
+    }
     if (s.kickA > .01 && !calm.matches) { const w = Math.sin(s.kph || 0) * s.kickA; c.rotateY(w * .012); c.rotateZ(w * .008); } // the sway of each kick
     if (rock) { c.rotateZ((Math.sin(now / 900) * .1 + Math.sin(now / 470 + .8) * .04) * rock); c.rotateX(Math.sin(now / 700 + 2) * .03 * rock); } // tipping side to side
     if (s.dizzy && !calm.matches) { c.rotateZ(Math.sin(now / 900) * .16 * s.dizzy); c.rotateY(Math.sin(now / 1300) * .07 * s.dizzy); }
@@ -810,7 +817,7 @@
     else { const u = v.water.material.uniforms; v.water.position.set(s.x, (SEA - b.mid) * v3.exag, s.z); v.weed.userData.sea.value = v.water.position.y;
     u.uT.value = now / 1000 % 3600; CONT.uT.value = u.uT.value; /* the seabed's light keeps time with the surface */ u.uUnder.value = eh < 0 ? 1 : 0; v.renderer.getClearColor(u.uSky.value); if (v.scene.fog) u.uFog.value.copy(v.scene.fog.color); u.uSee.value = SWIM.see * s.clear; }
     if (now - s.lod > 700) { s.lod = now; lod(); } // finer ground as you go, not only once you stop
-    lifeStep(now); cardStep(now); miniMap(); v.weed.visible = !look.mud; if (!look.mud) v.weed.userData.step(s.x, s.z, now / 1000 % 3600, rockGround, standY, v3.exag, model.life && model.life.kinds);
+    lifeStep(now); cardStep(now); missionStep(now, s); miniMap(); v.weed.visible = !look.mud; if (!look.mud) v.weed.userData.step(s.x, s.z, now / 1000 % 3600, rockGround, standY, v3.exag, model.life && model.life.kinds);
     if (now - s.hud > 100) {
       s.hud = now; breathHud(s); $('v3dHud').classList.toggle('ashore', !!g && g[0] >= 0); // no mask on dry land
       $('v3dDepth').innerHTML = '<b>' + (s.h < 0 ? (-s.h).toFixed(1) + ' m down' : !g || g[0] <= -SWIM.wade ? 'At the surface' : g[0] < 0 ? 'Wading' : 'On the shore') + '</b>' + (g && g[0] >= 0 ? ' · ground ' + g[0].toFixed(1) + ' m above the sea' : g ? ' · seabed ' + (g[1] === 2 ? '≈ ' + Math.round(-g[0]) : (-g[0]).toFixed(1)) + ' m' : ' · no reading here') + (model.tide ? ' · high tide, +' + model.tide + ' m' : '');
@@ -971,7 +978,8 @@
   const dropSprite = (r) => { if (!r.sp) return; dropSolid(r); dropName(r); view.scene.remove(r.sp); r.sp.material.dispose(); r.sp = null; };
   function dropLife() { uncatch(); if (model && model.life) model.life.list.forEach(dropSprite); $('v3dLife').hidden = $('v3dAsk').hidden = $('v3dLock').hidden = true; }
   // fish that live on the bottom, by scientific or common name; other fish swim up in the water
-  const BOTTOM = /triplefin|tripterygi|forsterygion|ruanoho|notoclinus|blenny|blennius|parablennius|goby|gobi|clingfish|gobiesoc|scorpion|scorpaen|flounder|sole\b|rhombosolea|peltorhamphus|stargazer|uranoscop|leptoscopus|\bray\b|stingray|eagle ray|myliobat|dasyat|bathytoshia|torpedo|eel|conger|moray|gymnothorax|blue cod|parapercis|rock ?cod|lotella|hiwihiwi|chironemus|kelpfish|weedfish|cristiceps|seahorse|hippocampus|pipefish|stigmatopora|toadstool|gurnard|chelidonichthys|skate|zearaja|horned|carpet shark|cephaloscyllium/i;
+  const SURFACE = /piper|garfish|halfbeak|hyporhamphus|hemiramph|needlefish|belonid|flying ?fish|exocoet/i; // just under the surface
+  const BOTTOM = /goatfish|goat fish|upeneichthys|red mullet|triplefin|tripterygi|forsterygion|ruanoho|notoclinus|blenny|blennius|parablennius|goby|gobi|clingfish|gobiesoc|scorpion|scorpaen|flounder|sole\b|rhombosolea|peltorhamphus|stargazer|uranoscop|leptoscopus|\bray\b|stingray|eagle ray|myliobat|dasyat|bathytoshia|torpedo|eel|conger|moray|gymnothorax|blue cod|parapercis|rock ?cod|lotella|hiwihiwi|chironemus|kelpfish|weedfish|cristiceps|seahorse|hippocampus|pipefish|stigmatopora|toadstool|gurnard|chelidonichthys|skate|zearaja|horned|carpet shark|cephaloscyllium/i;
   function lifeStep(now) {
     const L = lifeOf(), s = swim, b = view.base; if (!L) return;
     if (!(now - s.look < 2000)) { // what's round here, and places for the new ones
@@ -993,17 +1001,17 @@
       if (d2 > lim) { dropSprite(r); continue; }
       if (!r.g || !(now < r.again)) { r.g = ground(r.x, r.z); r.again = now + 400 + Math.random() * 200; } // the ground sharpens as you near it
       const g = r.g; if (!g) { dropSprite(r); continue; }
-      if (r.lvl == null) r.lvl = r.group !== 'fish' ? -1 : BOTTOM.test((r.kind && (r.kind.name + ' ' + (r.kind.common || ''))) || '') ? 0 : .15 + Math.random() * .7; // a fish: on the bottom (triplefins and the like), or somewhere up in the water
+      if (r.lvl == null) r.lvl = r.group !== 'fish' ? -1 : SURFACE.test((r.kind && (r.kind.name + ' ' + (r.kind.common || ''))) || '') ? 1 : BOTTOM.test((r.kind && (r.kind.name + ' ' + (r.kind.common || ''))) || '') ? 0 : .15 + Math.random() * .7; // a fish: on the bottom (triplefins and the like), or somewhere up in the water
       const free = r.up > .5, sway = Math.sin(now / 900 + r.E) * .15;
       r.h = bird ? Math.max(0, g[0]) + .5 + Math.sin(now / 800 + r.E) * .07 // bobbing on the water
-        : r.lvl === 0 ? g[0] + .3 // resting on the seabed
+        : r.lvl === 0 ? Math.min(g[0] + .3, -.25) // resting on the seabed; never out of the water
         : r.lvl > 0 ? Math.max(g[0] + .6, Math.min(-.6, g[0] * (1 - r.lvl) + sway)) // that far up from the seabed to the surface
-        : Math.max(g[0] + .4, Math.min(-.4, free && r.depth && -r.depth > g[0] + .4 ? -r.depth : g[0] + r.up + (free ? sway : 0)));
+        : Math.max(g[0] + .4, Math.min(-.55, free && r.depth && -r.depth > g[0] + .4 ? -r.depth : g[0] + r.up + (free ? sway : 0)));
       r.far = Math.hypot(d2, r.h - s.h); if (across && r.far > lim) { dropSprite(r); continue; }
       if (!r.sp) { r.sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: null, transparent: true, depthWrite: false })); r.sp.material.onBeforeCompile = clearFog; r.sp.renderOrder = 6; view.scene.add(r.sp); r.near = null; r.mk = null; } // a new picture: set its face below
       r.sp.position.set(r.x, standY(r.h, g), r.z);
       const close = r.far < LIFE.reach, shows = across ? Math.max(0, Math.min(1, (lim - r.far) / 1.5)) : 1, // through the surface, it grows as you near it
-        size = Math.max(.001, shows) * Math.max(bird ? 24 * r.far / pxPerM : 0, (r.open ? .9 : 1.25) * (r.group === 'nudi' ? 1.2 : 1)) * (close && !r.open ? 1.12 + Math.sin(now / 260) * .05 : 1); r.sp.scale.setScalar(size);
+        size = Math.max(.001, shows) * Math.max(bird ? 24 * r.far / pxPerM : 0, (r.open ? .9 : 1.25) * (r.group === 'nudi' ? 1.2 : 1)) * (close && !r.open ? 1.12 + Math.sin(now / 260) * .05 : 1) * (bird || out ? 1 : Math.max(.4, Math.min(1, (-r.h - .08) / .5))); r.sp.scale.setScalar(size); // in shallow water, smaller, so none pokes out of the surface
       // From LIFE.solid + fade metres in, the 3D bubble fades in over the flat picture; inside LIFE.solid it's all bubble
       const solidNow = r.far < LIFE.solid + LIFE.fade + (r.near ? 1 : 0), inside = r.far < LIFE.solid, fa = Math.max(0, Math.min(1, (LIFE.solid + LIFE.fade - r.far) / LIFE.fade));
       const mk = r.open ? '@' + r.group : inside ? '' : !s.res ? ' ' : '?'; // ? until you open it, then the icon of its group (up close, inside the bubble)
@@ -1015,6 +1023,7 @@
       if (r.ball) fadeTo(r.ball, fa * fa * (3 - 2 * fa));
       const sink = across && above ? -4 : 0; // seen from above the water, it's drawn before the sea (5), so the surface lies over it, not it on the surface
       r.sp.renderOrder = 6 + sink;
+      if (HD) { const lay = sink ? 0 : HD.OVER; r.sp.userData.top = true; r.sp.layers.set(lay); if (r.ball && r.ball.userData.lay !== lay) { r.ball.userData.lay = lay; r.ball.userData.top = true; /* topLayer leaves them be */ r.ball.traverse(o => o.layers.set(lay)); } } // HD: seen from above, in the main picture with the sea, so its surface lies over them; else drawn last, sharp
       if (r.ball && r.ball.userData.sink !== sink) { r.ball.userData.sink = sink; r.ball.traverse(o => { if (!o.isMesh) return; if (o.userData.ro0 == null) o.userData.ro0 = o.renderOrder; o.renderOrder = o.userData.ro0 + sink; }); }
       if (r.ball) { // it faces you, swinging from side to side to show it's solid
         r.ball.position.copy(r.sp.position); r.ball.scale.setScalar(size / 1.25);
@@ -1025,6 +1034,7 @@
       if (!s.res && r.far < 60) named.push([r, size, shows]); else dropName(r);
       if (close && ns > .15 && !r.open && r.far < nd && onScreen(r) && !hiddenBy(r)) { nd = r.far; near = r; }
     }
+    photosAhead(L); // the next card's photos, before you get there
     // Exploring, the nearest have their names on
     named.sort((a, q) => a[0].far - q[0].far).forEach(([r, size, shows], i) => {
       if (i >= 14) { dropName(r); return; }
@@ -1059,6 +1069,40 @@
   let sayT = 0;
   function say(t, ms = 1800) { const e = $('v3dSay'); e.textContent = t; e.classList.toggle('left', !$('v3dCard').hidden); e.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { e.hidden = true; }, ms); }
   let popT = 0;
+  /* Missions (missions.js): Random mission picks one that can be done here; 3 minutes, counted on the HUD */
+  /* What a card's photos are found from: kept on the marker, so the list found ahead of time is the one the card uses */
+  function lookOf(r) {
+    if (r._look) return r._look; const k = r.kind, obs = r.ph ? [{ id: r.inat, ph: r.ph }, ...k.obs.filter(o => o.id !== r.inat)] : k.obs;
+    return (r._look = { name: k.name, common: k.common, id: k.id, inat: k.inat, gbifKey: k.gbifKey, obs });
+  }
+  /* The nearest unopened marker within 30 m: its photos are found and its first two fetched, one marker at a time, so its card is quick */
+  let ahead = null;
+  function photosAhead(L) {
+    if (ahead || !window.spPhotos) return; let best = null;
+    for (const r of L.list) if (r.sp && !r.open && !r.pre && r.far < 30 && (!best || r.far < best.far)) best = r;
+    if (!best) return; best.pre = true; ahead = best;
+    spPhotos(lookOf(best)).then(list => { for (const p of list.slice(0, 2)) { const im = new Image(); im.src = p.medium; } }).catch(() => {}).finally(() => { ahead = null; });
+  }
+  function startMission(L) {
+    if (!swim || !swim.res || !window.missions) return;
+    if (missions.on && !confirm('Give up this mission and start another?')) return;
+    const left = L.list.filter(r => r.x != null && !outOf(r) && !r.open).map(r => r.kind);
+    let deepest = 0; for (const r of L.list) if (r.g && !outOf(r)) deepest = Math.max(deepest, -r.g[0]); // the seabed under the markers: known, and in the reserve
+    for (let i = 0; i < 400; i++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * 300, x = swim.x + d * Math.cos(a), z = swim.z + d * Math.sin(a), g = ground(x, z); if (g && fenceAt(x, z) === swim.res) deepest = Math.max(deepest, -g[0]); }
+    const on = missions.pick(swim.res.slug, left, deepest);
+    if (!on) { say('No mission can be done from here: not enough left to find, and not deep enough', 3500); return; }
+    flash('<small>Mission</small><b>' + on.m.icon + '</b> ' + esc(on.m.say) + '<small>You have 3 minutes</small>', 'gold', 3200); DiveFX.chime(4);
+  }
+  function missionWon(w, L) {
+    setTimeout(() => { if (!swim) return; flash('<small>Mission complete!</small><b>' + w.m.icon + '</b> ' + esc(w.m.say) + '<small>' + (w.fresh ? '+' + w.pts + ' points and its medal' : 'You have its medal here already') + '</small>', 'gold', 4200); DiveFX.chime(w.fresh ? 40 : 10); if (L) score(L); }, 1600);
+    $('v3dMission').hidden = true;
+  }
+  function missionStep(now, s) {
+    if (!window.missions) return; const el = $('v3dMission');
+    const w = missions.depth(s.h); if (w) missionWon(w, lifeOf());
+    const lost = missions.tick(now); if (lost) { el.hidden = true; say('Time’s up: ' + lost.m.say.toLowerCase() + ' not done. Try another!', 3500); return; }
+    const t = missions.status(now); if (el.hidden !== !t) el.hidden = !t; if (t && el.textContent !== t) el.textContent = t;
+  }
   function flash(html, cls, ms) { // big, for a moment
     const p = $('v3dPop'); p.className = 'v3d-pop ' + cls; p.innerHTML = html;
     p.hidden = false; p.style.animation = 'none'; p.offsetWidth; p.style.animation = ''; clearTimeout(popT); popT = setTimeout(() => { p.hidden = true; }, ms);
@@ -1098,6 +1142,7 @@
       box.dataset.tier = res && e.tier ? e.tier.toLowerCase().replace(/\s+/g, '-') : ''; // the card's edge shows its rarity
     };
     box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><div class="spv"></div><div class="say"></div>'; words(); box.classList.remove('going'); box.style.visibility = 'hidden'; box.hidden = false; $('v3dHud').classList.add('carded');
+    if (res && window.missions) { const mw = missions.found(k); if (mw && mw.won) missionWon(mw, L); }
     r.at = performance.now(); if (res && gain && swim) beside(r, 'New card!', 'new', true);
     const bo = f.bonus; if (res && bo && bo.pts && swim) setTimeout(() => { // 4 in a row of one group, or 4 different: bonus points
       const say = bo.kind === 'same' ? '4 ' + esc(L.groups[bo.group][3]) + ' in a row!' : '4 different kinds!';
@@ -1105,7 +1150,7 @@
     }, 1300);
     box.querySelector('.v3d-info-x').onclick = () => { uncatch(); if (r.relock) lockMouse(); }; // back to looking round with the mouse
     r.shut = Infinity; // it stays till you swim away from it (cardStep), however long its photos take
-    const look = { name: k.name, common: k.common, id: k.id, inat: k.inat, gbifKey: k.gbifKey, obs };
+    const look = lookOf(r);
     if (window.spViewer) spViewer(box.querySelector('.spv'), look, { slide: 2000 }); // its photos go by on their own, 2 s each
     if (k.inat && k.about == null) { k.about = true; // "Find out more" opens its About tab, unless that's empty: then its Map tab
       fetch('https://api.inaturalist.org/v1/taxa/' + k.inat).then(q => q.json()).then(j => { const t = j.results && j.results[0]; if (t && !t.wikipedia_summary) { k.about = false; if (caught === r) words(); } }).catch(() => {});
@@ -1160,7 +1205,7 @@
     const kinds = new Map(); for (const r of L.list) if (r.x != null && !outOf(r)) kinds.set(r.kind.name, r.kind.group);
     const all = [...kinds], res = swim.res, mine = finds.in(res && res.slug), has = new Set(mine.map(f => f.name)), got = (l) => l.filter(([n]) => has.has(n)).length, box = $('v3dLife');
     const html = '<strong class="mode' + (res ? ' res' : '') + '">' + (res ? 'Dive Challenge<small>' + esc(res.short) + ' Marine Reserve' + '</small>' : 'Exploring<small>' + (L.place ? 'Passing through ' + esc(L.place.short) : 'Outside the marine reserves') + '</small>') + '</strong>' +
-      '<b>' + (all.length ? (res ? got(all) + ' of ' + all.length + ' species cards collected' : all.length + ' species recorded round here') : L.state === 'loading' ? 'Looking for sea life…' : L.state === 'error' ? 'Sea life didn’t load; trying again soon' : 'No sea life recorded here yet') + '</b>' +
+      '<b>' + (all.length ? (res ? got(all) + ' of ' + all.length + ' species cards collected' : all.length + ' species recorded round here') : L.state === 'loading' ? 'Looking for sea life…' : L.state === 'error' ? 'Sea life didn’t load; trying again soon' : 'No sea life recorded here yet') + '</b>' + (res && mine.length ? '<a class="learn" href="https://occurd.rutherfordecology.co.nz/looklike/?s=' + mine.map(f => encodeURIComponent(f.name)).join('|') + '" target="_blank" rel="noopener" title="Photos of every species you have a card for here, in LookLike (a new tab)">Learn about what you’ve collected</a>' : '') + // LookLike: Occurd's photo flicker, given the list
       Object.entries(L.groups).map(([g, [name, col, icon, few]]) => { // a group's icon once you've found one of it; all of it in a reserve, a cheer
         const l = all.filter(q => q[1] === g); if (!l.length) return '';
         const n = got(l), key = (res ? res.slug : '') + ':' + g, was = groupsWere.get(key), full = !!res && n === l.length; groupsWere.set(key, n);
@@ -1176,16 +1221,17 @@
     if (res) finds.catchUp();
     foundGroups = new Set(mine.map(f => f.group));
     const nud = mine.filter(f => f.group === 'nudi').length, medals = nud ? '<span class="medals" title="Nudibranch medals">' + medalArt.replace(/mdG/g, 'mdS') + '<b>' + nud + '</b> nudibranch medal' + (nud > 1 ? 's' : '') + '</span>' : '';
-    const pts = res ? finds.total(res.slug) : 0, rare = mine.filter(f => /rare/i.test(f.tier || '')).length, more = !res && !mine.length ? '' : '<div class="mine"><b>' + (res ? pts.toLocaleString('en-NZ') + ' point' + (pts === 1 ? '' : 's') : mine.length + ' species card' + (mine.length > 1 ? 's' : '')) + '</b>' + medals + (res ? '' : '<ol>' +
+    const pts = res ? finds.total(res.slug) : 0, rare = mine.filter(f => /rare/i.test(f.tier || '')).length, more = !res && !mine.length ? '' : '<div class="mine"><b>' + (res ? pts.toLocaleString('en-NZ') + ' point' + (pts === 1 ? '' : 's') + (window.missions && missions.medals(res.slug).length ? ' <span class="mmedals" title="Mission medals">' + missions.medals(res.slug).map(id => missions.byId(id).icon).join('') + '</span>' : '') : mine.length + ' species card' + (mine.length > 1 ? 's' : '')) + '</b>' + medals + (res ? '' : '<ol>' +
       mine.map(f => '<li title="' + esc(f.name + (f.tier ? ': ' + f.tier.toLowerCase() : '') + (f.n != null ? ', ' + f.n.toLocaleString('en-NZ') + ' records in New Zealand' : '')) + '"><i style="background:' + (L.groups[f.group] || ['', '#fff'])[1] + '"></i><a href="' + esc(f.href) + '" target="_blank" rel="noopener">' + esc(f.common || f.name) + '</a>' + (res ? '<u>' + (f.pts == null ? '…' : f.pts) + '</u>' : '') + '</li>').join('') +
-      '</ol>') + (res ? '<em>' + (rare ? rare + ' rare card' + (rare > 1 ? 's' : '') + '. ' : '') + 'The rarer in New Zealand, the more a card is worth.</em><span class="btns"><button type="button" class="lb">Leaderboard</button><button type="button" class="again">Start again</button></span>' : '') + '</div>';
+      '</ol>') + (res ? '<em>' + (rare ? rare + ' rare card' + (rare > 1 ? 's' : '') + '. ' : '') + 'The rarer in New Zealand, the more a card is worth.</em><span class="btns"><button type="button" class="mission">Random mission</button><button type="button" class="lb">Leaderboard</button><button type="button" class="again">Start again</button></span>' : '') + '</div>';
     if (box.dataset.html !== html + more) {
       const ol = box.querySelector('.mine ol'), down = ol && ol.children.length === mine.length ? ol.scrollTop : 0; box.innerHTML = html + more; box.dataset.html = html + more;
       if (more && box.querySelector('.mine ol')) box.querySelector('.mine ol').scrollTop = down;
       for (const b of box.querySelectorAll('.stack .lab')) b.onclick = () => { const g = b.parentNode.dataset.g; openG.has(g) ? openG.delete(g) : openG.add(g); score(L); };
       if (res) {
         box.querySelector('.lb').onclick = () => { letGo(); scoreBoard(res.slug); };
-        box.querySelector('.again').onclick = () => { letGo(); if (!confirm('Start this Dive Challenge again? Your cards and points here are cleared.')) return; finds.clear(res.slug); uncatch(); for (const r of L.list) if (r.open) { r.open = false; dropSprite(r); } score(L); };
+        box.querySelector('.mission').onclick = (e) => { e.currentTarget.blur(); startMission(L); }; // blur: Space is for diving
+        box.querySelector('.again').onclick = () => { letGo(); if (!confirm('Start this Dive Challenge again? Your cards and points here are cleared.')) return; finds.clear(res.slug); if (window.missions) missions.clear(res.slug); uncatch(); for (const r of L.list) if (r.open) { r.open = false; dropSprite(r); } score(L); };
       }
     }
     box.hidden = false;

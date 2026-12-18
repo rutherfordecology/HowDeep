@@ -167,6 +167,9 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .v3d-swim[hidden], .v3d-bar [hidden], .v3d.swimming .v3d-help, .v3d.swimming .v3d-key, .v3d.swimming .v3d-bar .v3d-bydepth { display: none; } /* the seabed isn't coloured by depth then */
 .v3d-swim { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .v3d-depth, .v3d-keys { position: absolute; left: 50%; transform: translateX(-50%); background: rgba(8,32,46,.72); color: #fff; border-radius: 4px; text-align: center; }
+.v3d-mission { position: absolute; left: 50%; top: 48px; transform: translateX(-50%); padding: 5px 14px; background: #ffd23f; color: #10232e; border-radius: 999px; font: 700 14px var(--font); white-space: nowrap; font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(0,0,0,.35); pointer-events: none; z-index: 5; }
+.v3d-mission[hidden] { display: none; }
+.v3d.phone.swimming .v3d-mission { top: calc(env(safe-area-inset-top, 0px) + 40px); font-size: 12.5px; }
 .v3d-depth { top: 10px; padding: 6px 14px; font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .v3d-keys { bottom: 12px; padding: 5px 12px; font-size: 12.5px; max-width: calc(100% - 480px); }
 .v3d-mini { position: absolute; right: 14px; top: 12px; width: min(320px, 46vh, 34vw); padding: 0; border: 0; background: none; color: #fff; font: inherit; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -175,7 +178,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 /* Sea life to find: the score, what to press, and the card of the one you opened */
 .v3d-life[hidden], .v3d-ask[hidden], .v3d-card[hidden] { display: none; }
 .v3d-life { position: absolute; left: 10px; top: 40px; padding: 6px 10px; background: rgba(8,32,46,.72); color: #fff; border-radius: 4px; font-size: 12px; line-height: 1.5; font-variant-numeric: tabular-nums; }
-.v3d-life > b { display: block; font-size: 13px; } .v3d-life span { display: block; } .v3d-life u { text-decoration: none; }
+.v3d-life > b { display: block; font-size: 13px; } .v3d-life .learn { display: block; margin: 2px 0 4px; color: #ffd23f; font-size: 12.5px; font-weight: 600; } .v3d-life .learn:hover { color: #fff; } .v3d-life span { display: block; } .v3d-life u { text-decoration: none; }
 .v3d-life i, .v3d-card .tag i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
 /* Your finds and points, under the tally */
 .v3d-life { max-width: 230px; max-height: calc(100% - 60px); box-sizing: border-box; display: flex; flex-direction: column; } .v3d-life > * { flex: none; }
@@ -346,3 +349,4 @@ select.toofine, select option:disabled { color: var(--grey); }
   .v3d-turn span { display: block; font-size: 54px; color: #ffd23f; margin-bottom: 10px; } }
 
 @media (hover: hover) and (pointer: fine) { .v3d-card .say a.more { display: none; } } /* with a mouse, F does it (the bubble under the card says so); a phone keeps the button */
+#v3dCard .spv .nav, #v3dCard .v3d-info-x { display: none !important; } /* the photos play by themselves, and the card goes when you swim away */
