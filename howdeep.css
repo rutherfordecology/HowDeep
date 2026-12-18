@@ -13,7 +13,7 @@ button, select, input { font-family: var(--font); }
 :focus-visible { outline: 2px solid #ffb000; outline-offset: 1px; }
 #map { position: fixed; inset: 0; background: #1c2a31; }
 #map.drawing { cursor: crosshair; }
-.brand { position: fixed; top: calc(var(--safe-t) + 8px); left: 12px; z-index: 1000; background: var(--base); color: #fff; padding: 6px 11px 5px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.brand { position: fixed; top: calc(var(--safe-t) + 8px); left: 12px; z-index: 1000; background: var(--base); color: #fff; padding: 6px 11px 5px; box-shadow: 0 1px 4px rgba(0,0,0,.3); border-left: 4px solid #ffd23f; }
 .brand-name { font-weight: 700; font-size: 17px; line-height: 1.1; }
 .brand-name small { font-weight: 400; font-size: 10.5px; opacity: .7; margin-left: 4px; }
 .brand-by { display: flex; align-items: center; gap: 3px; border: 0; background: none; color: rgba(255,255,255,.85); font: 300 12px var(--font); padding: 2px 0 0; cursor: pointer; }
@@ -213,6 +213,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 @keyframes v3dfloat { 0% { opacity: 0; translate: 0 14px; scale: .7; } 14% { opacity: 1; translate: 0 0; scale: 1; } 70% { opacity: 1; } 100% { opacity: 0; translate: 0 -80px; } }
 @media (prefers-reduced-motion: reduce) { .v3d-float { animation: v3dfade 2.6s both; } @keyframes v3dfade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
 #v3dSay { top: auto; bottom: calc(50% + 34px); z-index: 30; background: rgba(8,32,46,.9); border: 2px solid #ffd23f; border-radius: 10px; padding: 6px 13px; white-space: normal; max-width: min(340px, calc(50% - 40px)); text-align: center; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
+#v3dMore { bottom: auto; transform: translateX(-50%); z-index: 30; background: rgba(8,32,46,.9); border: 2px solid #ffd23f; border-radius: 10px; padding: 5px 12px; font-size: 13px; pointer-events: none; box-shadow: 0 3px 12px rgba(0,0,0,.35); } #v3dMore b { color: #ffd23f; } /* F to find out more, under the card */
 #v3dSay.left { left: auto; right: calc(50% + 22px); transform: none; text-align: right; } /* with a card up (to the right of the middle), on the left of it */
 @media (max-width: 720px) { #v3dSay { max-width: calc(100% - 30px); } #v3dSay.left { right: 50%; transform: translateX(50%); top: 64px; bottom: auto; text-align: center; } } /* the card's in the middle: above it, at the top */ /* alerts such as Head up now go above the aim, the E prompt below it, so both can show */
 #v3dAsk { top: auto; bottom: 58px; } #v3dLock { top: auto; bottom: 96px; font-size: 13px; background: rgba(8,32,46,.65); pointer-events: none; } /* click to steer, or Esc to stop */ /* the E prompt low down, above the keys, out of the middle of the view */
@@ -235,8 +236,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .v3d-card .say em, .v3d-card .tag { color: #a9c6d3; } .v3d-card .tag strong { color: #ffd84d; }
 .v3d-card .say a { color: #8fd8ff; }
 .v3d-card .say a.more { display: block; margin-top: 8px; padding: 7px 0; border-radius: 8px; text-align: center; font-weight: 600; text-decoration: none; color: #10232d; background: linear-gradient(var(--rim), var(--rim2)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.45); }
-.v3d-card .say a.more:hover, .v3d-card .say a.more:focus-visible { filter: brightness(1.12); } .v3d-card .say p { color: #cfe2ea; font-size: 12.5px; } .v3d-card .say p.cardkeys { font-size: 11.5px; color: #ffd23f; margin: 6px 0 2px; } .v3d-card .say p.cardkeys b { color: #fff; }
-.v3d-card .say p.cred { font-size: 11.5px; opacity: .75; }
+.v3d-card .say a.more:hover, .v3d-card .say a.more:focus-visible { filter: brightness(1.12); } .v3d-card .say p { color: #cfe2ea; font-size: 12.5px; } .v3d-card .say p.cred { font-size: 11.5px; opacity: .75; }
 .v3d-card .pts, .v3d-card .pts.gold { display: inline-block; margin: 5px 0 2px; padding: 1px 9px; border-radius: 10px; font-size: 12px; color: #10232d; background: linear-gradient(var(--rim), var(--rim2)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.45); }
 @media (prefers-reduced-motion: reduce) { .v3d-card { animation: none; transition: none; } }
 /* A nudibranch's medal */

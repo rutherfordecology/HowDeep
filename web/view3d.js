@@ -64,7 +64,7 @@
       '<div class="v3d-dim" id="v3dDim"></div><div class="v3d-air" id="v3dAir" hidden><b></b><span></span></div>' +
       '<div class="v3d-kg" role="group" aria-label="Weights"><button type="button" id="v3dLess" aria-label="1 kg less weight" title="1 kg less ( [ )">−</button><span><b id="v3dKg"></b> weights</span><button type="button" id="v3dMore" aria-label="1 kg more weight" title="1 kg more ( ] )">+</button></div>' +
       '<button class="v3d-safe" type="button" id="v3dSafe" aria-label="Dive safety" aria-haspopup="dialog" title="Dive safety"><svg viewBox="0 0 48 43" aria-hidden="true"><path d="M24 3 45 40H3Z" fill="#ffd23f" stroke="#17242c" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 15v12" stroke="#17242c" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="33.5" r="2.6" fill="#17242c"/></svg></button>' +
-      '<i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-ask" id="v3dLock" hidden></div><div class="v3d-pop" id="v3dPop" role="status" hidden></div><div class="v3d-card" id="v3dCard" hidden></div><div class="v3d-medal" id="v3dMedal" role="status" hidden></div></div></div>' +
+      '<i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-ask" id="v3dLock" hidden></div><div class="v3d-ask" id="v3dMore" hidden><b>F</b> to find out more</div><div class="v3d-pop" id="v3dPop" role="status" hidden></div><div class="v3d-card" id="v3dCard" hidden></div><div class="v3d-medal" id="v3dMedal" role="status" hidden></div></div></div>' +
       '<div class="v3d-foot"><div class="v3d-key" id="v3dKey"></div><div id="v3dFoot"></div></div>';
     document.body.appendChild(el);
     $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
@@ -1051,7 +1051,7 @@
     const words = () => {
       box.querySelector('.say').innerHTML = '<span class="tag"><i style="background:' + col + '"></i>' + esc(L.groups[k.group][0]) + (res && !gain ? ' · in your collection' : '') + '</span><b>' + esc(k.common || k.name) + '</b>' + (k.common ? '<em>' + esc(k.name) + '</em>' : '') +
         (!r.pulled && (r.who || r.by !== 'GBIF') ? '<p class="cred">' + (r.who ? 'Seen here by ' + esc(r.who) : '') + (r.by === 'GBIF' ? '' : (r.who ? ' · ' : '') + '<a href="' + esc(r.href) + '" target="_blank" rel="noopener">' + r.by + '</a>') + '</p>' : '') + // just whose it is: the photos are theirs
-        (FINE.matches ? '<p class="cardkeys"><b>F</b> to find out more</p>' : '') + (k.inat || k.more ? '<a class="more" href="https://www.inaturalist.org/taxa/' + (k.inat || k.more) + (k.about === false ? '#map-tab' : '#articles-tab') + '" target="_blank" rel="noopener">Find out more</a>' : ''); // its species page on iNaturalist; GBIF's has nothing more to tell
+        (k.inat || k.more ? '<a class="more" href="https://www.inaturalist.org/taxa/' + (k.inat || k.more) + (k.about === false ? '#map-tab' : '#articles-tab') + '" target="_blank" rel="noopener">Find out more</a>' : ''); // its species page on iNaturalist; GBIF's has nothing more to tell
       box.dataset.tier = res && e.tier ? e.tier.toLowerCase().replace(/\s+/g, '-') : ''; // the card's edge shows its rarity
     };
     box.innerHTML = '<button type="button" class="v3d-info-x" aria-label="Close">✕</button><div class="spv"></div><div class="say"></div>'; words(); box.classList.remove('going'); box.style.visibility = 'hidden'; box.hidden = false; $('v3dHud').classList.add('carded');
@@ -1090,10 +1090,18 @@
     box.classList.add('going'); clearTimeout(box.gone); box.gone = setTimeout(() => { if (!caught) { box.hidden = true; box.innerHTML = ''; box.classList.remove('going'); } }, 260);
   }
   // The species card sits beside its bubble, on the side it came out; it goes after 5 s unless you've touched it
+  function moreAt(box) { // F to find out more: its own bubble just under the card, with a mouse, while the card shows
+    const m = $('v3dMore'), show = FINE.matches && !!caught && !box.hidden && box.style.visibility !== 'hidden' && !!box.querySelector('a.more');
+    if (m.hidden !== !show) m.hidden = !show; if (!show) return;
+    const b = box.getBoundingClientRect(), c = m.offsetParent ? m.offsetParent.getBoundingClientRect() : { left: 0, top: 0 };
+    m.style.left = (b.left - c.left + b.width / 2) + 'px'; m.style.top = (b.bottom - c.top + 8) + 'px';
+  }
   function cardStep(now) {
+    if (!caught) { if (!$('v3dMore').hidden) $('v3dMore').hidden = true; }
     const box = $('v3dCard');
     if (!caught || box.hidden) return;
     if (now > caught.shut) { uncatch(); return; }
+    moreAt(box);
     if (caught.held && swim && swim.bend && now - swim.bend < 1200) return; // bending to pick it up tips the view: the card stays put till you're up again
     caught.held = true;
     const p = onScreen(caught), cv = view.renderer.domElement, cw = cv.clientWidth; box.style.visibility = p ? '' : 'hidden'; if (!p) return;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.35.3
+- "F to find out more" is its own bubble with a yellow frame, just under the card, rather than on it.
+- The HowDeep by Rutherford ecology name has a yellow edge on its left, like the reserves and Choose another reserve.
+
 ## 1.35.2
 - E or a click opens the next one again, card up or not (since 1.35.0 the first press only closed the card). Cards go by themselves as you swim on; the card just says F to find out more.
 
