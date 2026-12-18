@@ -857,6 +857,7 @@
   LIFE.on = true; // always: it's the game
   let caught = null; // the marker whose card is open
   const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = seaLife()) : null;
+  const clearFog = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', 'vec3 pre = gl_FragColor.rgb;\n#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor = vec4(pre, gl_FragColor.a * (1. - fogFactor));\n#endif'); }; // the flat picture fades the same way as the bubble, so the two match
   const faces = new Map(); // the markers' pictures, by colour and mark
   function face(col, mark) {
     const k = col + mark; if (faces.has(k)) return faces.get(k);
@@ -908,7 +909,9 @@
               }
               vec3 pre = gl_FragColor.rgb;
               #include <fog_fragment>
-              gl_FragColor.rgb = mix(pre, gl_FragColor.rgb, .35); // only a little of the murk: a marker stays its colour in low viz
+              #ifdef USE_FOG
+              gl_FragColor = vec4(pre, gl_FragColor.a * (1. - fogFactor)); // into the murk it goes see-through, not dark: it keeps its colour as it fades
+              #endif
             }` }) };
       m.back = new THREE.MeshBasicMaterial({ color: gold ? new THREE.Color(col) : new THREE.Color(col).lerp(new THREE.Color(0xfff6ee), .3).multiplyScalar(.8), transparent: true, opacity: gold ? (open ? .7 : .97) : open ? .4 : .82, depthWrite: false, side: THREE.BackSide }); // most of the colour, behind the mark so it stands out
       solids.mats.set(k, m);
@@ -985,7 +988,7 @@
         : r.lvl > 0 ? Math.max(g[0] + .6, Math.min(-.6, g[0] * (1 - r.lvl) + sway)) // that far up from the seabed to the surface
         : Math.max(g[0] + .4, Math.min(-.4, free && r.depth && -r.depth > g[0] + .4 ? -r.depth : g[0] + r.up + (free ? sway : 0)));
       r.far = Math.hypot(d2, r.h - s.h); if (across && r.far > lim) { dropSprite(r); continue; }
-      if (!r.sp) { r.sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: null, transparent: true, depthWrite: false })); r.sp.renderOrder = 6; view.scene.add(r.sp); r.near = null; r.mk = null; } // a new picture: set its face below
+      if (!r.sp) { r.sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: null, transparent: true, depthWrite: false })); r.sp.material.onBeforeCompile = clearFog; r.sp.renderOrder = 6; view.scene.add(r.sp); r.near = null; r.mk = null; } // a new picture: set its face below
       r.sp.position.set(r.x, standY(r.h, g), r.z);
       const close = r.far < LIFE.reach, shows = across ? Math.max(0, Math.min(1, (lim - r.far) / 1.5)) : 1, // through the surface, it grows as you near it
         size = Math.max(.001, shows) * Math.max(bird ? 24 * r.far / pxPerM : 0, (r.open ? .9 : 1.25) * (r.group === 'nudi' ? 1.2 : 1)) * (close && !r.open ? 1.12 + Math.sin(now / 260) * .05 : 1); r.sp.scale.setScalar(size);

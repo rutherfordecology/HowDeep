@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.39.4
+- Fixed: since 1.36.1, in murky water orbs popped up as bubbles without their question mark, because the bubble barely faded while the "?" picture behind it was lost in the murk. Now both fade by going see-through, the same way: an orb comes slowly out of the murk with its question mark, in its own colour.
+
 ## 1.39.3
 - Underwater there's a steady low gurgle under the clicks and bubbles, as on a real dive, a little different in each ear.
 
