@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.36.0
+- On a phone the dive is minimal: turn the phone sideways (it asks you to) and the first tap makes it full screen. The menus, footer, round map and score panel go; a yellow Cards button shows your collection, and ✕ leaves the dive.
+
+## 1.35.4
+- Fixed: the + weights button was hidden (1.35.3 gave the F bubble the same name).
+
 ## 1.35.3
 - "F to find out more" is its own bubble with a yellow frame, just under the card, rather than on it.
 - The HowDeep by Rutherford ecology name has a yellow edge on its left, like the reserves and Choose another reserve.

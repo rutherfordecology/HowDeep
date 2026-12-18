@@ -64,8 +64,10 @@
       '<div class="v3d-dim" id="v3dDim"></div><div class="v3d-air" id="v3dAir" hidden><b></b><span></span></div>' +
       '<div class="v3d-kg" role="group" aria-label="Weights"><button type="button" id="v3dLess" aria-label="1 kg less weight" title="1 kg less ( [ )">−</button><span><b id="v3dKg"></b> weights</span><button type="button" id="v3dMore" aria-label="1 kg more weight" title="1 kg more ( ] )">+</button></div>' +
       '<button class="v3d-safe" type="button" id="v3dSafe" aria-label="Dive safety" aria-haspopup="dialog" title="Dive safety"><svg viewBox="0 0 48 43" aria-hidden="true"><path d="M24 3 45 40H3Z" fill="#ffd23f" stroke="#17242c" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 15v12" stroke="#17242c" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="33.5" r="2.6" fill="#17242c"/></svg></button>' +
-      '<i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-ask" id="v3dLock" hidden></div><div class="v3d-ask" id="v3dMore" hidden><b>F</b> to find out more</div><div class="v3d-pop" id="v3dPop" role="status" hidden></div><div class="v3d-card" id="v3dCard" hidden></div><div class="v3d-medal" id="v3dMedal" role="status" hidden></div></div></div>' +
+      '<i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-ask" id="v3dLock" hidden></div><div class="v3d-ask" id="v3dFind" hidden><b>F</b> to find out more</div><div class="v3d-pop" id="v3dPop" role="status" hidden></div><div class="v3d-card" id="v3dCard" hidden></div><div class="v3d-medal" id="v3dMedal" role="status" hidden></div></div></div>' +
       '<div class="v3d-foot"><div class="v3d-key" id="v3dKey"></div><div id="v3dFoot"></div></div>';
+    el.insertAdjacentHTML('beforeend', '<div class="v3d-phonebar"><button type="button" id="v3dCards">Cards</button><button type="button" id="v3dExit" aria-label="Leave the dive">✕</button></div>' +
+      '<div class="v3d-turn" id="v3dTurn"><div><span>⟳</span>Turn your phone sideways</div></div>');
     document.body.appendChild(el);
     $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
     $('v3dClose').onclick = close3d;
@@ -697,12 +699,25 @@
     $('v3dAir').hidden = !swim.res; tideStart(); weigh(0); breathHud(swim); // started in a marine reserve: its challenge, inside its boundary. Anywhere else is just exploring
     CONT.uRock.value = 1; $('v3dFoot').textContent = (model.foot || '').replace(/^Paler[^.]*\. /, ''); v.controls.enabled = false; c.fov = 70; c.near = .1; c.updateProjectionMatrix();
     dress(); if (v.sea) v.sea.visible = false;
-    letGo(); $('v3dInfo').hidden = true; $('v3dHud').hidden = false; $('v3d').classList.add('swimming');
+    letGo(); $('v3dInfo').hidden = true; $('v3dHud').hidden = false; $('v3d').classList.add('swimming'); phoneOn(true);
     $('v3dAsk').querySelector('.k').innerHTML = '<b>E</b> or click: ' + (swim.res ? 'what is it?' : 'see more'); $('v3dAsk').querySelector('.t').textContent = swim.res ? 'Tap it: what is it?' : 'Tap it to see more';
     flash(swim.res ? '<small>Dive Challenge</small>' + esc(swim.res.short) + ' Marine Reserve' + '<small>Collect a card for each species living here, inside the yellow boundary. Rare ones are worth more. You have ' + DIVE.air + ' seconds of breath</small>'
       : 'Exploring<small>Swim as far as you like and see what lives here</small>', 'intro', 5500);
     $('v3dSwim').textContent = 'Go to 3D model'; $('v3dSwim').title = 'Stop swimming, and see this place as a 3D model to turn round'; $('v3dSwim').blur();
     if (matchMedia('(hover: hover) and (pointer: fine)').matches) lockMouse();
+  }
+  /* On a phone: the dive fills the screen, sideways, with only what you swim with; the menus go, and Cards shows your collection.
+     Full screen needs a tap, so the first tap in the dive asks for it (and to stay sideways, where the phone allows) */
+  const PHONE = matchMedia('(pointer: coarse)');
+  function phoneOn(on) {
+    const el = $('v3d'); if (!el) return; const ph = on && PHONE.matches; el.classList.toggle('phone', ph); el.classList.remove('cards');
+    if (!ph && document.fullscreenElement === el && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    if (ph && !el.dataset.wired) { el.dataset.wired = '1';
+      const full = () => { if (!el.classList.contains('phone') || document.fullscreenElement || !el.requestFullscreen) return; el.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch (e) {} }).catch(() => {}); };
+      el.addEventListener('pointerdown', full, true);
+      $('v3dCards').onclick = () => el.classList.toggle('cards');
+      $('v3dExit').onclick = () => { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); $('v3dClose').click(); };
+    }
   }
   function stopSwim() {
     if (!swim) return;
@@ -714,7 +729,7 @@
     v.scene.fog = null; if (v.sea) v.sea.visible = true; background();
     undress(); DiveFX.music(false); // quiet out of the water; back as it was at the next dive
    
-    $('v3dHud').hidden = true; $('v3d').classList.remove('swimming'); $('v3dSwim').textContent = 'Swim'; $('v3dSwim').title = 'Swim at the surface and dive to the seabed';
+    $('v3dHud').hidden = true; $('v3d').classList.remove('swimming'); phoneOn(false); $('v3dSwim').textContent = 'Swim'; $('v3dSwim').title = 'Swim at the surface and dive to the seabed';
     lodSoon();
   }
   // A height in the view, NZVD2016 to its y: exaggerated up to the sea's surface or the ground, whichever's higher, and true above that
@@ -1091,13 +1106,13 @@
   }
   // The species card sits beside its bubble, on the side it came out; it goes after 5 s unless you've touched it
   function moreAt(box) { // F to find out more: its own bubble just under the card, with a mouse, while the card shows
-    const m = $('v3dMore'), show = FINE.matches && !!caught && !box.hidden && box.style.visibility !== 'hidden' && !!box.querySelector('a.more');
+    const m = $('v3dFind'), show = FINE.matches && !!caught && !box.hidden && box.style.visibility !== 'hidden' && !!box.querySelector('a.more');
     if (m.hidden !== !show) m.hidden = !show; if (!show) return;
     const b = box.getBoundingClientRect(), c = m.offsetParent ? m.offsetParent.getBoundingClientRect() : { left: 0, top: 0 };
     m.style.left = (b.left - c.left + b.width / 2) + 'px'; m.style.top = (b.bottom - c.top + 8) + 'px';
   }
   function cardStep(now) {
-    if (!caught) { if (!$('v3dMore').hidden) $('v3dMore').hidden = true; }
+    if (!caught) { if (!$('v3dFind').hidden) $('v3dFind').hidden = true; }
     const box = $('v3dCard');
     if (!caught || box.hidden) return;
     if (now > caught.shut) { uncatch(); return; }
