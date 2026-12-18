@@ -358,8 +358,8 @@ window.DiveFX = (() => {
       src.connect(f); f.connect(g); g.connect(spot(fxG)); src.start(t, Math.random() * 5, .03);
     }
     if (Math.random() < .3) for (let i = 0, n = Math.random() < .3 ? 3 + Math.random() * 5 : 1, side = spot(fxG, .8); i < n; i++) { // a bubble, or a few, from one place
-      const t = t0 + Math.random() * .25 + i * (.04 + Math.random() * .08), o = ac.createOscillator(), g = ac.createGain(), f0 = 500 + Math.random() * 1300, len = .04 + Math.random() * .08;
-      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * (1.5 + Math.random()), t + len);
+      const t = t0 + Math.random() * .25 + i * (.04 + Math.random() * .08), o = ac.createOscillator(), g = ac.createGain(), f0 = 180 + Math.random() * 420, len = .04 + Math.random() * .08;
+      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * (1.4 + Math.random() * .6), t + len);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05 + Math.random() * .06, t + .005); g.gain.exponentialRampToValueAtTime(.0005, t + len);
       o.connect(g); g.connect(side); o.start(t); o.stop(t + len + .02);
     }

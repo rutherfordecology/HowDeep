@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.38.1
+- Deeper bubbles: they start lower (180–600 Hz, was 500–1800) and rise less, for a rounder gurgle.
+
 ## 1.38.0
 - Blacking out, the music and the sea fade to nothing, and come back when you come to.
 - Under the water you hear the reef: the crackle of snapping shrimp, with runs of clicks now and then, and bubbles, all in stereo: each click from its own side, each run of bubbles from one place.
