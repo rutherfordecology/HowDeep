@@ -117,7 +117,7 @@
     lbList = list; lbI = i || 0; lbShow(); lb.showModal();
   }
   // In the card: the photos one at a time, ‹ › to scroll, click for full size. One that won't load (some museums' don't) is left out
-  async function spViewer(el, s) {
+  async function spViewer(el, s, opt) { // opt.slide: ms on each photo, as a slideshow: the next one is loaded first, so it never waits on a blank
     style();
     el.className = 'spv'; el.innerHTML = '<div class="msg">Finding photos…</div>';
     const list = await spPhotos(s);
@@ -137,9 +137,15 @@
       el.querySelector('.prev').hidden = el.querySelector('.next').hidden = el.querySelector('.count').hidden = list.length < 2;
     };
     el.innerHTML = '<img alt="' + esc(s.common || s.name) + '" title="Click for full size"><button type="button" class="nav prev" aria-label="Previous photo">‹</button><button type="button" class="nav next" aria-label="Next photo">›</button><span class="count"></span><div class="cap"></div>';
+    let gen = 0; const slide = opt && opt.slide;
+    const queue = () => { // after this one's up: fetch the next, and move on once it's in and this has had its time
+      if (!slide || list.length < 2) return; const g = ++gen, n = list[(i + 1) % list.length], t0 = performance.now(); let ready = false;
+      const go = () => { if (g !== gen || !ready || !el.isConnected) return; const w = slide - (performance.now() - t0); if (w > 0) { setTimeout(go, w); return; } i = (i + 1) % list.length; show(); };
+      const pre = new Image(); pre.onload = pre.onerror = () => { ready = true; go(); }; pre.src = n.medium; setTimeout(go, slide);
+    };
     const im = el.querySelector('img'), show = () => {
-      const p = list[i]; let raw = false;
-      im.onload = () => { if (list[i] === p) p.ok = im.currentSrc || im.src; };
+      const p = list[i]; let raw = false; gen++;
+      im.onload = () => { if (list[i] === p) { p.ok = im.currentSrc || im.src; queue(); } };
       im.onerror = () => { if (list[i] !== p) return; if (p.raw && !raw) { raw = true; im.src = p.raw; } else drop(p); };
       im.src = p.medium; count();
       el.querySelector('.cap').innerHTML = 'Photo ' + esc(p.by || '') + ' · from ' + esc(p.from) + (p.href ? ' · <a href="' + esc(p.href) + '" target="_blank" rel="noopener">source</a>' : '');

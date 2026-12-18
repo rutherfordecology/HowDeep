@@ -279,7 +279,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 #diveSafe { padding: 18px 20px; border-top: 8px solid #ffd23f; box-sizing: border-box; font-size: 14px; line-height: 1.45; } #diveSafe ul { margin: 10px 0; padding-left: 20px; } #diveSafe li { margin: 6px 0; } #diveSafe h2 { margin: 0 0 8px; }
 #diveSafe .x { float: right; width: 36px; height: 36px; margin: -6px -8px 0 8px; border: 0; background: none; color: var(--text); font-size: 16px; cursor: pointer; }
 @media (pointer: coarse) { .v3d-dive { bottom: 72px; } .v3d-up { bottom: 72px; } .v3d-air { right: 29px; bottom: 170px; } .v3d-kg { right: 72px; } .v3d-kg span { font-size: 0; } .v3d-kg span b { font-size: 13px; } }
-@media (pointer: coarse) { .v3d-stick, .v3d-dive { display: block; } .v3d-keys { display: none; } .v3d-ask .k { display: none; } .v3d-ask .t { display: inline; } }
+@media (pointer: coarse) { .v3d-stick, .v3d-dive { display: block; } .v3d-keys { display: none; } .v3d-aim { display: none; } .v3d-ask .k { display: none; } .v3d-ask .t { display: inline; } }
 @media (max-width: 760px) { /* the 3D gets the room: title and Close on one line, then the controls */
   .v3d-bar { padding: 6px 10px; gap: 4px 12px; font-size: 12.5px; }
   .v3d-bar .brand, .v3d-bar .v3d-help { display: none; }
@@ -339,7 +339,7 @@ select.toofine, select option:disabled { color: var(--grey); }
 .v3d.phone.swimming .v3d-phonebar { display: flex; position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); right: calc(env(safe-area-inset-right, 0px) + 8px); gap: 8px; z-index: 40; }
 .v3d-phonebar button { min-height: 40px; border: 0; border-radius: 6px; font: 700 15px var(--font); cursor: pointer; }
 #v3dCards { padding: 0 16px; background: #ffd23f; color: #10232e; } .v3d.cards #v3dCards { background: #fff; }
-#v3dExit { width: 40px; background: rgba(8,32,46,.8); color: #fff; }
+#v3dExit, #v3dCog2 { width: 40px; background: rgba(8,32,46,.8); color: #fff; } #v3dCog2 { font-size: 20px; }
 .v3d.phone.swimming.cards .v3d-life { display: flex; top: calc(env(safe-area-inset-top, 0px) + 8px); left: calc(env(safe-area-inset-left, 0px) + 8px); max-width: min(360px, 60vw); max-height: calc(100% - 16px); overflow: auto; z-index: 35; font-size: 12.5px; pointer-events: auto; }
 .v3d.phone.swimming .v3d-depth { top: calc(env(safe-area-inset-top, 0px) + 10px); font-size: 12px; padding: 3px 10px; }
 @media (orientation: portrait) { .v3d.phone.swimming .v3d-turn { display: flex; position: absolute; inset: 0; z-index: 60; align-items: center; justify-content: center; background: rgba(8,32,46,.96); color: #fff; font: 700 20px var(--font); text-align: center; }

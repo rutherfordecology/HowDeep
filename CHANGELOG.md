@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.42.0
+- Phones start on the plain look (Original look), drawn at one pixel a dot with no smoothing, so diving on a phone is steady instead of glitchy. A settings cog ⚙ on the phone's dive bar opens the settings, where the quality can be raised. A choice already made on the phone is kept.
+- No target circle in the middle of a phone's dive view: you tap an orb to open it.
+
+## 1.41.1
+- A species card's photos now go by on their own as a slideshow, 2 seconds each. The next photo loads before it's shown, so none sits blank. The mouse wheel no longer turns them: it zooms the round map again.
+
 ## 1.41.0
 - While a species card is up, the mouse wheel turns through its photos (down for the next, up for the one before). Over the round map it still zooms the map.
 - The mouse wheel zooms the round map out far enough to see the whole reserve from where you are (it stopped at 4 km across before).

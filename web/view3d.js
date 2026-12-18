@@ -30,7 +30,8 @@
   let view = null, viewRun = 0, model = null, built = false, lodRun = 0, lodWait = 0;
   /* The new renderer (engine.js) draws the swim; the 3D model is drawn as before. gfx: how good, from the settings (the cog); 'original' is the old look. own: the person's own changes to that.
      HD is null when it's off, or the browser can't */
-  let HD = null, gfx = 'auto'; try { gfx = localStorage.getItem('howdeep.hd.q') || 'auto'; } catch (e) {}
+  const GFX0 = matchMedia('(pointer: coarse)').matches ? 'original' : 'auto'; // phones start on the plain look: the new renderer is too much for most, and glitches; the cog has the rest
+  let HD = null, gfx = GFX0; try { gfx = localStorage.getItem('howdeep.hd.q') || GFX0; } catch (e) {}
   const OWN = { res: 0, shadows: true, beams: true, weed: 1, fps: false }; let own = { ...OWN }; try { own = { ...OWN, ...JSON.parse(localStorage.getItem('howdeep.hd.own') || '{}') }; } catch (e) {}
   const COG = Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4, q = (r, t) => (12 + r * Math.sin(a + t)).toFixed(2) + ' ' + (12 - r * Math.cos(a + t)).toFixed(2); return (i ? 'L' : 'M') + q(7.3, -.3) + 'L' + q(10, -.18) + 'L' + q(10, .18) + 'L' + q(7.3, .3); }).join('') + 'Z';
   const LAND = [0.62, 0.55, 0.45], GREY = [0.80, 0.82, 0.84];
@@ -66,7 +67,7 @@
       '<button class="v3d-safe" type="button" id="v3dSafe" aria-label="Dive safety" aria-haspopup="dialog" title="Dive safety"><svg viewBox="0 0 48 43" aria-hidden="true"><path d="M24 3 45 40H3Z" fill="#ffd23f" stroke="#17242c" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 15v12" stroke="#17242c" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="33.5" r="2.6" fill="#17242c"/></svg></button>' +
       '<i class="v3d-aim"></i><div class="v3d-life" id="v3dLife" hidden></div><div class="v3d-ask" id="v3dAsk" hidden><span class="k"><b>E</b> or click: what is it?</span><span class="t">Tap it: what is it?</span></div><div class="v3d-ask" id="v3dSay" hidden></div><div class="v3d-ask" id="v3dLock" hidden></div><div class="v3d-ask" id="v3dFind" hidden><b>F</b> to find out more</div><div class="v3d-pop" id="v3dPop" role="status" hidden></div><div class="v3d-card" id="v3dCard" hidden></div><div class="v3d-medal" id="v3dMedal" role="status" hidden></div></div></div>' +
       '<div class="v3d-foot"><div class="v3d-key" id="v3dKey"></div><div id="v3dFoot"></div></div>';
-    el.insertAdjacentHTML('beforeend', '<div class="v3d-phonebar"><button type="button" id="v3dCards">Cards</button><button type="button" id="v3dExit" aria-label="Leave the dive">✕</button></div>' +
+    el.insertAdjacentHTML('beforeend', '<div class="v3d-phonebar"><button type="button" id="v3dCog2" aria-label="Settings">⚙</button><button type="button" id="v3dCards">Cards</button><button type="button" id="v3dExit" aria-label="Leave the dive">✕</button></div>' +
       '<div class="v3d-turn" id="v3dTurn"><div><span>⟳</span>Turn your phone sideways</div></div>');
     document.body.appendChild(el);
     $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
@@ -612,7 +613,7 @@
     $('gsR').oninput = (e) => tune({ res: +e.target.value > 100 ? 0 : +e.target.value / 100 }); // past the right end: whatever the quality uses
     $('gsW').oninput = (e) => { $('gsWv').textContent = e.target.value + '%'; }; $('gsW').onchange = (e) => tune({ weed: +e.target.value / 100 }); // once it's let go: it's all planted again
     $('gsS').onchange = (e) => tune({ shadows: e.target.checked }); $('gsB').onchange = (e) => tune({ beams: e.target.checked }); $('gsF').onchange = (e) => tune({ fps: e.target.checked });
-    $('gsReset').onclick = () => { gfx = 'auto'; own = { ...OWN }; keepOwn(); if (swim) { undress(); dress(); swim.redo = true; } fill(); };
+    $('gsReset').onclick = () => { gfx = GFX0; own = { ...OWN }; keepOwn(); if (swim) { undress(); dress(); swim.redo = true; } fill(); };
   }
   function settings() {
     if (document.pointerLockElement) document.exitPointerLock(); letGo();
@@ -720,7 +721,7 @@
     if (ph && !el.dataset.wired) { el.dataset.wired = '1';
       const full = () => { if (!el.classList.contains('phone') || document.fullscreenElement || !el.requestFullscreen) return; el.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch (e) {} }).catch(() => {}); };
       el.addEventListener('pointerdown', full, true);
-      $('v3dCards').onclick = () => el.classList.toggle('cards');
+      $('v3dCards').onclick = () => el.classList.toggle('cards'); $('v3dCog2').onclick = () => { $('v3dCog2').blur(); settings(); };
       $('v3dExit').onclick = () => { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); $('v3dClose').click(); };
     }
   }
@@ -1105,7 +1106,7 @@
     box.querySelector('.v3d-info-x').onclick = () => { uncatch(); if (r.relock) lockMouse(); }; // back to looking round with the mouse
     r.shut = performance.now() + 5000; box.onpointerenter = box.onpointerdown = box.onfocusin = () => { r.shut = Infinity; }; // goes back in its bubble after 5 s, unless you've touched it
     const look = { name: k.name, common: k.common, id: k.id, inat: k.inat, gbifKey: k.gbifKey, obs };
-    if (window.spViewer) spViewer(box.querySelector('.spv'), look);
+    if (window.spViewer) spViewer(box.querySelector('.spv'), look, { slide: 2000 }); // its photos go by on their own, 2 s each
     if (k.inat && k.about == null) { k.about = true; // "Find out more" opens its About tab, unless that's empty: then its Map tab
       fetch('https://api.inaturalist.org/v1/taxa/' + k.inat).then(q => q.json()).then(j => { const t = j.results && j.results[0]; if (t && !t.wikipedia_summary) { k.about = false; if (caught === r) words(); } }).catch(() => {});
     }
@@ -1269,10 +1270,6 @@
   }
   function miniWheel(ev) { // the mouse's wheel, over the round map or the view
     if (!swim) return; ev.preventDefault();
-    const card = $('v3dCard'), nav = caught && card && !card.hidden && card.querySelector(ev.deltaY > 0 ? '.nav.next' : '.nav.prev');
-    if (nav && !nav.hidden && Math.abs(ev.deltaY) > 0 && ev.currentTarget !== $('v3dMini')) { // a card's up: the wheel turns its photos, one a notch (a trackpad's run of small ones counts once)
-      const now = performance.now(); if (now - (miniWheel.at || 0) > 280) nav.click(); miniWheel.at = now; return;
-    }
     const px = ev.deltaY * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 400 : 1); MINI.reach = Math.max(MINI.min, Math.min(miniMax(), MINI.reach * Math.exp(Math.max(-200, Math.min(200, px)) * .002)));
   }
   function miniMap() {
@@ -1357,7 +1354,7 @@
     for (const t of ['pointerup', 'pointercancel']) st.addEventListener(t, () => { stick.x = stick.y = 0; st.firstChild.style.transform = ''; });
   }
   function swimLook(cv) { // the mouse when it's locked, else a drag (mouse or finger)
-    cv.addEventListener('wheel', miniWheel, { passive: false }); $('v3dCard').addEventListener('wheel', miniWheel, { passive: false }); // over the card too, with the mouse free
+    cv.addEventListener('wheel', miniWheel, { passive: false });
     let drag = null;
     const turn = (dx, dy, k) => { swim.yaw -= dx * k; swim.pitch = Math.max(-1.5, Math.min(1.5, swim.pitch - dy * k)); };
     cv.addEventListener('pointerdown', ev => { if (swim && !drag) { drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, far: 0 }; if (document.pointerLockElement !== cv) try { cv.setPointerCapture(ev.pointerId); } catch (e) {} } });
@@ -1405,8 +1402,8 @@
     try { await threeLibs(); } catch (e) { msg('Couldn’t load the 3D viewer: ' + e.message); return; }
     if (el.hidden || my !== viewRun) return;
     if (!view) {
-      let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: !lite }); } catch (e) { askBack('This browser couldn’t start the 3D view. Closing other tabs and programs may help.', () => { resume = from; open3d(m); }); return; }
-      renderer.setPixelRatio(Math.min(lite ? 1 : 2, devicePixelRatio || 1));
+      let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: !lite && !PHONE.matches }); } catch (e) { askBack('This browser couldn’t start the 3D view. Closing other tabs and programs may help.', () => { resume = from; open3d(m); }); return; }
+      renderer.setPixelRatio(Math.min(lite || PHONE.matches ? 1 : 2, devicePixelRatio || 1)); // phones: one pixel a dot, so there's less to draw
       renderer.domElement.addEventListener('webglcontextlost', () => setTimeout(() => { if (view && view.renderer === renderer) lost(); }));
       const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
       // Light for the sheet: from the north-west and above, like the map's relief, with a soft fill from the sky
