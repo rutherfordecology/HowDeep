@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.39.3
+- Underwater there's a steady low gurgle under the clicks and bubbles, as on a real dive, a little different in each ear.
+
+## 1.39.2
+- Likely fix for a line of black squares at the waterline when going in or out: with your eye a touch above the sea but counted as under, the light beams were worked out from above the water, where their sums blow up. They now start at the surface and are capped.
+
+## 1.39.1
+- Clicks and bubbles cover a wider range of pitch, none higher than before: clicks 700–7000 Hz (was 2500–7000), bubbles 60–600 Hz (was 180–600), spread evenly across the range by ear.
+
 ## 1.39.0
 - Bottom fish (triplefins, blennies, gobies, scorpionfish, flounder, stargazers, rays, eels, blue cod, gurnard and the like) rest on the seabed; other fish, such as mullet, moki and snapper, swim at a random height in the water column.
 

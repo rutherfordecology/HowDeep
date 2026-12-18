@@ -217,12 +217,12 @@ window.DiveFX = (() => {
   }
 
   /* Music: a slow, calm loop made as it plays (Web Audio): soft chords and a few bell notes, with an echo */
-  let blank = null, lifeT = 0, ac = null, noiseB = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0, turn = 1, surf = null, surfF = null, surfMix = null, deep = null, waveT = 0, musicG = null, fxG = null;
+  let gurgle = null, blank = null, lifeT = 0, ac = null, noiseB = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0, turn = 1, surf = null, surfF = null, surfMix = null, deep = null, waveT = 0, musicG = null, fxG = null;
   const vol = { m: 50, f: 50 }, gainOf = (v, k) => (v * k / 70) ** 2; // 0 to 100 on the sliders; 50 plays the music as 40 used to, the sea as 30 did
   const MK = .8, FK = .6;
   const TOP = (w) => w ? 1400 : 9000; // the treble gone the moment you're under; depth() takes it lower as you go down
   const AIR = (w) => w ? -6 : 7, HISS = (w) => timer && !w ? 1 : 0; // out of the water: brighter, and a little hiss of spray over the waves
-  function under(w) { wet = w; if (!lp) return; const t = ac.currentTime; lp.frequency.setTargetAtTime(TOP(w), t, w ? .02 : .12); lastF = 0; shelf.gain.setTargetAtTime(AIR(w), t, .12); hiss.gain.setTargetAtTime(HISS(w), t, .25); surfMix.gain.setTargetAtTime(timer && !w ? 1 : 0, t, .15); deep.gain.setTargetAtTime(timer && w ? .55 : 0, t, .2); } // waves above, a muffled roar below
+  function under(w) { wet = w; if (!lp) return; const t = ac.currentTime; lp.frequency.setTargetAtTime(TOP(w), t, w ? .02 : .12); lastF = 0; shelf.gain.setTargetAtTime(AIR(w), t, .12); hiss.gain.setTargetAtTime(HISS(w), t, .25); surfMix.gain.setTargetAtTime(timer && !w ? 1 : 0, t, .15); deep.gain.setTargetAtTime(timer && w ? .55 : 0, t, .2); gurgle.gain.setTargetAtTime(timer && w ? 1 : 0, t, .3); } // waves above, a muffled roar below
   const CHORDS = [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 61]], BELLS = [62, 64, 66, 69, 71, 74, 76, 78];
   function tone(m, t, len, vol, type, to = out, att) { // att: how long it takes to swell, else up to a third of it
     const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = 440 * 2 ** ((m - 69) / 12);
@@ -342,6 +342,16 @@ window.DiveFX = (() => {
       const ul = ac.createBiquadFilter(), rollG = ac.createGain(), roll = ac.createOscillator(), rd = ac.createGain(); ul.type = 'lowpass'; ul.frequency.value = 180; ul.Q.value = .4;
       deep = ac.createGain(); deep.gain.value = 0; roll.frequency.value = .09; rd.gain.value = .3; roll.connect(rd); rd.connect(rollG.gain);
       src.connect(ul); ul.connect(rollG); rollG.connect(deep); deep.connect(fxG); roll.start();
+      // And a steady low gurgle: noise through a low, wandering band, its loudness shaken by slow noise, one in each ear
+      gurgle = ac.createGain(); gurgle.gain.value = 0; gurgle.connect(fxG);
+      for (const side of [-.6, .6]) {
+        const a = ac.createBufferSource(), bp = ac.createBiquadFilter(), am = ac.createGain(), sh = ac.createBufferSource(), shF = ac.createBiquadFilter(), shG = ac.createGain(), wob = ac.createOscillator(), wobG = ac.createGain(), pan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain();
+        a.buffer = n; a.loop = true; bp.type = 'bandpass'; bp.frequency.value = 220; bp.Q.value = 2.5; am.gain.value = 0;
+        sh.buffer = n; sh.loop = true; shF.type = 'lowpass'; shF.frequency.value = 7; shG.gain.value = 3.2; // the shake: noise slowed to a few wobbles a second
+        wob.frequency.value = .3 + Math.random() * .3; wobG.gain.value = 120; wob.connect(wobG); wobG.connect(bp.frequency); if (pan.pan) pan.pan.value = side;
+        a.connect(bp); bp.connect(am); sh.connect(shF); shF.connect(shG); shG.connect(am.gain); am.connect(pan); pan.connect(gurgle);
+        a.start(0, Math.random() * 5); sh.start(0, Math.random() * 5); wob.start();
+      }
     }
     for (const n of [out, low]) { n.gain.cancelScheduledValues(ac.currentTime); n.gain.setTargetAtTime(.8, ac.currentTime, .5); }
     bars(); timer = setInterval(bars, 4800); under(wet); wave(); clearInterval(lifeT); lifeT = setInterval(reefLife, 250);
@@ -353,12 +363,12 @@ window.DiveFX = (() => {
     if (!timer || !wet || !blank) return; const t0 = ac.currentTime + .02;
     for (let i = 0, n = Math.random() < .2 ? 6 + Math.random() * 10 : 1 + Math.random() * 4; i < n; i++) { // clicks
       const t = t0 + Math.random() * .25, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-      src.buffer = noiseB; f.type = 'bandpass'; f.frequency.value = 2500 + Math.random() * 4500; f.Q.value = 1.5; const v = .05 + Math.random() ** 3 * .35;
+      src.buffer = noiseB; f.type = 'bandpass'; f.frequency.value = 700 * 10 ** Math.random(); f.Q.value = 1.5; const v = .05 + Math.random() ** 3 * .35;
       g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0005, t + .004 + Math.random() * .01);
       src.connect(f); f.connect(g); g.connect(spot(fxG)); src.start(t, Math.random() * 5, .03);
     }
     if (Math.random() < .3) for (let i = 0, n = Math.random() < .3 ? 3 + Math.random() * 5 : 1, side = spot(fxG, .8); i < n; i++) { // a bubble, or a few, from one place
-      const t = t0 + Math.random() * .25 + i * (.04 + Math.random() * .08), o = ac.createOscillator(), g = ac.createGain(), f0 = 180 + Math.random() * 420, len = .04 + Math.random() * .08;
+      const t = t0 + Math.random() * .25 + i * (.04 + Math.random() * .08), o = ac.createOscillator(), g = ac.createGain(), f0 = 60 * 10 ** Math.random(), len = .04 + Math.random() * .08;
       o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * (1.4 + Math.random() * .6), t + len);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05 + Math.random() * .06, t + .005); g.gain.exponentialRampToValueAtTime(.0005, t + len);
       o.connect(g); g.connect(side); o.start(t); o.stop(t + len + .02);

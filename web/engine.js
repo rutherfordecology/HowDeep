@@ -319,8 +319,8 @@ window.ReefGL = (() => {
         vec3 sum = vec3(0.);
         if (uUnder > .5 && uOver < .98) {
           #if RAYS > 0
-          float far = min(L, min(uSee * .9, 26.)); if (dir.y > 0.) far = min(far, (uSea - uCam.y) / dir.y); int nr = int(ceil(float(RAYS) * mix(1., .05, side))); float st = far / float(nr), g = dot(dir, uSunW), ph = .22 + .9 * pow(max(g, 0.), 3.) + 1.4 * pow(max(g, 0.), 22.);
-          for (int i = 0; i < RAYS; i++) { if (i >= nr) break; float t = (float(i) + ig) * st; vec3 q = uCam + dir * t; float d = uSea - q.y; vec2 u = q.xz + uSunW.xz / uSunW.y * d;
+          float far = min(L, min(uSee * .9, 26.)); if (dir.y > 0.) far = min(far, (uSea - uCam.y) / dir.y); far = max(far, 0.); int nr = int(ceil(float(RAYS) * mix(1., .05, side))); float st = far / float(nr), g = dot(dir, uSunW), ph = .22 + .9 * pow(max(g, 0.), 3.) + 1.4 * pow(max(g, 0.), 22.);
+          for (int i = 0; i < RAYS; i++) { if (i >= nr) break; float t = (float(i) + ig) * st; vec3 q = uCam + dir * t; float d = max(uSea - q.y, 0.); vec2 u = q.xz + uSunW.xz / uSunW.y * d;
             float c = texture2DLodEXT(uCaus, u / 19., 3.1).r * .6 + texture2DLodEXT(uCaus, mat2(.8, .6, -.6, .8) * u / 41., 2.6).r * .4; c = pow(max(0., c - .62), 1.7) * 1.5;
             #ifdef SHADOWS
               vec3 h = (uShadM * vec4(q, 1.)).xyz; if (abs(h.x - .5) < .49 && abs(h.y - .5) < .49) c *= step(h.z, texture2D(uShad, h.xy).r + .001);
@@ -329,7 +329,7 @@ window.ReefGL = (() => {
           sum *= ph * uSunC * uScat * .085 * (1. - uOver);
           #endif
         }
-        gl_FragColor = vec4(sum, ao);
+        gl_FragColor = vec4(min(sum, vec3(4.)), ao);
       }`, { extensions: { derivatives: true, shaderTextureLOD: true } });
     const blurU = { uS: { value: null }, uD: D, uDir: { value: new V2() }, uNear: cam.uNear, uFar: cam.uFar };
     const blur = pass(blurU, 'uniform sampler2D uS, uD; uniform vec2 uDir; uniform float uNear, uFar; float lin(float z) { return uNear * uFar / (uFar - z * (uFar - uNear)); } void main() { float z = lin(texture2D(uD, vUv).r), w = 1.; vec4 s = texture2D(uS, vUv); for (int i = -3; i <= 3; i++) { if (i == 0) continue; vec2 q = vUv + uDir * float(i); float k = exp(-float(i * i) / 7.) / (1. + abs(lin(texture2D(uD, q).r) - z) / (z * .03 + .04)); s += texture2D(uS, q) * k; w += k; } gl_FragColor = s / w; }');
