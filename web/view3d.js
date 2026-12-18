@@ -861,7 +861,7 @@
   let caught = null; // the marker whose card is open
   const lifeOf = () => LIFE.on && model && window.seaLife ? model.life || (model.life = seaLife()) : null;
   const eyeIn = { value: 1 }; // 1 while your eye is under the water
-  const clearFog = (sh) => { sh.uniforms.uEyeIn = eyeIn; sh.fragmentShader = 'uniform float uEyeIn;\n' + sh.fragmentShader.replace('#include <fog_fragment>', 'vec3 pre = gl_FragColor.rgb;\n#include <fog_fragment>\n#ifdef USE_FOG\nif (uEyeIn > .5) gl_FragColor = vec4(pre, gl_FragColor.a * (1. - fogFactor));\n#endif'); }; // the flat picture fades the same way as the bubble, so the two match
+  const clearFog = (sh) => { sh.uniforms.uEyeIn = eyeIn; sh.fragmentShader = 'uniform float uEyeIn;\n' + sh.fragmentShader.replace('#include <fog_fragment>', 'vec3 pre = gl_FragColor.rgb;\n#include <fog_fragment>\n#ifdef USE_FOG\nif (uEyeIn > .5) gl_FragColor = vec4(mix(pre, gl_FragColor.rgb, .4), gl_FragColor.a * (1. - fogFactor * fogFactor));\n#endif'); }; // the flat picture fades the same way as the bubble, so the two match
   const faces = new Map(); // the markers' pictures, by colour and mark
   function face(col, mark) {
     const k = col + mark; if (faces.has(k)) return faces.get(k);
@@ -914,7 +914,7 @@
               vec3 pre = gl_FragColor.rgb;
               #include <fog_fragment>
               #ifdef USE_FOG
-              if (uEyeIn > .5) gl_FragColor = vec4(pre, gl_FragColor.a * (1. - fogFactor)); // under, into the murk it goes see-through, not dark; seen from the surface, the water tints it
+              if (uEyeIn > .5) gl_FragColor = vec4(mix(pre, gl_FragColor.rgb, .4), gl_FragColor.a * (1. - fogFactor * fogFactor)); // under, a little of the murk's colour and fading late, as the picture does; into the murk it goes see-through, not dark; seen from the surface, the water tints it
               #endif
             }` }) };
       m.back = new THREE.MeshBasicMaterial({ color: gold ? new THREE.Color(col) : new THREE.Color(col).lerp(new THREE.Color(0xfff6ee), .3).multiplyScalar(.8), transparent: true, opacity: gold ? (open ? .7 : .97) : open ? .4 : .82, depthWrite: false, side: THREE.BackSide }); // most of the colour, behind the mark so it stands out
@@ -936,8 +936,14 @@
       if (q) {
         const PILE = q.hi <= 10 ? 300 : 150; // the shallow strip is narrow, so what lives there goes further along it
         const h = (k) => { const v = Math.sin(r.E * 12.9898 + r.N * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); }; // the same place each time
+        // Most go to one of a few patches the pile has (the same for all its species), loosely bunched; a quarter are scattered on their own
+        let pn = 0; for (const ch of String(r.pk)) pn = (pn * 31 + ch.charCodeAt(0)) % 1e6;
+        const ph = (k) => { const v = Math.sin(pn * .0137 + k * 91.17) * 43758.5453; return v - Math.floor(v); }, bunch = h(99) > .25;
         for (let i = 0; i < 40; i++) {
-          const a = h(i) * 2 * Math.PI, far = 10 + Math.sqrt(h(i + 50)) * (PILE - 10), px = x + far * Math.cos(a), pz = z + far * Math.sin(a), pg = ground(px, pz);
+          let a = h(i) * 2 * Math.PI, far = 10 + Math.sqrt(h(i + 50)) * (PILE - 10), px = x + far * Math.cos(a), pz = z + far * Math.sin(a);
+          if (bunch && i < 24) { const j = Math.floor(h(i + 100) * 4), ca = ph(j) * 2 * Math.PI, cf = 15 + Math.sqrt(ph(j + 10)) * (PILE - 15), rr = 3 + h(i + 150) ** 1.5 * 22, ra = h(i + 200) * 2 * Math.PI;
+            px = x + cf * Math.cos(ca) + rr * Math.cos(ra); pz = z + cf * Math.sin(ca) + rr * Math.sin(ra); }
+          const pg = ground(px, pz);
           if (pg && -pg[0] >= q.lo && -pg[0] <= q.hi && pg[0] <= most && (!swim || !swim.res || fenceAt(px, pz) === swim.res)) { r.moved = PILE; r.x = px; r.z = pz; r.g = pg; return; }
         }
       }
@@ -948,7 +954,7 @@
   }
   const dropSolid = (r) => { if (r.ball) { view.scene.remove(r.ball); r.ball.traverse(o => { if (o.material && o.material.userData.own) o.material.dispose(); }); r.ball = null; } };
   function fadeable(b) { // its own copies of the shared materials, to fade it in by
-    b.traverse(o => { if (!o.material || o.material.userData.own) return; const m = o.material.clone(); m.userData = { own: true, a: m.uniforms && m.uniforms.uA ? m.uniforms.uA.value : 1 }; o.material = m; }); return b;
+    b.traverse(o => { if (!o.material || o.material.userData.own) return; const m = o.material.clone(); m.userData = { own: true, a: m.uniforms && m.uniforms.uA ? m.uniforms.uA.value : 1 }; if (m.uniforms && m.uniforms.uEyeIn) m.uniforms.uEyeIn = eyeIn; o.material = m; }); // (a copy's uniforms are copies too: keep the shared one) return b;
   }
   function fadeTo(b, a) { b.traverse(o => { const m = o.material; if (!m || !m.userData.own) return; if (m.uniforms && m.uniforms.uA) m.uniforms.uA.value = m.userData.a * a; else m.opacity = a; }); }
   const dropName = (r) => { if (r.lab) { view.scene.remove(r.lab); r.lab.material.map.dispose(); r.lab.material.dispose(); r.lab = null; } };
@@ -1005,6 +1011,9 @@
         if (solidNow) { r.ball = fadeable(solid(L.groups[r.group][1], r.open, !s.res || r.open)); view.scene.add(r.ball); } else dropSolid(r);
       }
       if (r.ball) fadeTo(r.ball, fa * fa * (3 - 2 * fa));
+      const sink = across && above ? -4 : 0; // seen from above the water, it's drawn before the sea (5), so the surface lies over it, not it on the surface
+      r.sp.renderOrder = 6 + sink;
+      if (r.ball && r.ball.userData.sink !== sink) { r.ball.userData.sink = sink; r.ball.traverse(o => { if (!o.isMesh) return; if (o.userData.ro0 == null) o.userData.ro0 = o.renderOrder; o.renderOrder = o.userData.ro0 + sink; }); }
       if (r.ball) { // it faces you, swinging from side to side to show it's solid
         r.ball.position.copy(r.sp.position); r.ball.scale.setScalar(size / 1.25);
         r.ball.userData.glyph.rotation.y = Math.atan2(s.x - r.x, s.z - r.z) + Math.sin(now / 900 + r.N) * (r.open ? .25 : .7);

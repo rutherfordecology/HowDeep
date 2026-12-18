@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.40.4
+- Species fanned out from a big pile (a whole dive's list at one GPS point) are no longer spread evenly: each pile has a few patches, and about three quarters of its species gather loosely in them (within about 25 m), the rest scattered as before. Each still goes only where the depth suits it.
+
+## 1.40.3
+- Seen from the surface, orbs under the water are drawn before the sea, so the surface lies over them instead of them sitting on top of it.
+
+## 1.40.2
+- Discovered orbs show their group icon again: since 1.39.4 the murk faded orbs out twice over, so the icon was all but gone well before you reached one. Now they fade late and keep most of their colour, picture and bubble alike.
+
 ## 1.40.1
 - Seen from the surface, orbs under the water are tinted by it again, so they no longer look as if they sit on top of it (since 1.39.4).
 - Diving well (40 s of breath) is earned: at least 6 dives in the last 5 minutes and no blackout in that time. Black out and it's back to 30 s.
