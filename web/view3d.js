@@ -1097,13 +1097,18 @@
     flash('<small>Mission</small><b>' + on.m.icon + '</b> ' + esc(on.m.say) + '<small>You have 3 minutes</small>', 'gold', 3200); DiveFX.chime(4);
   }
   function missionWon(w, L) {
-    setTimeout(() => { if (!swim) return; flash('<small>Mission complete!</small><b>' + w.m.icon + '</b> ' + esc(w.m.say) + '<small>' + (w.fresh ? '+' + w.pts + ' points and its medal' : 'You have its medal here already') + '</small>', 'gold', 4200); DiveFX.chime(w.fresh ? 40 : 10); if (L) score(L); }, 1600);
+    if (w.more) { // 5 done: keep going to 10 for triple points
+      setTimeout(() => { if (!swim) return; flash('<small>Mission complete!</small><b>' + w.m.icon + '</b> ' + esc(w.m.say) + '<small>' + (w.fresh ? '+' + w.pts + ' points and its medal. ' : '') + 'Find 10 in time for triple points!</small>', 'gold', 4200); DiveFX.chime(w.fresh ? 40 : 10); if (L) score(L); }, 1600);
+      return;
+    }
+    setTimeout(() => { if (!swim) return; flash('<small>' + (w.top ? 'Triple points!' : 'Mission complete!') + '</small><b>' + w.m.icon + '</b> ' + esc(w.m.say) + '<small>' + (w.fresh ? '+' + w.pts + ' points and its ' + (w.top ? 'gold ' : '') + 'medal' : 'You have its medal here already') + '</small>', 'gold', 4200); DiveFX.chime(w.fresh ? 40 : 10); if (L) score(L); }, 1600);
     $('v3dMission').hidden = true;
   }
   function missionStep(now, s) {
     if (!window.missions) return; const el = $('v3dMission');
     const w = missions.depth(s.h); if (w) missionWon(w, lifeOf());
-    const lost = missions.tick(now); if (lost) { el.hidden = true; say('Time’s up: ' + lost.m.say.toLowerCase() + ' not done. Try another!', 3500); return; }
+    const lost = missions.tick(now); if (lost && lost.ended) { el.hidden = true; say('Time’s up: you found 5. Find 10 next time for triple points!', 3500); return; }
+    if (lost) { el.hidden = true; say('Time’s up: ' + lost.m.say.toLowerCase() + ' not done. Try another!', 3500); return; }
     const t = missions.status(now); if (el.hidden !== !t) el.hidden = !t; if (t && el.textContent !== t) el.textContent = t;
   }
   function flash(html, cls, ms) { // big, for a moment
