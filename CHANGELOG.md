@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.38.0
+- Blacking out, the music and the sea fade to nothing, and come back when you come to.
+- Under the water you hear the reef: the crackle of snapping shrimp, with runs of clicks now and then, and bubbles, all in stereo: each click from its own side, each run of bubbles from one place.
+
+## 1.37.0
+- After five minutes of play you're relaxed and diving well: breath goes up from 30 to 40 seconds, and a tip says so.
+- The rest countdown keeps its number and "s" together, so the "s" no longer drops to the next line.
+
 ## 1.36.1
 - With a mouse, the card has no Find out more button: F does it, as the bubble under the card says. Phones keep the button.
 - With a nudibranch medal, the species card stays 4 s longer, instead of going almost as soon as the medal's gone.

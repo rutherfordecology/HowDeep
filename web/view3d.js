@@ -419,18 +419,20 @@
     if (by) say(kg + ' kg: ' + (kg >= DIVE.heavy ? 'too heavy. You sink fast, and coming up is hard work' : kg > DIVE.kg ? 'sinks faster, slower to come up' : kg === DIVE.kg ? 'about right' : 'floats more, slower to get down'), 2500);
   }
   function breathe(s, dt, fast) { // the Dive Challenge's breath and rest
+    s.play = (s.play || 0) + dt; if (!s.cap) s.cap = DIVE.air;
+    if (s.play > 300 && s.cap < 40) { s.cap = 40; say('Five minutes in, you\'re relaxed and diving well: 40 seconds of breath now', 4500); } // you get better at it
     if (s.h < 0) {
       const card = $('v3dCard'); if (caught && !card.hidden && card.style.visibility !== 'hidden' || !document.hasFocus()) return; // time stands still while you read a card, or are away reading more about it
       s.air = Math.max(0, s.air - dt * (fast ? DIVE.hard : 1)); s.owe = Math.min(DIVE.faint, s.owe + dt * DIVE.rest); if (s.owe >= DIVE.faint) s.faint = true;
       if (s.air < 7 && !s.warned) { s.warned = true; say('Head up now', 2500); }
-      if (!s.air && !s.spent) { s.spent = true; s.out = performance.now(); } // out of breath you black out where you are
+      if (!s.air && !s.spent) { s.spent = true; s.out = performance.now(); DiveFX.faint(true); } // out of breath you black out where you are
     } else {
       s.spent = s.warned = false;
-      s.air = Math.min(DIVE.air, s.air + dt * DIVE.air / DIVE.fill); s.owe = Math.max(0, s.owe - dt);
+      s.air = Math.min(s.cap, s.air + dt * s.cap / DIVE.fill); s.owe = Math.max(0, s.owe - dt);
       if (s.owe <= DIVE.giddy) s.faint = false;
     }
     if (s.out && performance.now() - s.out > 5000) { // and come to at the surface, brought up, with the longest rest to do
-      s.out = 0; s.spent = false; s.h = SWIM.eye; s.vh = s.vx = s.vz = 0; s.owe = DIVE.faint; s.faint = true;
+      s.out = 0; DiveFX.faint(false); s.spent = false; s.h = SWIM.eye; s.vh = s.vx = s.vz = 0; s.owe = DIVE.faint; s.faint = true;
       say('You blacked out. Someone brought you up. Rest now', 6000);
     }
     s.dizzy = Math.max(0, Math.min(1, (s.owe - DIVE.giddy) / (DIVE.faint - DIVE.giddy)));
@@ -447,8 +449,8 @@
     dim.classList.toggle('out', !!s.out); dim.style.setProperty('--in', (25 - 22 * shut).toFixed(1) + '%'); dim.style.setProperty('--out', (78 - 45 * shut).toFixed(1) + '%');
     dim.style.opacity = !s.res ? 0 : s.out ? 1 : Math.max(s.dizzy * .6, near * pulse).toFixed(2);
     if (!s.res) return;
-    box.style.setProperty('--air', s.air / DIVE.air); box.className = 'v3d-air' + (s.air < 5 ? ' low' : s.air <= 10 ? ' half' : '');
-    box.firstChild.textContent = left; box.lastChild.textContent = !up ? 'breath' : s.faint ? 'dizzy: rest ' + Math.ceil(s.owe - DIVE.giddy) + ' s' : s.owe >= 1 ? 'rest ' + Math.ceil(s.owe) + ' s' : 'rested';
+    box.style.setProperty('--air', s.air / (s.cap || DIVE.air)); box.className = 'v3d-air' + (s.air < 5 ? ' low' : s.air <= 10 ? ' half' : '');
+    box.firstChild.textContent = left; box.lastChild.textContent = !up ? 'breath' : s.faint ? 'dizzy: rest\u00a0' + Math.ceil(s.owe - DIVE.giddy) + '\u00a0s' : s.owe >= 1 ? 'rest\u00a0' + Math.ceil(s.owe) + '\u00a0s' : 'rested';
   }
   let safety = null;
   function diveSafety() { // the card behind the yellow triangle; the dive waits while it's open
@@ -719,7 +721,7 @@
       $('v3dExit').onclick = () => { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); $('v3dClose').click(); };
     }
   }
-  function stopSwim() {
+  function stopSwim() { DiveFX.faint(false);
     if (!swim) return;
     dropLife(); noMedal(); $('v3dSay').hidden = $('v3dPop').hidden = true; CONT.uRock.value = CONT.uAerOn.value = 0; AER.at = null; tidePort = null; setTide(0); $('v3dFoot').textContent = model && model.foot || '';
     const v = view, c = v.camera, w = swim.was; swim = null; letGo(); game(false);

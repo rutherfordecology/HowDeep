@@ -217,7 +217,7 @@ window.DiveFX = (() => {
   }
 
   /* Music: a slow, calm loop made as it plays (Web Audio): soft chords and a few bell notes, with an echo */
-  let ac = null, noiseB = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0, turn = 1, surf = null, surfF = null, surfMix = null, deep = null, waveT = 0, musicG = null, fxG = null;
+  let blank = null, lifeT = 0, ac = null, noiseB = null, out = null, low = null, lp = null, shelf = null, hiss = null, wet = false, timer = 0, bar = 0, key = 0, turn = 1, surf = null, surfF = null, surfMix = null, deep = null, waveT = 0, musicG = null, fxG = null;
   const vol = { m: 50, f: 50 }, gainOf = (v, k) => (v * k / 70) ** 2; // 0 to 100 on the sliders; 50 plays the music as 40 used to, the sea as 30 did
   const MK = .8, FK = .6;
   const TOP = (w) => w ? 1400 : 9000; // the treble gone the moment you're under; depth() takes it lower as you go down
@@ -321,7 +321,7 @@ window.DiveFX = (() => {
     return { ...vol };
   }
   function music(on) {
-    if (!on) { clearInterval(timer); clearTimeout(waveT); timer = 0; if (out) { surfMix.gain.setTargetAtTime(0, ac.currentTime, .3); deep.gain.setTargetAtTime(0, ac.currentTime, .3); out.gain.setTargetAtTime(0, ac.currentTime, .3); low.gain.setTargetAtTime(0, ac.currentTime, .3); hiss.gain.setTargetAtTime(0, ac.currentTime, .3); } return; }
+    if (!on) { clearInterval(timer); clearInterval(lifeT); clearTimeout(waveT); timer = 0; if (out) { surfMix.gain.setTargetAtTime(0, ac.currentTime, .3); deep.gain.setTargetAtTime(0, ac.currentTime, .3); out.gain.setTargetAtTime(0, ac.currentTime, .3); low.gain.setTargetAtTime(0, ac.currentTime, .3); hiss.gain.setTargetAtTime(0, ac.currentTime, .3); } return; }
     if (timer) return;
     try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     ac.resume();
@@ -329,7 +329,7 @@ window.DiveFX = (() => {
       // notes and their echoes all go through the water filter last, so everything still sounding changes as you go in or out
       out = ac.createGain(); low = ac.createGain(); lp = ac.createBiquadFilter(); shelf = ac.createBiquadFilter(); const mix = ac.createGain(), dl = ac.createDelay(), fb = ac.createGain();
       lp.type = 'lowpass'; lp.frequency.value = TOP(wet); shelf.type = 'highshelf'; shelf.frequency.value = 3000; shelf.gain.value = AIR(wet); dl.delayTime.value = .45; fb.gain.value = .35;
-      out.connect(mix); out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(mix); low.connect(mix); mix.connect(lp); lp.connect(shelf); musicG = ac.createGain(); fxG = ac.createGain(); musicG.gain.value = gainOf(vol.m, MK); fxG.gain.value = gainOf(vol.f, FK); shelf.connect(musicG); musicG.connect(ac.destination); fxG.connect(ac.destination); // music and the sea, each with its own slider
+      out.connect(mix); out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(mix); low.connect(mix); mix.connect(lp); lp.connect(shelf); musicG = ac.createGain(); fxG = ac.createGain(); musicG.gain.value = gainOf(vol.m, MK); fxG.gain.value = gainOf(vol.f, FK); shelf.connect(musicG); blank = ac.createGain(); blank.connect(ac.destination); musicG.connect(blank); fxG.connect(blank); // music and the sea, each with its own slider
       const n = noiseB = ac.createBuffer(1, ac.sampleRate * 6, ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       arpF = ac.createBiquadFilter(); arpF.type = 'lowpass'; arpF.frequency.value = 1200; arpF.Q.value = 6; arpF.connect(out); const tideL = ac.createOscillator(), tideG = ac.createGain(); tideL.frequency.value = 1 / 19.2; tideG.gain.value = 900; tideL.connect(tideG); tideG.connect(arpF.frequency); tideL.start(); // Tide Pulse's filter, opening and closing over four bars
       const src = ac.createBufferSource(), hp = ac.createBiquadFilter(), sway = ac.createOscillator(), sg = ac.createGain(); src.buffer = n; src.loop = true; hp.type = 'highpass'; hp.frequency.value = 4500;
@@ -344,8 +344,26 @@ window.DiveFX = (() => {
       src.connect(ul); ul.connect(rollG); rollG.connect(deep); deep.connect(fxG); roll.start();
     }
     for (const n of [out, low]) { n.gain.cancelScheduledValues(ac.currentTime); n.gain.setTargetAtTime(.8, ac.currentTime, .5); }
-    bars(); timer = setInterval(bars, 4800); under(wet); wave();
+    bars(); timer = setInterval(bars, 4800); under(wet); wave(); clearInterval(lifeT); lifeT = setInterval(reefLife, 250);
+  }
+  function faint(on) { if (!blank) return; const t = ac.currentTime; blank.gain.cancelScheduledValues(t); blank.gain.setValueAtTime(blank.gain.value, t); blank.gain.setTargetAtTime(on ? 0 : 1, t, on ? .9 : 1.5); } // blacking out: music and sea fade to nothing; coming to, back
+  /* Under the water, the reef's own sounds: snapping shrimp crackle (short clicks, now and then a run of them) and bubbles, each a little rising ping */
+  const spot = (to, w = 1) => { if (!ac.createStereoPanner) return to; const p = ac.createStereoPanner(); p.pan.value = (Math.random() * 2 - 1) * w; p.connect(to); return p; }; // each sound from its own side
+  function reefLife() {
+    if (!timer || !wet || !blank) return; const t0 = ac.currentTime + .02;
+    for (let i = 0, n = Math.random() < .2 ? 6 + Math.random() * 10 : 1 + Math.random() * 4; i < n; i++) { // clicks
+      const t = t0 + Math.random() * .25, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      src.buffer = noiseB; f.type = 'bandpass'; f.frequency.value = 2500 + Math.random() * 4500; f.Q.value = 1.5; const v = .05 + Math.random() ** 3 * .35;
+      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0005, t + .004 + Math.random() * .01);
+      src.connect(f); f.connect(g); g.connect(spot(fxG)); src.start(t, Math.random() * 5, .03);
+    }
+    if (Math.random() < .3) for (let i = 0, n = Math.random() < .3 ? 3 + Math.random() * 5 : 1, side = spot(fxG, .8); i < n; i++) { // a bubble, or a few, from one place
+      const t = t0 + Math.random() * .25 + i * (.04 + Math.random() * .08), o = ac.createOscillator(), g = ac.createGain(), f0 = 500 + Math.random() * 1300, len = .04 + Math.random() * .08;
+      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * (1.5 + Math.random()), t + len);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05 + Math.random() * .06, t + .005); g.gain.exponentialRampToValueAtTime(.0005, t + len);
+      o.connect(g); g.connect(side); o.start(t); o.stop(t + len + .02);
+    }
   }
   function setStyle(k) { if (STYLES[k]) style = k; return style; }
-  return { murk, weather, chop, CHOP, weed, stones, splash, music, volumes, under, depth, chime, svg, drawIcon, STYLES, setStyle, playing: () => !!timer };
+  return { murk, weather, chop, CHOP, weed, stones, splash, music, volumes, under, faint, depth, chime, svg, drawIcon, STYLES, setStyle, playing: () => !!timer };
 })();
