@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.43.2
+- The reserves map's key (reserves with coastal LiDAR, and those without yet) is in the Dive Challenge box on the front page, not on the map.
+
 ## 1.43.1
 - The front page no longer lists the reserves under the Dive Challenge button on computers either: their names are on the map.
 - No seaweed or stones on the sand the aerial photo shows. They're placed again once the photo round you has loaded.

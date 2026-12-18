@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=1.43.1">
+<link rel="stylesheet" href="howdeep.css?v=1.43.2">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -48,6 +48,7 @@
 @media (max-width: 1100px) { .mrbar { top: auto; bottom: calc(var(--safe-b, 0px) + 14px); } }
 @media (max-width: 760px) { .mrbar { display: none; } } /* on phones it's in the panel */
 @media (min-width: 761px) { .divecta { display: none; } }
+#gameKey .mrkey { background: none; box-shadow: none; padding: 0; width: auto; margin: 12px 0 4px; color: inherit; font-size: 12.5px; } #gameKey .mrkey div:nth-child(3) { display: none; } /* no LiDAR layer on this map */
 #divesBox { display: none !important; } /* the map is the list: the reserves' names are on it */
 .mrtag { display: inline-block; margin: 12px 0 4px; padding: 3px 9px; background: #ffd23f; color: #17242c; border-radius: 3px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .aname { font-size: 19px; line-height: 1.2; margin: 2px 0 4px; }
@@ -147,6 +148,7 @@ body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
       <h2 class="aname">Dive New Zealand’s marine reserves</h2>
       <p>Swim the real seabed, find the species people have recorded there, and score points. The rarer the find, the more it’s worth.</p>
       <button class="divecta" type="button" id="diveNow" data-dive>Dive Challenge</button>
+      <div id="gameKey"></div>
       <div id="divesBox" hidden><div class="sub">Or choose where to dive</div><div class="dives" id="dives"></div></div>
       <p class="note err" id="diveErr" role="alert" hidden></p>
       <button class="more-link" type="button" id="exploreBtn" title="The depth anywhere round New Zealand, areas and profiles you draw, and the seabed in 3D">Explore outside the reserves</button>
@@ -217,20 +219,20 @@ body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-data.js?v=1.43.1"></script>
-<script src="depth-core.js?v=1.43.1"></script>
-<script src="web/photos.js?v=1.43.1"></script>
-<script src="web/reserves/reserves.js?v=1.43.1"></script>
-<script src="web/place3d.js?v=1.43.1"></script>
-<script src="web/species.js?v=1.43.1"></script>
-<script src="web/sealife.js?v=1.43.1"></script>
-<script src="web/finds.js?v=1.43.1"></script>
-<script src="web/scores.js?v=1.43.1"></script>
-<script src="web/divefx.js?v=1.43.1"></script>
-<script src="web/engine.js?v=1.43.1"></script>
-<script src="web/view3d.js?v=1.43.1"></script>
+<script src="depth-data.js?v=1.43.2"></script>
+<script src="depth-core.js?v=1.43.2"></script>
+<script src="web/photos.js?v=1.43.2"></script>
+<script src="web/reserves/reserves.js?v=1.43.2"></script>
+<script src="web/place3d.js?v=1.43.2"></script>
+<script src="web/species.js?v=1.43.2"></script>
+<script src="web/sealife.js?v=1.43.2"></script>
+<script src="web/finds.js?v=1.43.2"></script>
+<script src="web/scores.js?v=1.43.2"></script>
+<script src="web/divefx.js?v=1.43.2"></script>
+<script src="web/engine.js?v=1.43.2"></script>
+<script src="web/view3d.js?v=1.43.2"></script>
 <script>
-const VERSION = '1.41.0';
+const VERSION = '1.43.2';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
@@ -673,14 +675,17 @@ async function drawReserves() {
   if (!mrShown || !MR.length) return;
   mrDrawn = await mrDrawAll(map, MR, { pane: 'mr', lidarLayer: false, keyAt: 'bottomright', onPick: pickReserve });
   shade(area && area.sh.kind === 'reserve' && area.sh.r.slug);
-  const k = mrDrawn.key.getContainer(), keyShow = () => { k.style.display = map.getZoom() < 9 ? '' : 'none'; };
-  map.on('zoomend', keyShow); keyShow();
+  placeKey();
 }
 $('mrSeg').onclick = (e) => { if (!e.target.dataset.v) return; mrShown = e.target.dataset.v === '1'; store.set('web.reserves', mrShown ? '1' : '0'); drawReserves(); };
 /* The game or exploring: the game is the start; exploring (the depth anywhere, areas, profiles, layers) is the way out of it */
 let game = true;
+function placeKey() { // in the game, the key is in the Dive Challenge box; exploring, it's on the map
+  if (!mrDrawn) return; const k = mrDrawn.key;
+  if (game) $('gameKey').replaceChildren(k.getContainer()); else if (!map.getContainer().contains(k.getContainer())) { k.remove(); k.addTo(map); }
+}
 function setMode(on) {
-  game = on; document.body.classList.toggle('game', on);
+  game = on; document.body.classList.toggle('game', on); placeKey();
   if (on) { if (area && area.sh.kind !== 'reserve') clearArea(); if (spot) clearSpot(); if (profile) $('pClear').click(); }
   setHash();
 }
