@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.42.2
+- The ✕ that closes the 3D view asks "Do you want to finish your dive?" while you're diving, so it isn't hit by mistake when you meant to close a card.
+
 ## 1.42.1
 - A species card stays up until you swim away from its orb (about 12 m), so its slideshow can run. It no longer goes after 5 seconds.
 

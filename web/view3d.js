@@ -71,7 +71,7 @@
       '<div class="v3d-turn" id="v3dTurn"><div><span>⟳</span>Turn your phone sideways</div></div>');
     document.body.appendChild(el);
     $('v3dInfo').addEventListener('click', ev => { if (ev.target.closest('.v3d-info-x')) $('v3dInfo').hidden = true; });
-    $('v3dClose').onclick = close3d;
+    $('v3dClose').onclick = () => { if (swim && !confirm('Do you want to finish your dive?')) return; close3d(); }; // easy to hit when you meant a card's ✕
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('v3d').hidden) { if (document.querySelector('dialog[open]')) return; if (caught) uncatch(); else if (!swim) close3d(); } }); // swimming, Esc only frees the mouse (the browser does that); leaving is Go to 3D model
     swimControls(el); settingsBox();
     $('v3dCog').onclick = () => { $('v3dCog').blur(); settings(); };
@@ -81,7 +81,7 @@
     $('v3dCont').onchange = (e) => { v3.cont = +e.target.value; try { localStorage.setItem('howdeep.web.cont3d', v3.cont); } catch (er) {} contours(); };
     $('v3dLifeOn').checked = LIFE.on; // its toggle stays hidden: sea life is always on
     $('v3dLifeOn').onchange = (e) => { LIFE.on = e.target.checked; try { localStorage.setItem('howdeep.web.life', LIFE.on ? '1' : '0'); } catch (er) {} if (swim) { swim.look = undefined; if (!LIFE.on) dropLife(); } };
-    $('v3dOther').onclick = () => { $('v3dClose').click(); if (window.showAllReserves) window.showAllReserves(); else location.href = '?reserves=1'; }; // back to the map, with all the reserves to pick from
+    $('v3dOther').onclick = () => { close3d(); if (window.showAllReserves) window.showAllReserves(); else location.href = '?reserves=1'; }; // back to the map, with all the reserves to pick from
     $('v3dAbout').onclick = () => { const a = document.getElementById('about'); if (a && a.showModal) a.showModal(); };
     $('v3dDark').onchange = (e) => { v3.dark = e.target.checked; try { localStorage.setItem('howdeep.web.dark', v3.dark ? '1' : '0'); } catch (er) {} background(); };
     el.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { v3.draw = b.dataset.draw; try { localStorage.setItem('howdeep.web.draw', v3.draw); } catch (e) {} show(); });
@@ -722,7 +722,7 @@
       const full = () => { if (!el.classList.contains('phone') || document.fullscreenElement || !el.requestFullscreen) return; el.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch (e) {} }).catch(() => {}); };
       el.addEventListener('pointerdown', full, true);
       $('v3dCards').onclick = () => el.classList.toggle('cards'); $('v3dCog2').onclick = () => { $('v3dCog2').blur(); settings(); };
-      $('v3dExit').onclick = () => { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); $('v3dClose').click(); };
+      $('v3dExit').onclick = () => { if (swim && !confirm('Do you want to finish your dive?')) return; if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); close3d(); };
     }
   }
   function stopSwim() { DiveFX.faint(false);
