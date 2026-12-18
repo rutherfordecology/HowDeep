@@ -144,7 +144,7 @@ window.ReefGL = (() => {
        boulder tops; layer, ln: beds of sedimentary rock, how strong and how many; pit: small holes */
     const STONE = { cn: 7, cn2: 13, warp: .09, ck: .16, brk: .6, bould: 0, layer: 0, ln: 9, pit: .1, seed: 0 };
     const rockSrc = (o) => { const f = (k) => (+o[k]).toFixed(3); return `#define BUMP .11
-      float height(vec2 u) { u += ${f('seed')}; vec2 w = u + ${f('warp')} * vec2(fb(u + .1, 4.), fb(u + .6, 4.)); float r = fb(w, 4.), ridge = 1. - abs(fb(w + .3, 6.) * 2. - 1.);
+      float height(vec2 u) { u += ${f('seed')}; vec2 w = u + max(.14, ${f('warp')}) * vec2(fb(u + .1, 4.), fb(u + .6, 4.)) + .05 * vec2(fb(u + .3, 8.) - .5, fb(u + .9, 8.) - .5); /* bent at two scales, so no block has straight sides (they read as hexagons from afar) */ float r = fb(w, 4.), ridge = 1. - abs(fb(w + .3, 6.) * 2. - 1.);
         vec2 c = cell(w, ${f('cn')}), c2 = cell(w + .37, ${f('cn2')}), p = cell(w + .2, 26.);
         float keep = mix(1., smoothstep(.38, .62, fb(u + .8, 3.)), ${f('brk')}), keep2 = mix(1., smoothstep(.42, .66, fb(u + .45, 4.)), ${f('brk')}); // not every edge is a crack
         float crack = (1. - smoothstep(0., .04 + .1 * fb(u + .4, 5.), c.y - c.x)) * keep, crack2 = (1. - smoothstep(0., .05, c2.y - c2.x)) * keep2 * .5;
@@ -208,7 +208,7 @@ window.ReefGL = (() => {
           vec3 bump = mix(n1 * .85 + n2 * .7 + n3 * .55 * near, vec3(s1.r - .5, 0., s1.g - .5) * 1.3 + vec3(s2.r - .5, 0., s2.g - .5) * .9, sand); vec3 n = normalize(N + bump * fade);
           float dry = smoothstep(.05, -.35, d), rough = mix(.62, .9, max(sand, dry)), ao = mix(.45, 1., smoothstep(.1, .55, hgt)); ao = mix(ao, 1., sand * .8);
           if (dry > 0.) { // ashore: coloured from the aerial photo, or grass past it, with a beach between
-            vec3 land = mix(vec3(.30, .26, .19), vec3(.085, .135, .038) * (.7 + .9 * m2 * r2.b + .3 * r1.b), smoothstep(-.9, -2.6, d + (m1 - .5) * 1.5)); float lev = smoothstep(.55, .78, N.y), gentle = smoothstep(.82, .94, N.y); // plants up to about 50°, steeper is bare cliff; the photo, looked down on, only where it's gentle (else it smears down the slope) land = mix(c * 1.2, land, lev);
+            vec3 land = mix(vec3(.30, .26, .19), vec3(.085, .135, .038) * (.7 + .9 * m2 * r2.b + .3 * r1.b), smoothstep(-.9, -2.6, d + (m1 - .5) * 1.5)); float lev = smoothstep(.55, .78, N.y), gentle = smoothstep(.82, .94, N.y); /* plants up to about 50°, steeper is bare cliff; the photo, looked down on, only where it's gentle (else it smears down the slope) */ land = mix(c * 1.2, land, lev);
             if (uAerOn > 0.) { vec2 t = (P.xz - uAerC) / uAerS + .5; vec4 a = texture2D(uAer, vec2(t.x, 1. - t.y)); land = mix(land, pow(a.rgb, vec3(2.2)) * 1.25 * (.8 + .4 * r1.b), a.a * gentle * smoothstep(0., .06, min(min(t.x, t.y), min(1. - t.x, 1. - t.y))) * .9); }
             c = mix(c, land, dry);
           }

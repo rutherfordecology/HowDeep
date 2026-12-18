@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.36.1
+- With a mouse, the card has no Find out more button: F does it, as the bubble under the card says. Phones keep the button.
+- With a nudibranch medal, the species card stays 4 s longer, instead of going almost as soon as the medal's gone.
+- The seabed's rock blocks are bent at two scales in every reserve, so they no longer show as hexagons from a distance or in the surface's reflection.
+- Fixed: since 1.34.7 cliffs were coloured as grassy hillside; they're bare rock again.
+- In low visibility the orbs keep their colour instead of going dark grey: the murk only tints the 3D bubble a little.
+
 ## 1.36.0
 - On a phone the dive is minimal: turn the phone sideways (it asks you to) and the first tap makes it full screen. The menus, footer, round map and score panel go; a yellow Cards button shows your collection, and ✕ leaves the dive.
 

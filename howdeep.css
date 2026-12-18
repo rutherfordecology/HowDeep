@@ -344,3 +344,5 @@ select.toofine, select option:disabled { color: var(--grey); }
 .v3d.phone.swimming .v3d-depth { top: calc(env(safe-area-inset-top, 0px) + 10px); font-size: 12px; padding: 3px 10px; }
 @media (orientation: portrait) { .v3d.phone.swimming .v3d-turn { display: flex; position: absolute; inset: 0; z-index: 60; align-items: center; justify-content: center; background: rgba(8,32,46,.96); color: #fff; font: 700 20px var(--font); text-align: center; }
   .v3d-turn span { display: block; font-size: 54px; color: #ffd23f; margin-bottom: 10px; } }
+
+@media (hover: hover) and (pointer: fine) { .v3d-card .say a.more { display: none; } } /* with a mouse, F does it (the bubble under the card says so); a phone keeps the button */

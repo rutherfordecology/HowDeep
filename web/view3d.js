@@ -904,7 +904,9 @@
                 c = c * mix(1., .78, edge * edge * edge) + soft + sharp + sky * .3;
                 gl_FragColor = vec4(min(c, 1.), clamp((.42 + .45 * smoothstep(0., .85, edge) + sharp) * uA, 0., 1.));
               }
+              vec3 pre = gl_FragColor.rgb;
               #include <fog_fragment>
+              gl_FragColor.rgb = mix(pre, gl_FragColor.rgb, .35); // only a little of the murk: a marker stays its colour in low viz
             }` }) };
       m.back = new THREE.MeshBasicMaterial({ color: gold ? new THREE.Color(col) : new THREE.Color(col).lerp(new THREE.Color(0xfff6ee), .3).multiplyScalar(.8), transparent: true, opacity: gold ? (open ? .7 : .97) : open ? .4 : .82, depthWrite: false, side: THREE.BackSide }); // most of the colour, behind the mark so it stands out
       solids.mats.set(k, m);
@@ -1053,6 +1055,7 @@
     const bits = Array.from({ length: 44 }, (_, i) => { const a = i * 2.4, far = 130 + (i * 61 % 170); return '<i style="--x:' + Math.round(Math.cos(a) * far) + 'px;--y:' + Math.round(Math.sin(a) * far * .8) + 'px;--t:' + (i * 137 % 720 - 360) + 'deg;--w:' + (i % 5 * .05).toFixed(2) + 's;background:' + cols[i % 6] + '"></i>'; }).join('');
     m.innerHTML = '<div class="rays"></div>' + bits + '<div class="disc">' + medalArt + '</div><div class="txt"><b>Nudibranch medal!</b><span>' + esc(e.common || e.name) + '</span><small>' + (nth > 1 ? 'Your ' + ordinal(nth) + ' nudibranch' : 'Your first nudibranch') + '</small><em></em></div>';
     m.hidden = false; m.onclick = noMedal; clearTimeout(medalT); medalT = setTimeout(noMedal, 4600);
+    if (caught && caught.shut !== Infinity) caught.shut = Math.max(caught.shut, performance.now() + 5000) + 4000; // the card stays while the medal's up, and 4 s after
   }
   const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   const medalPts = (e) => { const t = $('v3dMedal').querySelector('em'); if (t) t.textContent = '+' + e.pts + ' points · ' + e.tier; return !!t; };
