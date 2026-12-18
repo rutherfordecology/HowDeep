@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=1.46.0">
+<link rel="stylesheet" href="howdeep.css?v=1.47.1">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -205,7 +205,7 @@ body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
     <p><strong>Not for navigation.</strong> Rocks, wrecks and structures may be missing, and sand moves. Use the official charts for boating. LiDAR depths are measured from New Zealand Vertical Datum 2016 (NZVD2016). That's close to mean sea level, but it won't match the mean sea level at any one beach exactly. Charts measure from about the lowest tide, so their depths are smaller than the ones here.</p>
     <h3>Sources</h3>
     <p>Depths: <a href="https://registry.opendata.aws/nz-coastal/" target="_blank" rel="noopener">New Zealand Coastal Elevation</a>, Toitū Te Whenua Land Information New Zealand, CC BY 4.0. GEBCO Bathymetric Compilation Group 2026, <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">The GEBCO_2026 Grid</a>. GEBCO does not endorse this app. Off Gisborne, gaps in the LiDAR are filled from LINZ’s Tairāwhiti / Gisborne 2 m Depth Model (2022, multibeam sonar, CC BY 4.0), shifted 1.39 m from chart datum to NZVD2016. Offshore depths come from NIWA’s New Zealand Region Bathymetry (2016, 250 m; Mitchell et al.), via GNS Science’s image service, and in the Bay of Plenty from NIWA’s Bay of Plenty bathymetry (2018, 25 m; Lamarche et al.), via NIWA’s image service. Both are under the <a href="https://niwa.co.nz/environmental-information/licences/niwa-open-data-licence-by-nn-nc-sa-version-1" target="_blank" rel="noopener">NIWA Open Data Licence BY-NN-NC-SA</a>, so they're not for navigation or commercial use.</p>
-    <p>Maps and photos: Imagery © Esri and its data providers. © OpenStreetMap contributors.</p>
+    <p>Maps and photos: Imagery © Esri and its data providers. © OpenStreetMap contributors. Under the water at Te Tapuwae o Rongokako: Gisborne 0.3m Rural Aerial Photos (2017–2019), Gisborne District Council, via LINZ Basemaps, CC BY 4.0.</p>
     <p>Sea life: iNaturalist and its observers, and GBIF.org and its publishers (mainly eBird, museums and herbaria). Depth ranges from OBIS. Each photo and record is under its own licence.</p>
     <p>The 3D view is built with three.js.</p>
     <p id="aboutVer" style="color:var(--grey);font-size:12px"></p>
@@ -219,21 +219,21 @@ body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-data.js?v=1.46.0"></script>
-<script src="depth-core.js?v=1.46.0"></script>
-<script src="web/photos.js?v=1.46.0"></script>
-<script src="web/reserves/reserves.js?v=1.46.0"></script>
-<script src="web/place3d.js?v=1.46.0"></script>
-<script src="web/species.js?v=1.46.0"></script>
-<script src="web/sealife.js?v=1.46.0"></script>
-<script src="web/missions.js?v=1.46.0"></script>
-<script src="web/finds.js?v=1.46.0"></script>
-<script src="web/scores.js?v=1.46.0"></script>
-<script src="web/divefx.js?v=1.46.0"></script>
-<script src="web/engine.js?v=1.46.0"></script>
-<script src="web/view3d.js?v=1.46.0"></script>
+<script src="depth-data.js?v=1.47.1"></script>
+<script src="depth-core.js?v=1.47.1"></script>
+<script src="web/photos.js?v=1.47.1"></script>
+<script src="web/reserves/reserves.js?v=1.47.1"></script>
+<script src="web/place3d.js?v=1.47.1"></script>
+<script src="web/species.js?v=1.47.1"></script>
+<script src="web/sealife.js?v=1.47.1"></script>
+<script src="web/missions.js?v=1.47.1"></script>
+<script src="web/finds.js?v=1.47.1"></script>
+<script src="web/scores.js?v=1.47.1"></script>
+<script src="web/divefx.js?v=1.47.1"></script>
+<script src="web/engine.js?v=1.47.1"></script>
+<script src="web/view3d.js?v=1.47.1"></script>
 <script>
-const VERSION = '1.46.0';
+const VERSION = '1.47.1';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
@@ -403,7 +403,7 @@ async function diveInReserve(R, btn = diveB, part) { // true if it found somewhe
   let best = null;
   const some = () => { for (let i = 0; i < 300; i++) { const x = g.x0 + Math.random() * (g.x1 - g.x0), y = g.y0 + Math.random() * (g.y1 - g.y0); if (insideG(g, x, y)) return { x, y }; } return { x: (g.x0 + g.x1) / 2, y: (g.y0 + g.y1) / 2 }; };
   for (let t = 0; t < (from.length || !btn ? 6 : 1) && !(best && (best.n || !from.length)); t++) {
-    const c = from.length ? busiest(from) : btn ? { x: mx, y: my } : some(), p = divePlace(c.x, c.y, 'Dive Challenge: ' + R.name), q = await p.prep(btn), s = q.d.n ? shallowSpot(q.d, q.cell, g, seen) : null;
+    const c = from.length ? busiest(from) : btn ? { x: mx, y: my } : some(), p = divePlace(c.x, c.y, R.name), q = await p.prep(btn), s = q.d.n ? shallowSpot(q.d, q.cell, g, seen) : null;
     if (s && (!best || s.n > best.n)) best = { ...s, p };
   }
   if (!best) return false;

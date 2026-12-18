@@ -334,6 +334,7 @@ select.toofine, select option:disabled { color: var(--grey); }
 
 /* Choose another reserve: in the middle of the 3D view's bar, or in line where it's narrow */
 .v3d-bar { position: relative; } .v3d-other { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; border-left: 4px solid #ffd23f; } /* the yellow edge of the reserves in the front page's list */
+@media (min-width: 1101px) { .v3d-bar b { max-width: calc(50% - 340px); } } /* the reserve's name ends before the button in the middle */
 @media (max-width: 1100px) { .v3d-other { position: static; transform: none; } }
 
 /* A phone, sideways and full screen: only what you swim with. Cards opens your collection */

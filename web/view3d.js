@@ -353,7 +353,7 @@
     v.controls.target.set(0, 0, 0); v.controls.update();
     contours(); key();
     $('v3dFoot').textContent = model.foot || '';
-    $('v3dTitle').textContent = model.title || 'The seabed in 3D';
+    const tt = model.title || 'The seabed in 3D'; $('v3dTitle').textContent = tt.replace(/ Marine Reserve$/, ''); $('v3dTitle').title = tt; // short, to fit beside the button
     $('v3dSwim').hidden = !(lo < -SWIM.min) || !!model.noSwim;
     view.d = d; built = true;
   }
@@ -795,9 +795,13 @@
     if (HD) { // the torch, in a hand that swings with each kick: more the faster you swim, settling when you stop
       const dt = Math.min(.1, (now - (s.tAt || now)) / 1000), moved = s.tX == null ? 0 : Math.hypot(s.x - s.tX, s.z - s.tZ); s.tAt = now; s.tX = s.x; s.tZ = s.z;
       const v1 = dt > 0 ? Math.min(3, moved / dt) : 0; s.tSp = (s.tSp || 0) + (v1 - (s.tSp || 0)) * Math.min(1, dt * 3); s.tPh = (s.tPh || 0) + moved * 2.2 + dt * .6; // a stroke about every 3 m, and a little drift at rest
-      const a = .025 + .07 * Math.min(1, s.tSp / 1.6);
+      const a = .025 + .07 * Math.min(1, s.tSp / 1.6), st = Math.floor(s.tPh / Math.PI); // each half stroke its own size, so no two swings match
+      if (st !== s.tSt) { s.tSt = st; s.tK = .55 + Math.random() * .9; }
+      if (!(now < s.tWn)) { s.tWn = now + 500 + Math.random() * 1200; s.tWx = (Math.random() - .5) * 2; s.tWy = (Math.random() - .5) * 2; } // and the hand wanders off a little, now and then
+      const e = Math.min(1, dt * 1.5); s.tJx = (s.tJx || 0) + (s.tWx - (s.tJx || 0)) * e; s.tJy = (s.tJy || 0) + (s.tWy - (s.tJy || 0)) * e; s.tKs = (s.tKs || 1) + (s.tK - (s.tKs || 1)) * Math.min(1, dt * 4);
+      const side = Math.sin(s.tPh) * a * s.tKs + s.tJx * a * .45;
       aim = (aim || new THREE.Vector3()).subVectors(v.controls.target, c.position).normalize();
-      aim.x += Math.cos(s.yaw) * Math.sin(s.tPh) * a; aim.z -= Math.sin(s.yaw) * Math.sin(s.tPh) * a; aim.y += Math.sin(s.tPh * 2 + .7) * a * .5; aim.normalize(); // side to side, and up and down twice a stroke
+      aim.x += Math.cos(s.yaw) * side; aim.z -= Math.sin(s.yaw) * side; aim.y += Math.sin(s.tPh * 2 + .7) * a * .5 * s.tKs + s.tJy * a * .3; aim.normalize(); // side to side, and up and down twice a stroke
       HD.torch(night.on && night.torch, aim);
     }
     if (s.kickA > .01 && !calm.matches) { const w = Math.sin(s.kph || 0) * s.kickA; c.rotateY(w * .012); c.rotateZ(w * .008); } // the sway of each kick
@@ -1248,13 +1252,25 @@
      M, or a click or tap on it, changes how far it shows. Where there's no photo that close in, a wider one is stretched. */
   const MINI = { steps: [100, 250, 600], reach: 250, min: 30, max: 2000, z: 18, keep: 160, // metres from the middle to the rim
     url: (z, x, y) => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x + '?blankTile=false' };
-  const photos = new Map(); // 'z/x/y' => { img, ok, bad: when it failed }, the last used at the end
+  /* Clearer photos of the sea floor for some reserves, from LINZ Basemaps, laid over Esri's (they stop a few hundred metres out).
+     Needs LINZ's free Developer API key in LINZ_KEY; without it, Esri's photos only */
+  const LINZ_KEY = '', CLEAR = { 'te-tapuwae-o-rongokako': 'gisborne-rural-2017-2019-0.3m' }; // Malcolm chose it: the reefs show, not the surf
+  const clearOf = () => LINZ_KEY && swim && swim.res && CLEAR[swim.res.slug] || '';
+  const linzUrl = (L, z, x, y) => 'https://basemaps.linz.govt.nz/v1/tiles/' + L + '/WebMercatorQuad/' + z + '/' + x + '/' + y + '.webp?api=' + LINZ_KEY;
+  const photos = new Map(); // 'layer/z/x/y' => { img, ok, bad: when it failed }, the last used at the end
   function photo(z, x, y, ask) {
-    const k = z + '/' + x + '/' + y; let t = photos.get(k);
+    const L = clearOf(), k = L + '/' + z + '/' + x + '/' + y; let t = photos.get(k);
     if (t && t.bad && ask && performance.now() - t.bad > 3e4) { photos.delete(k); t = null; } // try again: the connection may be back
     if (!t) {
       if (!ask) return null;
-      t = { img: new Image(), ok: false, bad: 0 }; t.img.crossOrigin = 'anonymous'; /* so the ground's shader can use it too */ t.img.onload = () => { t.ok = true; }; t.img.onerror = () => { t.bad = performance.now(); }; t.img.src = MINI.url(z, x, y);
+      t = { img: new Image(), ok: false, bad: 0 }; t.img.crossOrigin = 'anonymous'; /* so the ground's shader can use it too */ t.img.onerror = () => { t.bad = performance.now(); }; t.img.src = MINI.url(z, x, y);
+      if (!L) t.img.onload = () => { t.ok = true; };
+      else { // Esri's, then LINZ's over it where it has a photo; if LINZ's fails, Esri's alone
+        const esri = t.img, top = new Image(); top.crossOrigin = 'anonymous'; let n = 0;
+        const both = () => { if (++n < 2 || !esri.complete || !esri.naturalWidth) return; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+          g.drawImage(esri, 0, 0, 256, 256); if (top.naturalWidth) g.drawImage(top, 0, 0, 256, 256); t.img = c; t.ok = true; };
+        esri.onload = both; top.onload = top.onerror = both; top.src = linzUrl(L, z, x, y);
+      }
     } else photos.delete(k);
     photos.set(k, t); if (photos.size > MINI.keep) photos.delete(photos.keys().next().value);
     return t;
@@ -1394,7 +1410,7 @@
     g.beginPath(); g.moveTo(0, -9); g.lineTo(6.5, 7); g.lineTo(0, 3.5); g.lineTo(-6.5, 7); g.closePath(); g.fillStyle = '#ffd23c'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#123'; g.lineJoin = 'round'; g.stroke();
     const nx = Math.sin(turn) * (R - 11), ny = -Math.cos(turn) * (R - 11);
     g.beginPath(); g.arc(nx, ny, 9, 0, 7); g.fillStyle = 'rgba(8,32,46,.85)'; g.fill(); g.fillStyle = '#fff'; g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny + .5);
-    const wide = Number((reach * 2).toPrecision(2)), say = (wide < 1000 ? wide + ' m' : wide / 1000 + ' km') + ' across · © Esri', b = $('v3dMiniSay'); if (b.textContent !== say) b.textContent = say;
+    const wide = Number((reach * 2).toPrecision(2)), say = (wide < 1000 ? wide + ' m' : wide / 1000 + ' km') + ' across · © Esri' + (clearOf() ? ', LINZ' : ''), b = $('v3dMiniSay'); if (b.textContent !== say) b.textContent = say;
   }
   /* With a mouse: steering with it is the usual way. The browser only allows that after a click, so until then a hint asks for one;
      once it's steering, a hint for a few seconds says how to get the cursor back */
