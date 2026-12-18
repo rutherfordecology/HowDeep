@@ -954,7 +954,8 @@
   }
   const dropSolid = (r) => { if (r.ball) { view.scene.remove(r.ball); r.ball.traverse(o => { if (o.material && o.material.userData.own) o.material.dispose(); }); r.ball = null; } };
   function fadeable(b) { // its own copies of the shared materials, to fade it in by
-    b.traverse(o => { if (!o.material || o.material.userData.own) return; const m = o.material.clone(); m.userData = { own: true, a: m.uniforms && m.uniforms.uA ? m.uniforms.uA.value : 1 }; if (m.uniforms && m.uniforms.uEyeIn) m.uniforms.uEyeIn = eyeIn; o.material = m; }); // (a copy's uniforms are copies too: keep the shared one) return b;
+    b.traverse(o => { if (!o.material || o.material.userData.own) return; const m = o.material.clone(); m.userData = { own: true, a: m.uniforms && m.uniforms.uA ? m.uniforms.uA.value : 1 }; if (m.uniforms && m.uniforms.uEyeIn) m.uniforms.uEyeIn = eyeIn; o.material = m; }); // (a copy's uniforms are copies too: keep the shared one)
+    return b;
   }
   function fadeTo(b, a) { b.traverse(o => { const m = o.material; if (!m || !m.userData.own) return; if (m.uniforms && m.uniforms.uA) m.uniforms.uA.value = m.userData.a * a; else m.opacity = a; }); }
   const dropName = (r) => { if (r.lab) { view.scene.remove(r.lab); r.lab.material.map.dispose(); r.lab.material.dispose(); r.lab = null; } };
@@ -1262,9 +1263,17 @@
     AER.done = all; if (all) shoreTone(); AER.tex.needsUpdate = true; CONT.uAerC.value[0] = x0; CONT.uAerC.value[1] = z0; CONT.uAerS.value = AER.M; CONT.uAerOn.value = 1;
   }
   function miniZoom() { MINI.reach = MINI.steps.find(m => m > MINI.reach * 1.05) || MINI.steps[0]; }
+  function miniMax() { // out far enough to see the whole reserve from where you are, its farthest boundary just inside the rim
+    let far = 0; for (const f of model.fences || []) for (const r of f.rings) for (const [a, c] of r) far = Math.max(far, Math.hypot(a - swim.x, c - swim.z));
+    return Math.max(MINI.max, Math.min(30000, far * 1.08));
+  }
   function miniWheel(ev) { // the mouse's wheel, over the round map or the view
     if (!swim) return; ev.preventDefault();
-    const px = ev.deltaY * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 400 : 1); MINI.reach = Math.max(MINI.min, Math.min(MINI.max, MINI.reach * Math.exp(Math.max(-200, Math.min(200, px)) * .002)));
+    const card = $('v3dCard'), nav = caught && card && !card.hidden && card.querySelector(ev.deltaY > 0 ? '.nav.next' : '.nav.prev');
+    if (nav && !nav.hidden && Math.abs(ev.deltaY) > 0 && ev.currentTarget !== $('v3dMini')) { // a card's up: the wheel turns its photos, one a notch (a trackpad's run of small ones counts once)
+      const now = performance.now(); if (now - (miniWheel.at || 0) > 280) nav.click(); miniWheel.at = now; return;
+    }
+    const px = ev.deltaY * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 400 : 1); MINI.reach = Math.max(MINI.min, Math.min(miniMax(), MINI.reach * Math.exp(Math.max(-200, Math.min(200, px)) * .002)));
   }
   function miniMap() {
     const cv = $('v3dMini').firstChild, D = cv.clientWidth, dpr = Math.min(2, devicePixelRatio || 1), s = swim; if (!D) return;
@@ -1348,7 +1357,7 @@
     for (const t of ['pointerup', 'pointercancel']) st.addEventListener(t, () => { stick.x = stick.y = 0; st.firstChild.style.transform = ''; });
   }
   function swimLook(cv) { // the mouse when it's locked, else a drag (mouse or finger)
-    cv.addEventListener('wheel', miniWheel, { passive: false });
+    cv.addEventListener('wheel', miniWheel, { passive: false }); $('v3dCard').addEventListener('wheel', miniWheel, { passive: false }); // over the card too, with the mouse free
     let drag = null;
     const turn = (dx, dy, k) => { swim.yaw -= dx * k; swim.pitch = Math.max(-1.5, Math.min(1.5, swim.pitch - dy * k)); };
     cv.addEventListener('pointerdown', ev => { if (swim && !drag) { drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, far: 0 }; if (document.pointerLockElement !== cv) try { cv.setPointerCapture(ev.pointerId); } catch (e) {} } });

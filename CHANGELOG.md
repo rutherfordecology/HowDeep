@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.41.0
+- While a species card is up, the mouse wheel turns through its photos (down for the next, up for the one before). Over the round map it still zooms the map.
+- The mouse wheel zooms the round map out far enough to see the whole reserve from where you are (it stopped at 4 km across before).
+- On phones the front page no longer lists the reserves under the Dive Challenge button: just the map, where you tap a reserve.
+- Fixed: up close, an orb was only a glow with no question mark. Its 3D bubble with the ? is back.
+
 ## 1.40.4
 - Species fanned out from a big pile (a whole dive's list at one GPS point) are no longer spread evenly: each pile has a few patches, and about three quarters of its species gather loosely in them (within about 25 m), the rest scattered as before. Each still goes only where the depth suits it.
 

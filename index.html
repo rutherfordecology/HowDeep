@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<link rel="stylesheet" href="howdeep.css?v=1.40.4">
+<link rel="stylesheet" href="howdeep.css?v=1.41.0">
 <style>
 /* web only: a box on the left that grows with what's in it, the area's numbers, and the 3D view */
 .panel { width: 380px; }
@@ -48,6 +48,7 @@
 @media (max-width: 1100px) { .mrbar { top: auto; bottom: calc(var(--safe-b, 0px) + 14px); } }
 @media (max-width: 760px) { .mrbar { display: none; } } /* on phones it's in the panel */
 @media (min-width: 761px) { .divecta { display: none; } }
+@media (max-width: 760px) { #divesBox { display: none !important; } } /* phones: the map is the list, tap a reserve on it */
 .mrtag { display: inline-block; margin: 12px 0 4px; padding: 3px 9px; background: #ffd23f; color: #17242c; border-radius: 3px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .aname { font-size: 19px; line-height: 1.2; margin: 2px 0 4px; }
 .facts { font-size: 13px; color: var(--grey); line-height: 1.45; margin: 0 0 6px; } .facts a { color: inherit; }
@@ -216,20 +217,20 @@ body:not(.game) #gameHome, #areaBox:not([hidden]) + #gameHome { display: none; }
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="icons.js"></script>
-<script src="depth-data.js?v=1.40.4"></script>
-<script src="depth-core.js?v=1.40.4"></script>
-<script src="web/photos.js?v=1.40.4"></script>
-<script src="web/reserves/reserves.js?v=1.40.4"></script>
-<script src="web/place3d.js?v=1.40.4"></script>
-<script src="web/species.js?v=1.40.4"></script>
-<script src="web/sealife.js?v=1.40.4"></script>
-<script src="web/finds.js?v=1.40.4"></script>
-<script src="web/scores.js?v=1.40.4"></script>
-<script src="web/divefx.js?v=1.40.4"></script>
-<script src="web/engine.js?v=1.40.4"></script>
-<script src="web/view3d.js?v=1.40.4"></script>
+<script src="depth-data.js?v=1.41.0"></script>
+<script src="depth-core.js?v=1.41.0"></script>
+<script src="web/photos.js?v=1.41.0"></script>
+<script src="web/reserves/reserves.js?v=1.41.0"></script>
+<script src="web/place3d.js?v=1.41.0"></script>
+<script src="web/species.js?v=1.41.0"></script>
+<script src="web/sealife.js?v=1.41.0"></script>
+<script src="web/finds.js?v=1.41.0"></script>
+<script src="web/scores.js?v=1.41.0"></script>
+<script src="web/divefx.js?v=1.41.0"></script>
+<script src="web/engine.js?v=1.41.0"></script>
+<script src="web/view3d.js?v=1.41.0"></script>
 <script>
-const VERSION = '1.40.4';
+const VERSION = '1.41.0';
 $('ver').textContent = ' v' + VERSION; $('aboutVer').textContent = 'Version ' + VERSION;
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', $('panel').offsetHeight + 'px')).observe($('panel')); // only phones use it
 
